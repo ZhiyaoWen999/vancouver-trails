@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172f32">
+<title>温哥华徒步漫游</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main id="app">
+ <canvas id="game" tabindex="0" aria-label="斯坦利公园海堤三维漫步，拖动环视，W 和 S 移动，空格自动行走"></canvas>
+ <canvas id="precip" aria-hidden="true"></canvas><div id="veil"></div>
+ <header>
+  <div class="brand"><svg viewBox="0 0 52 52" fill="none"><circle cx="26" cy="26" r="24.5" stroke="#fffdf3" stroke-width="1.6"/><circle cx="32.2" cy="15" r="4" fill="#ffcf71"/><path fill="#fffdf3" d="M5.6 32 19 12l9.1 12.8 6.3-5.9 12.2 13.9-13-8.5-4 3.9 3.6 5.7-12.3-12.3-2.1 3.7-2.5-.9z"/><path d="M12 35q8-3 14-.4t13 .4M17 39.4q4-1.2 9 .3t9 .1" stroke="#fffdf3" stroke-width="1.7" stroke-linecap="round"/></svg>
+  <div>温哥华<span>徒步漫游</span></div></div>
+  <nav class="modes glass" aria-label="场景与地形">
+   <button id="travel" aria-label="切换地点" title="快速旅行 · M"><i data-icon="pin"></i><span>地点</span><b id="idx">01 / 10</b></button>
+   <button data-mode="b" aria-pressed="true" title="漫步 · 2"><i data-icon="photo"></i>漫步</button>
+   <button data-mode="map" aria-pressed="false" title="地形与地表 · 4"><i data-icon="layers"></i>地形</button>
+  </nav>
+  <div class="tools">
+   <div class="sound-control">
+    <button id="sound" class="glass circle" aria-pressed="false" aria-label="开启声音" title="开启声音 · V" aria-keyshortcuts="V"><i data-icon="quiet"></i></button>
+    <div id="volumeLevel" class="glass" hidden>
+     <input type="range" id="volume" min="1" max="100" step="1" value="68" aria-label="音量">
+     <output for="volume">68%</output>
+    </div>
+   </div>
+   <button id="language" class="glass circle" title="切换到英文" aria-label="切换到英文">EN</button>
+   <button id="perf" class="glass metric" title="性能测试" aria-label="性能测试"><i data-icon="chart"></i><span id="fps">–</span><small>FPS</small></button>
+   <button id="tips" class="glass circle" title="操作与场景说明" aria-label="操作与场景说明"><i data-icon="help"></i></button>
+   <button id="full" class="glass circle" title="全屏" aria-label="切换全屏"><i data-icon="full"></i></button>
+  </div>
+ </header>
+ <div class="position glass" id="ground"><span class="pulse"></span><span id="method">LidarBC 2025</span><strong id="high">—</strong><span class="wide" id="inland"></span></div>
+ <aside id="legend" hidden>
+  <div class="legendKey"><b></b>海堤路线　160 m</div>
+  <div class="mapRamp"></div><div class="levels"><span>0 m</span><span>20</span><span>40</span><span>60+</span></div>
+  <div>网格 1 m　·　主等高距 5 m</div>
+ </aside>
+ <div id="info">
+  <div>
+   <div class="eyebrow"><i data-icon="pin"></i> <span id="area">斯坦利公园</span> <b></b><span id="part">海堤步道</span></div>
+   <h1><strong id="sceneTitle">狮门大桥</strong><span id="subtitle" hidden></span></h1>
+  </div>
+  <div class="quick">
+   <button id="experience" class="glass"><i data-icon="peak"></i><span>看货轮过桥</span></button>
+   <button id="free" class="glass" title="自由移动 · F"><i data-icon="walk"></i><span>自由走</span></button>
+   <button id="tops" class="glass" hidden aria-pressed="false" title="切换地表采样点"><i data-icon="layers"></i><span>显示地表</span></button>
+   <button id="sun" class="glass" aria-label="时间天气与季节"><i data-icon="sun"></i><span>晴昼</span></button>
+   <button id="reset" class="glass circle" title="回到起点 · R" aria-label="回到起点"><i data-icon="home"></i></button>
+   <button id="shot" class="glass circle" title="拍摄当前画面 · P" aria-label="拍照并保存"><i data-icon="camera"></i></button>
+  </div>
+ </div>
+ <footer>
+  <div id="transport" class="glass">
+   <button id="play" aria-label="自动行走" title="自动行走 · 空格"><i data-icon="play"></i></button>
+   <div class="readout"><i data-icon="walk"></i><span id="meters">0</span><small> / 160 m</small></div>
+   <div class="scrub"><input type="range" id="path" value="0" min="0" max="160" step=".1" aria-label="移动至路线位置"><div class="ticks"></div></div>
+   <div class="speeds"><button id="speed" aria-expanded="false" aria-controls="rates" title="行走速度"><span>1×</span><i data-icon="up"></i></button>
+    <div id="rates" class="glass" hidden></div>
+   </div>
+  </div>
+  <div class="hints"><span><kbd>M</kbd> 切换地点</span><span><kbd>F</kbd> 自由走</span><span><kbd>W</kbd><kbd>S</kbd> 前进 / 后退</span><span><i data-icon="mouse"></i> 拖动环视</span><span><i data-icon="wheel"></i> 滚轮变焦</span><span><kbd>空格</kbd> 自动行走</span></div>
+  <div class="touchHints">拖动环视　·　双指缩放　·　轻触播放自动行走</div>
+ </footer>
+ <div id="steer" hidden><button class="glass" data-dir="KeyW" aria-label="向前">↑</button><button class="glass" data-dir="KeyA" aria-label="向左">←</button><button class="glass" data-dir="KeyS" aria-label="向后">↓</button><button class="glass" data-dir="KeyD" aria-label="向右">→</button></div>
+ <div id="toast" role="status" hidden></div><div id="flash"></div>
+ <div id="loading"><div class="loadingBadge"><svg viewBox="0 0 84 45"><path stroke="#fbf4df" fill="none" stroke-width="2" d="M2 40 26 7l24 33M40 26l15-17 26 31"/></svg><strong>温哥华徒步漫游</strong><span>正在载入实测地形…</span></div></div>
+ <dialog id="panel"><div class="dialogTop"><span id="dialogLabel">温哥华徒步漫游</span><button class="circle" id="close" title="关闭" aria-label="关闭"><i data-icon="close"></i></button></div><div id="dialogBody"></div></dialog>
+ <div id="running" class="glass" hidden><span>正在测试</span><button id="cancel">取消</button></div>
+</main>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

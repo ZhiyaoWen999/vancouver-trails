@@ -1,0 +1,457 @@
+// Shadow-space coordinates are fitted to the route, not the DEM tile.
+// All nine sites share the same two passes. No shadow pass runs per frame.
+function siteSetup(U,d,waterY,knots,y){
+ const X=knots.map(p=>p[0]),Z=knots.map(p=>p[1]);
+ const cx=(max(...X)+min(...X))*.5,cz=(max(...Z)+min(...Z))*.5;
+ const pad=d.id==='cove'?104:82;
+ const sizeX=max(...X)-min(...X)+pad,sizeZ=max(...Z)-min(...Z)+pad;
+ const slopes={lynn:[-.34,.31],light:[.75,.48],cove:[-.48,-.56],market:[.48,-.58],bay:[-.83,.46],grouse:[-.45,-.39],lake:[.69,.39],joffre:[-.47,-.51],cypress:[-.16,.68]};
+ U.siteId=uniform(d.id);
+ U.siteMid=uniform(v(cx,y,cz));
+ U.siteSize=uniform(new T.Vector2(sizeX,sizeZ));
+ U.siteBeam=uniform(new T.Vector2(...slopes[d.id]));
+ U.siteDirect=uniform(null);U.siteContact=uniform(null);U.siteLevel=uniform(waterY);
+ U.sunAlt=uniform(d.id==='cypress'||d.id==='lynn'?.10:.255);
+}
+function siteBake(gl,scene,U){
+ const {x:w,y:h}=U.siteSize.value,C=U.siteMid.value;
+ const cam=new T.OrthographicCamera(-w/2,w/2,h/2,-h/2,.1,300.1);
+ cam.position.set(C.x,C.y+150.1,C.z);cam.up.set(0,0,-1);cam.lookAt(C);cam.updateMatrixWorld();
+ const opaque=new T.Scene(),leafy=new T.Scene();
+ const shared={tilt:{value:U.siteBeam.value.clone()},originY:{value:C.y},forestAtlas:{value:null}};
+ scene.updateMatrixWorld(true);
+ scene.traverse(m=>{
+   if(!m.isMesh||m.userData.noBake||!m.material.depthWrite||m.material.transparent||m.material.defines?.OBJECT||!m.geometry.getAttribute('tint'))return;
+   const cut=m.userData.shadowLeaf,clone=new T.Mesh(m.geometry,m.material);
+   clone.matrixAutoUpdate=false;clone.matrix.copy(m.matrixWorld);clone.frustumCulled=false;
+   if(cut)shared.forestAtlas=m.material.uniforms.forestAtlas;
+   (cut?leafy:opaque).add(clone)
+ });
+ const depth=cut=>new T.ShaderMaterial({uniforms:shared,colorWrite:false,side:T.DoubleSide,
+ vertexShader:`uniform float originY;uniform vec2 tilt;varying vec2 addr;
+ void main(){vec3 p=(modelMatrix*vec4(position,1.)).xyz;p.xz-=(p.y-originY)*tilt;addr=uv;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+ fragmentShader:`uniform sampler2D forestAtlas;varying vec2 addr;void main(){
+ `+(cut?'if(texture2D(forestAtlas,addr).a<.32)discard;':'')+`
+ gl_FragColor=vec4(1.);}`});
+ opaque.overrideMaterial=depth(false);leafy.overrideMaterial=depth(true);
+ const last=gl.getRenderTarget(),auto=gl.autoClear;
+ const targets=[];
+ function raster(scale,full){
+    const X=min(2048,Math.ceil(w*scale)),Y=min(2048,Math.ceil(h*scale));
+    const dt=new T.DepthTexture(X,Y,T.UnsignedIntType);
+    const rt=new T.WebGLRenderTarget(X,Y,{depthTexture:dt,format:T.RedFormat,generateMipmaps:false});
+    targets.push(rt);gl.setRenderTarget(rt);gl.autoClear=false;gl.clear();
+    gl.render(opaque,cam);if(full&&leafy.children.length)gl.render(leafy,cam);
+    return dt;
+ }
+ try{
+   U.siteDirect.value=raster(13,true);shared.tilt.value.set(0,0);
+   U.siteContact.value=raster(11,false)
+ }finally{
+   gl.setRenderTarget(last);gl.autoClear=auto;
+   opaque.overrideMaterial.dispose();leafy.overrideMaterial.dispose()
+ }
+ return ()=>targets.forEach(t=>t.dispose());
+}
+const siteLight=`
+uniform vec3 siteMid;
+uniform vec2 siteSize,siteBeam;
+uniform float siteLevel;
+uniform sampler2D siteDirect,siteContact;
+vec2 siteUv(vec2 p){return vec2(.5)+(p-siteMid.xz)*vec2(1.,-1.)/siteSize;}
+float siteInside(vec2 uv){
+ vec2 border=min(uv,1.-uv);
+ return smoothstep(0.,.08,min(border.x,border.y));
+}
+float siteSun(vec3 w){
+ vec2 uv=siteUv(w.xz-(w.y-siteMid.y)*siteBeam);
+ float amount=siteInside(uv);
+ if(amount<.005)return 1.;
+ vec2 px=1./vec2(textureSize(siteDirect,0));
+ vec2 cell=uv/px-.5,base=(floor(cell)+.5)*px,t=fract(cell);
+ vec4 h=vec4(texture2D(siteDirect,base).r,texture2D(siteDirect,base+vec2(px.x,0.)).r,
+      texture2D(siteDirect,base+vec2(0.,px.y)).r,texture2D(siteDirect,base+px).r);
+ vec4 m=smoothstep(vec4(.061),vec4(.221),150.-300.*h+siteMid.y-w.y);
+ return 1.-mix(mix(m.x,m.y,t.x),mix(m.z,m.w,t.x),t.y)*amount;
+}
+float siteOcclusion(vec3 p,vec2 delta,vec2 slope,float r){
+ vec2 uv=siteUv(p.xz+delta*r);
+ float h=150.-300.*texture2D(siteContact,uv).r+siteMid.y-p.y;
+ // A sloping lawn should not shadow itself. Compare each sample against
+ // the local tangent plane at the centre of the actual depth texel.
+ vec2 cells=vec2(textureSize(siteContact,0));
+ vec2 diff=((floor(uv*cells)+.5)/cells-siteUv(p.xz))*siteSize*vec2(1.,-1.);
+ h-=dot(diff,slope);
+ return smoothstep(.013,.047+.59*r,h)*(1.-smoothstep(.75,2.65,h));
+}
+float siteAO(vec3 p,float d){
+ float a=siteInside(siteUv(p.xz))*(1.-smoothstep(21.,42.,d));
+ vec3 n=normalize(cross(dFdx(p),dFdy(p)));
+ vec2 slope=-n.xz*smoothstep(.39,.76,n.y)/max(n.y,.5);
+ if(a<.001)return 1.;
+ float s=siteOcclusion(p,vec2(1.,0.),slope,.139)+siteOcclusion(p,vec2(-1.,0.),slope,.139)
+        +siteOcclusion(p,vec2(0.,1.),slope,.139)+siteOcclusion(p,vec2(0.,-1.),slope,.139);
+ float l=siteOcclusion(p,vec2(.71,.71),slope,.43)+siteOcclusion(p,vec2(-.71,-.71),slope,.43)
+        +siteOcclusion(p,vec2(.71,-.71),slope,.43)+siteOcclusion(p,vec2(-.71,.71),slope,.43);
+ return 1.-a*(.102*s+.049*l);
+}
+vec3 siteShade(vec3 p,float d,vec3 c){
+ float lit=siteSun(p);
+ vec3 tint=mix(vec3(.54,.666,.797),vec3(1.115,1.059,.97),lit);
+ vec3 fill=mix(vec3(.875,.902,.93),tint,(1.-.84*haze)*(1.-.46*lightMix)*(1.-night));
+ vec3 indirect=vec3(.025,.035,.044)*(1.-lit)*(1.-night);
+ return (c*fill+indirect)*siteAO(p,d);
+}
+`;
+// Shared foundation for granite, beach sand, cedar boards and alpine scree.
+// Sampling in local metres keeps the material scale stable off the route.
+function siteSurface(U,type){
+ const id=U.siteId.value;
+ const defines={[type]:1};
+ if(id==='joffre'||id==='lake')defines.GLACIAL=1;
+ if(id==='grouse'||id==='cypress')defines.OVERLOOK=1;
+ if(id==='market')defines.WHARF=1;
+ if(id==='lynn')defines.GORGE=1;
+ if(id==='bay')defines.BEACH=1;
+ if(id==='cypress')defines.PAVED=1;
+ if(id==='cove'||id==='light')defines.HEADLAND=1;
+ if(type==='STONE'&&id!=='bay')defines.RIPRAP=1;
+ const ripple=stoneGLSL.replace('smoothstep(-1.,-.35,wp.y)','smoothstep(.18,1.18,wp.y-siteLevel)')
+ .replace('smoothstep(-1.63,-.97,wp.y+.21*moist)','smoothstep(.09,.79,wp.y-siteLevel+.21*moist)')
+ .replace('vec3(.78,.83,-.43)','vec3(siteBeam.x,1.,siteBeam.y)')
+ .replace('pow(1.-max(dot(eye,bump),0.),3.)','pow(1.-clamp(dot(eye,bump),0.,1.),3.)');
+ const vertexShader=type==='EARTH'?worldVert.replace('void main(){',
+  'varying vec3 terrainNormal; void main(){terrainNormal=normal;'):worldVert;
+ const fragmentShader=GLSL+siteLight+`
+ #ifdef EARTH
+ varying vec3 terrainNormal;
+ #endif
+ varying vec3 hue,wp;
+ varying vec2 coord;
+ uniform sampler2D sheet,mineral;
+ vec3 atlas(vec2 q,vec2 tile){return texture2D(sheet,tile+vec2(.006)+.488*abs(fract(.5*q)*2.-1.)).rgb;}
+ float seams(float v,float thickness){
+   float edge=abs(fract(v+.5)-.5);
+   return (1.-smoothstep(thickness,thickness+min(.2,fwidth(v)),edge))*(1.-smoothstep(.13,.34,fwidth(v)));
+ }
+ // Project outcrop detail along all three axes to avoid vertical smears on cliffs.
+ float stoneNoise(vec3 p,vec3 w){
+   return dot(w,vec3(N(p.zy+vec2(54.,9.)),N(p.xz),N(p.xy+vec2(13.,61.))));
+ }
+ vec3 escarpment(vec3 p,vec3 n){
+   // Coarse relief is from the DEM. Fine strata, meadow and seasonal snow are illustrative.
+   float face=clamp(n.y,0.,1.);
+   vec3 axis=n*n;
+   float crag=stoneNoise(p*.009,axis);
+   vec3 t=p+vec3(19.,-11.,23.)*(crag-.5);
+   float vein=stoneNoise(t*.027,axis);
+   float spurs=stoneNoise(t*.066+vein*.57,axis);
+   float gravel=stoneNoise(t*.189+.71*spurs,axis);
+   float broken=.41*vein+.36*spurs+.23*gravel;
+   float treeline=smoothstep(59.,253.,p.y-siteLevel+198.*(crag-.5)+121.*(broken-.5));
+   float altitude=p.y-siteLevel+285.*(face-.72)+314.*(broken-.5)+124.*(crag-.5)+ice*139.;
+   float snow=smoothstep(341.,486.,altitude)*smoothstep(.28,.61,face+.52*(broken-.5));
+   vec3 bedrock=mix(vec3(.204,.231,.261),vec3(.574,.563,.527),smoothstep(.14,.85,broken));
+   float valley=smoothstep(.57,.79,face+(broken-.5)*.29);
+   float forestMask=smoothstep(.25,.75,crag*.4+broken*.6);
+   vec3 slope=mix(vec3(.079,.161,.147),vec3(.249,.342,.226),forestMask)*(.61+.34*vein+.42*gravel);
+   vec3 shoulder=mix(bedrock,slope,mix(.12,.974,valley)*(1.-treeline*.96));
+   vec3 high=mix(shoulder,vec3(.894,.928,.974)*(.87+.212*spurs),snow);
+   vec3 light=normalize(vec3(siteBeam.x,1.,siteBeam.y));
+   high*=mix(vec3(.47,.595,.743),vec3(1.096,1.084,1.031),smoothstep(-.31,.91,dot(n,light)+.41*(crag-.5)+.26*(broken-.5)));
+   return high*(.763+.258*vein+.173*gravel);
+ }
+ void main(){
+  vec3 color=hue;
+  float d=length(wp-cameraPosition);
+  vec3 norm=normalize(cross(dFdx(wp),dFdy(wp)));
+  float above=wp.y-siteLevel;
+  vec2 q=wp.xz+wp.y*vec2(.37,.67);
+  vec3 light=normalize(vec3(siteBeam.x,1.,siteBeam.y));
+  float direct=max(0.,dot(norm,light));
+  #ifdef STONE
+    `+ripple+`
+  #endif
+  #ifdef EARTH
+   norm=normalize(mix(norm,terrainNormal,.63+.34*smoothstep(11.,125.,d)));
+   direct=max(0.,dot(norm,light));
+   float up=clamp(norm.y,0.,1.);
+   float speck=fnoise(q*.69);
+   float fertile=smoothstep(.004,.044,hue.g-hue.r);
+   vec3 axis=norm*norm;axis*=axis;axis/=max(.0001,dot(axis,vec3(1.)));
+   float mottling=stoneNoise(wp*.289,axis);
+   vec3 pt=wp+vec3(.48,.23,-.34)*(mottling-.5);
+   vec3 rock=atlas(pt.xz*.246,vec2(.5,.5))*axis.y+atlas(pt.zy*.246,vec2(.5,.5))*axis.x+atlas(pt.xy*.246,vec2(.5,.5))*axis.z;
+   vec3 plants=atlas(wp.xz*.216+.25*mottling,vec2(.5,0.));
+   vec4 m=texture2D(mineral,wp.xz*.761)*axis.y+texture2D(mineral,wp.xy*.761)*axis.z+texture2D(mineral,wp.zy*.761)*axis.x;
+   float detail=(1.-smoothstep(54.,147.,d));
+   vec3 turf=hue*(vec3(.42)+plants*1.29);
+   float soil=smoothstep(.58,.78,.41*speck+.34*mottling+.25*m.a);
+   turf=mix(turf,vec3(.313,.243,.154)*(.62+.65*rock+.48*m.b),soil*.81);
+   turf=mix(turf,turf*vec3(1.49,1.02,.71),autumn*.7);
+   turf*=.63+.39*speck+.27*mottling;
+   vec3 bank=mix(hue,vec3(.394,.372,.34),.31)*(.39+1.44*rock)*(.77+.4*m.b);
+   color=mix(bank,turf,fertile*smoothstep(.31,.77,up+.27*(speck-.5)+.24*(m.a-.5)));
+   #ifdef WHARF
+    vec2 blocks=wp.xz*vec2(.843,1.72);
+    blocks.x+=.5*mod(floor(blocks.y),2.);
+    vec3 brick=mix(vec3(.384,.304,.241),vec3(.687,.607,.51),N(floor(blocks)));
+    float joint=max(seams(blocks.x,.007),seams(blocks.y,.012));
+    color=mix(bank,brick*(.88+.23*m.b)*(1.-joint*.39),smoothstep(.44,.79,up)*smoothstep(1.,2.3,above));
+   #endif
+   #ifdef BEACH
+    float dune=fnoise(wp.xz*.141);
+    float ripples=sin(dot(wp.xz,vec2(8.2,24.3))+7.*speck+29.*dune);
+    float swash=above+.33*(dune-.5)+.14*(speck-.5)+.046*(m.a-.5);
+    float wet=1.-smoothstep(.13,.88,swash);
+    float wrack=1.-smoothstep(.012,.164,abs(swash-.73));
+    float grit=N(wp.xz*82.);
+    vec3 sand=mix(vec3(.658,.534,.411),vec3(.935,.819,.646),dune);
+    sand*=.70+.257*m.b+.027*ripples*detail*smoothstep(.23,.57,mottling)+.15*grit+.154*speck;
+    sand*=1.-.34*wrack*smoothstep(.37,.72,m.a+.31*(speck-.5));
+    sand+=vec3(.17,.16,.137)*smoothstep(.77,.94,grit)*detail;
+    vec3 perturbed=normalize(norm+vec3(m.r-.5,0.,m.g-.5)*.22);
+    float fresnel=pow(1.-clamp(dot(perturbed,normalize(cameraPosition-wp)),0.,1.),3.);
+    sand=mix(sand,sand*vec3(.615,.665,.712)+vec3(.126,.172,.213)*fresnel,wet);
+    color=mix(sand,turf,fertile*.9);
+    color=mix(color,bank,smoothstep(.17,.25,1.-up)*.86);
+   #endif
+   #ifdef GORGE
+    float layer=stoneNoise(pt*vec3(.214,.83,.273)+.18*speck,axis);
+    float fissure=1.-smoothstep(.006,.046,abs(layer+.072*(m.b-.5)-.47));
+    vec3 cliff=mix(vec3(.167,.185,.18),vec3(.464,.424,.363),.24*layer+.29*mottling+.47*rock.g);
+    cliff*=(.67+.62*m.b)*(1.-.27*fissure*detail);
+    float moss=smoothstep(.43,.71,.22*up+.31*m.a+.38*speck+.23*mottling)*smoothstep(2.,9.,above);
+    cliff=mix(cliff,vec3(.132,.188,.071)+plants*vec3(.28,.29,.15),moss);
+    color=mix(cliff,mix(color,turf,moss),smoothstep(.35,.83,up+.19*moss));
+   #endif
+   #ifdef HEADLAND
+    float seam=stoneNoise(pt*vec3(.48,.83,.15)+.16*speck,axis)+.026*(m.a-.5);
+    float quartz=1.-smoothstep(.004,.029,abs(seam-.46));
+    float fracture=1.-smoothstep(.004,.021,abs(seam-.59));
+    color=mix(color,color*(.79+.31*m.b+.13*mottling-.31*fracture)+vec3(.146,.14,.121)*quartz,(1.-fertile)*detail);
+   #endif
+   #ifdef GLACIAL
+    float shore=smoothstep(.55,3.52,above+1.74*(speck-.5)+1.16*(mottling-.5));
+    vec3 shingle=mix(vec3(.433,.443,.425),vec3(.698,.635,.521),mottling);
+    color=mix(shingle*(.31+.86*rock+.48*m.b+.102*m.a),color,shore);
+    color=mix(color,escarpment(wp,norm),smoothstep(105.,205.,d)*smoothstep(.37,4.6,above));
+   #endif
+   #if !defined(BEACH)
+    color*=mix(vec3(.49,.571,.584),vec3(1.),smoothstep(.03,.95,above+speck*.29));
+   #endif
+   color*=mix(1.,.778+.248*direct+.123*m.b,detail);
+   color=mix(color,vec3(.915,.946,.962)*(.78+.28*speck),ice*smoothstep(.39,.87,up)*.94);
+  #endif
+  #ifdef PATH
+    vec4 m=texture2D(mineral,wp.xz*.782);
+    float speck=fnoise(wp.xz*.92);
+    float track=N(vec2(coord.x*2.42,coord.y*.34)+speck*.37);
+    float verge=abs(coord.x)+.41*(m.a-.5)+.38*(speck-.5)+.29*(track-.5);
+    float wear=smoothstep(.36,.93,verge);
+    float closeUp=1.-smoothstep(9.,33.,d);
+    float gravel=N(wp.xz*43.7);
+    #if defined(BEACH) || defined(PAVED)
+      color=(.52+.483*m.b+.18*speck+.254*gravel)*vec3(.524,.511,.489);
+      color*=1.-.19*seams(coord.y*.35,.002)-.09*wear;
+      color=mix(color,hue*vec3(.76,.71,.6),smoothstep(.82,1.22,verge)*m.a);
+    #else
+      vec3 dry=atlas(wp.xz*.251+.12*speck,vec2(.5,.5));
+      vec3 loam=mix(vec3(.353,.269,.17),vec3(.234,.264,.136),smoothstep(.36,.69,speck+.28*(m.a-.5)));
+      float muddy=smoothstep(.47,.78,.39*track+.39*speck+.22*m.a);
+      color=mix(hue*vec3(.941,.909,.861),loam,wear*.86);
+      color*=.245+.621*dry+.417*m.b+.182*speck+.25*gravel+.151*track-.21*muddy;
+      // A scattering of angular gravel and tiny shadows along the trail margins.
+      vec2 cell=wp.xz*9.87;
+      vec2 key=floor(cell)+.5;
+      float a=textureLod(grain,key/256.,0.).r;
+      float b=textureLod(grain,(key+vec2(23.,47.))/256.,0.).r;
+      vec2 delta=fract(cell)-.5-.49*(vec2(a,b)-.5);
+      vec2 pebble=mat2(a,.67,-.67,a)*delta;
+      pebble.y*=1.18+.77*b;
+      float radius=.086+.113*a;
+      float soften=.024+min(.142,length(fwidth(cell))*.46);
+      float stoneMask=1.-smoothstep(radius-soften,radius+soften,length(pebble));
+      float shadow=1.-smoothstep(.04,.13+radius,length(pebble+vec2(.037,-.063)));
+      float presence=closeUp*smoothstep(.44,.79,b+.28*wear+.21*(track-.5));
+      vec3 chip=mix(vec3(.286,.257,.217),vec3(.727,.678,.578),a)*(.76+.36*m.b+.37*pebble.y);
+      color=mix(color*(1.-shadow*.44*presence),chip,stoneMask*presence);
+      color*=.87+.13*direct;
+    #endif
+    color*=1.-.16*haze;
+    color=mix(color,vec3(.881,.902,.925),ice*(.56+.33*wear));
+  #endif
+  #ifdef UPLAND
+    vec2 xy=wp.xz*.13+wp.y*.036;
+    float leafy=fnoise(xy*1.37);
+    float mixed=fnoise(vec2(wp.x*.094+wp.z*.132,wp.y*.078));
+    vec3 land=mix(vec3(.078,.188,.138),vec3(.283,.348,.182),smoothstep(.21,.81,.63*leafy+.37*mixed));
+    color=land*(.57+.52*direct+.33*leafy);
+    vec2 crown=vec2((wp.x*.76+wp.z*.68)*.78,wp.y*.26);
+    float needle=N(crown+.91*leafy);
+    color*=.67+.28*N(xy*3.73)+.33*needle;
+    color=mix(color,vec3(.69,.762,.773)*(.7+.27*direct+.2*needle),ice*smoothstep(.27,.68,leafy));
+    color=mix(color,vec3(.224,.254,.231),1.-smoothstep(-.22,3.2,above));
+  #endif
+  #ifdef PLANKS
+    // Remove the existing end-to-end colour gradient to get one seed per board.
+    float key=fract(hue.r/(1.-.08*coord.y)*107.7);
+    vec2 wood=coord+vec2(67.,34.)*key;
+    vec2 offset=(coord-vec2(key,.19+.62*fract(key*7.71)))*vec2(4.5,1.);
+    float ring=length(offset);
+    float knot=1.-smoothstep(.017,.14,ring);
+    float curl=.046*N(wood*vec2(3.,5.))+.077*knot;
+    float fibres=N((wood+vec2(0.,curl))*vec2(4.,73.));
+    float coarse=N((wood+vec2(0.,curl))*vec2(1.64,19.));
+    float age=smoothstep(.41,.78,N(wp.xz*.81)+.29*(coarse-.5));
+    float bolt=1.-smoothstep(.008,.018+fwidth(coord.x),length(vec2((abs(coord.x-.5)-.41)*2.,(coord.y-.5)*.42)));
+    color=mix(color,vec3(.514,.455,.394),age*.52);
+    color*=.688+.413*fibres+.247*coarse-.36*bolt-.26*seams(coord.y,.014);
+    color*=1.-.32*knot-.16*smoothstep(.37,.5,abs(coord.x-.5))*age;
+    color*=.784+.23*direct;
+    color=mix(color,vec3(.75,.812,.837),ice*.58);
+  #endif
+  #ifdef BARK
+    vec2 ax=abs(norm.xz);ax/=max(.01,ax.x+ax.y);
+    vec2 uv=vec2(dot(ax,wp.zx)+wp.y*.58,wp.y*.61+dot(wp.xz,vec2(.223,.197)));
+    vec3 bark=atlas(uv*vec2(.35,.66),vec2(0.));
+    color*=(.61+1.15*bark)*(.785+.272*direct);
+  #endif
+  #if defined(PLACE) || defined(OBJECT)
+    color*=.791+.232*direct+.088*norm.y;
+    float glass=step(hue.r*1.106,hue.b)*step(.178,hue.b);
+    vec2 face=vec2(wp.x+wp.z,wp.y);
+    if(glass>.5){
+      float gleam=pow(1.-abs(clamp(dot(norm,normalize(cameraPosition-wp)),-1.,1.)),2.);
+      color=mix(color,vec3(.524,.786,.891),.091+.294*gleam);
+      color*=.84+.225*N(floor(face/vec2(2.8,3.7)));
+    }
+    #ifdef PLACE
+      if(d<126.){
+        color*=.864+.178*N(face*.519)+.097*N(q*5.51);
+        if(hue.r>hue.g*1.17&&hue.b<.42)color*=.79+atlas(vec2(.091*(wp.x+wp.z),wp.y*.46),vec2(0.,0.)).r*.71;
+      }
+    #endif
+  #endif
+  #if !defined(OBJECT)
+    if(d<175.)color=mix(siteShade(wp,d,color),color,smoothstep(83.,175.,d));
+  #endif
+  color=grade(color,d,wp.y);
+  #ifdef PLACE
+    if(hue.b>hue.r&&d>75.&&wp.y>7.&&abs(norm.y)<.26){
+      vec2 cells=vec2(wp.x+wp.z,wp.y)/(d>950.?9.2:3.2);
+      float win=fract(sin(dot(floor(cells),vec2(1.48,32.16)))*1417.34);
+      float on=step(.61,win)*step(.44,fract(cells.y))*step(.29,fract(cells.x));
+      color+=night*on*.82*mix(vec3(1.,.69,.31),vec3(.81,.94,1.),step(.84,win));
+    }
+  #endif
+  gl_FragColor=vec4(color,1.);
+ }`;
+ return new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:U,defines,side:T.DoubleSide});
+}
+
+// Clustered scree, cliff outcrops and tide-worn blocks. Their form and
+// distribution are scenic, but each group is anchored to this site's heights.
+function siteRocks({stone,d,ground,pos,roadDistance,width,waterY,L,glacier,has,one}){
+ const prev=seed;
+ seed=400137+d.id.charCodeAt(1)*631;
+ const beach=has('bay'),market=has('market'),lynn=has('lynn'),light=has('light');
+ const graniteColors=glacier?[0x828484,0x7b7977,0x9f9488,0x6c6e70,0x808386,0x767777]:
+  lynn?[0x474843,0x545048,0x6b665f,0x686258,0x66665f]:[0x7b776d,0x756d61,0x8b8275,0x65615b,0x998b78,0x635e57];
+ // The rendered triangles and bilinear DEM can differ considerably at cliffs.
+ // Interpolate on the same diagonal as addGrid, including the coarse LOD.
+ function surfaceAt(x,z){
+   const k=d.coarse?(max(abs(x),abs(z))>184?30:2):1;
+   const i=Math.floor(x/k)*k,j=Math.floor(z/k)*k,u=(x-i)/k,v=(z-j)/k;
+   const b=ground(i+k,j),c=ground(i,j+k);
+   return u+v<=1?ground(i,j)*(1-u-v)+b*u+c*v:
+                   ground(i+k,j+k)*(u+v-1)+b*(1-v)+c*(1-u);
+ }
+ function embedded(x,y,z,r,h,depth,col,covered){
+   const start=stone.vertices.length+3,count=r>.28?9:5;
+   granite(stone,x,y-h*.32,z,r,h,depth,col,covered);
+   // Tuck the bottom ring into the bank, leaving the weathered crown intact.
+   for(let i=start;i<start+3*count;i+=3){
+     const base=surfaceAt(stone.vertices[i],stone.vertices[i+2]);
+     stone.vertices[i+1]=min(stone.vertices[i+1],max(y-2.65*r,base-.045));
+   }
+ }
+ function group(x,z,r,dy,limit,shore=false){
+  const y=surfaceAt(x,z);
+  if(!Number.isFinite(y)||y<waterY-r*.31||glacier&&y<waterY+.10)return;
+  let room=roadDistance(x,z)-limit;
+  r=min(room*.611,r);
+  if(r<.046)return;
+  const step=max(.35,r*.69);
+  const slope=max(abs(surfaceAt(x+step,z)-surfaceAt(x-step,z)),abs(surfaceAt(x,z+step)-surfaceAt(x,z-step)))/(2*step);
+  if(slope>(lynn?1.55:1.89))return;
+  const h=r*dy*R(.72,1.04), col=pick(graniteColors);
+  const covered=(!glacier&&!beach&&!market&&y-waterY>(lynn?12.:1.4)&&rand()<(lynn?.79:.47));
+  embedded(x,y,z,r,h,r*R(.58,1.08),col,covered);
+  if(r>.31){
+    const k=R(0,TAU),count=shore?4:2;
+    for(let j=0;j<count;j++){
+      let a=k+j*2.32,e=r*R(.71,1.42),u=x+cos(a)*e,v=z+sin(a)*e,base=surfaceAt(u,v);
+      const size=min(r*R(.147,.47),.6*(roadDistance(u,v)-limit));
+      if(size>.048&&base>waterY-size*.28&&abs(base-y)<1.4*r)
+        embedded(u,base,v,size,size*R(.41,.77),size*.79,shade(col,R(.76,1.14)),covered&&j<2)
+    }
+  }
+ }
+ if(!market){
+   for(let i=0;i<(beach?172:364);i++){
+     const s=rand()*L,side=(i%2?1:-1),k=width(s);
+     if(lynn&&s>8&&s<L-9&&i%2)continue;
+     let off=k+R(.15,14.6),[x,,z]=pos(s,side*off);
+     if(beach&&x>3&&z< -7)continue;
+     if(has('cypress')&&(off<2.1||z< -6))continue;
+     if(has('grouse')&&abs(x)<16&&abs(z)<12)continue;
+     const radius=lynn?1.63:light?1.43:beach?.46:glacier?.91:1.04;
+     const r=mix(.083,radius,pow(rand(),1.49))*ease(k-.47,k+1.91,off);
+     group(x,z,r,lynn?1.12:glacier?.64:light?.67:.79,k+.12)
+   }
+ }
+ if(!one('grouse','cypress','market','lynn')){
+    const n=glacier?940:1240;
+    for(let i=0;i<n;i++){
+      const x=R(-168,159),z=R(-190,104),y=ground(x,z);
+      const cap=beach?.83:light?4.5:2.52;
+      if(y>waterY+cap||y<waterY-.399)continue;
+      if(glacier&&(y<waterY+.048||max(ground(x+3,z),ground(x-3,z),ground(x,z+3),ground(x,z-3))<waterY+.21))continue;
+      if(beach&&z< -16&&i%5)continue;
+      group(x,z,R(.14,beach?.54:light?2.17:1.47),R(.37,.85),beach?2.25:1.22,true)
+    }
+ }
+ if(lynn){
+  for(let j=0;j<540;j++){
+    let x=R(-60,44),z=R(-44,41),y=ground(x,z);
+    if(y<90||y>124)continue;
+    group(x,z,R(.3,1.93),R(.51,1.06),0,true)
+  }
+ }
+ if(!market&&!lynn&&!beach&&!has('cypress')){
+  for(let i=0;i<400;i++){
+    const s=rand()*L,side=i%2?-1:1;
+    if(i%3===0){
+      const [x,,z]=pos(s,side*(width(s)+R(.04,.44)));
+      group(x,z,R(.047,.156),R(.37,.68),width(s)*.86);
+      continue;
+    }
+    // Sample the top of a path triangle directly. Heights can differ from
+    // bare soil by several centimetres even on an otherwise level trail.
+    const strip=side>0?.5:-1,start=Math.floor(s*2)*.5,end=min(L,start+.5);
+    const along=(s-start)/max(.00001,end-start),across=R(.093,.91);
+    const corner=(t,k)=>{
+      const p=pos(t,k*width(t)*(.887+.213*noise(t*.92,k*2)));
+      p[1]=max(p[1],ground(p[0],p[2])+.055);
+      return p;
+    };
+    const A=corner(start,strip),C=corner(end,strip+.5);
+    const B=along<=across?corner(start,strip+.5):corner(end,strip);
+    const [x,y,z]=A.map((p,j)=>p*(1-max(across,along))+B[j]*abs(across-along)+C[j]*min(across,along));
+    const a=R(.014,.064),h=a*R(.27,.57);
+    granite(stone,x,y-h*.24,z,a,h,a*R(.48,.89),pick(graniteColors));
+  }
+ }
+ seed=prev;
+}

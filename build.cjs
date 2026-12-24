@@ -1,0 +1,13 @@
+const fs=require('node:fs');
+const read=n=>fs.readFileSync("dist/"+n,"utf8"), media=(n,m)=>'data:'+m+';base64,'+fs.readFileSync('dist/'+n).toString('base64'), msrc=(text)=>'data:text/javascript;base64,'+Buffer.from(text).toString('base64');
+const core=media('vendor/three.core.min.js','text/javascript');
+const lib=msrc(read('vendor/three.module.min.js').replaceAll('./three.core.min.js','three-core'));
+const imports={imports:{'three-core':core,'three':lib,'trail-engine':msrc(read('places.js')+'\n'+read('visit.js')+'\n'+read('forest.js')+'\n'+read('coastal.js')+'\n'+read('tidal.js')+'\n'+read('watershed.js')+'\n'+read('habitat.js')+'\n'+read('surfaces.js')+'\n'+read('landmarks.js')+'\n'+read('narrows.js')+'\n'+read('scene.js').replace('./vendor/three.module.min.js','three').replace("import survey from './survey.js';",()=>read('survey.js').replace("export default ","const survey=")))}};
+const thumbs=fs.existsSync('thumbs.json')?fs.readFileSync('thumbs.json','utf8'):'[]';
+const logic=read("soundscape.js").replace('export function createSoundscape','function createSoundscape')+"\n"+read("main.js").replace("import {createSoundscape} from './soundscape.js';","").replace("window.VIEW_THUMBS||[]",()=>thumbs).replace("./scene.js","trail-engine");
+const assets={region:media('region.webp','image/webp'),metro:media('metro.webp','image/webp'),bg:media('bg.webp','image/webp'),tiles:media('tiles.webp','image/webp')};
+const html=read('index.html').replace('<link rel="stylesheet" href="./style.css">',()=>'<style>'+read('style.css')+'</style>').replace('<script type="module" src="./main.js"></script>',()=>'<script type="importmap">'+JSON.stringify(imports)+'</script>\n<script type="module">\nconst localAssets='+JSON.stringify(assets)+';\n'+logic.replace('./vendor/LICENSE',media('vendor/LICENSE','text/plain'))+'\n</script>\n<!--\n'+read('vendor/LICENSE')+'\n-->');
+const target=process.argv[2]||'Vancouver-Explorer.html';
+fs.writeFileSync(target,html);console.log('offline bytes',fs.statSync(target).size);
+const common=['index.html','main.js','scene.js','style.css','vendor/three.module.min.js','vendor/three.core.min.js'].map(n=>fs.statSync('dist/'+n).size).reduce((a,b)=>a+b);
+console.log('survey bytes',fs.statSync('dist/survey.js').size);

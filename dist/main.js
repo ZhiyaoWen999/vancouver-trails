@@ -1,0 +1,704 @@
+import {createSoundscape} from './soundscape.js';
+import {makeViewer,places,clamp,surveyAt} from './scene.js';
+const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
+const icons={
+speaker:'<path d="M11 4v16l-6-5H2V9h3zM15 8a5 5 0 0 1 0 8M18.5 4.8a9.5 9.5 0 0 1 0 14.4"/>',
+quiet:'<path d="M11 4v16l-6-5H2V9h3zM16 9l6 6M22 9l-6 6"/>',
+layers:'<path d="m12 3 10 5-10 5L2 8 12 3ZM2 12l10 5 10-5M2 16l10 5 10-5"/>',
+peak:'<path d="M1 19 9 5l5 9 3-5 6 10H1ZM6 11l3 1 2-2M11 19l3-5"/>',
+photo:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="15.7" cy="9.1" r="1.7"/><path d="m3 17 5.5-6 5 5 2.5-2 5 4"/>',
+chart:'<path d="M2 13h5l3-8 4.2 14 3.4-9 1.4 3h3"/>',
+help:'<circle cx="12" cy="12" r="9"/><path d="M9.4 9a2.65 2.65 0 1 1 4.8 1.6c-.8 1-2.2 1.15-2.2 3M12 17h.02" stroke-width="2"/>',
+full:'<path d="M8.5 4H4v4.5M15.5 4H20v4.5M4 15.5V20h4.5M15.5 20H20v-4.5"/>',
+pin:'<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/>',
+sun:'<circle cx="12" cy="12" r="4.5"/><path d="M12 1v2.7M12 20.3V23M1 12h2.7M20.3 12H23M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/>',
+sunset:'<path d="M2 17h20M5 21h14M5 14a7 7 0 0 1 14 0M12 1v2M3 5l2 2M21 5l-2 2"/>',
+home:'<path d="M3 11a8.7 8.7 0 1 1 2.65 7M3 5v6h6"/>',
+camera:'<path d="M3 7h4l1.6-3h6.8L17 7h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/>',
+play:'<path d="M6.4 4.7a.85.85 0 0 1 1.34-.75L20 11.22a.93.93 0 0 1 0 1.56L7.74 20.05a.85.85 0 0 1-1.34-.75Z"/>',
+pause:'<rect x="5.3" y="4" width="4.1" height="16" rx="1"/><rect x="14.5" y="4" width="4.1" height="16" rx="1"/>',
+walk:'<circle cx="14" cy="3.5" r="1.5"/><path d="m5 13 2-4 5-2 3.2 4L19 12M12 7l-1.6 7 4.1 3.1.8 4.4M10.4 14 8 19l-4 2"/>',
+up:'<path d="m6 15 6-6 6 6"/>',
+mouse:'<rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 2v8M5 10h14"/>',
+wheel:'<rect x="6" y="2" width="12" height="20" rx="6"/><path d="M12 6v4" stroke-width="2.3"/>',
+close:'<path d="m6 6 12 12M18 6 6 18"/>'
+};
+const icon=name=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+icons[name]+'</svg>';
+all('i[data-icon]').forEach(e=>e.innerHTML=icon(e.dataset.icon));
+const canvas=$('#game'),panel=$('#panel'),body=$('#dialogBody'),path=$('#path'),rates=$('#rates'),play=$('#play'),speed=$('#speed'),toast=$('#toast');
+const pose=()=>({s:0,side:0,yaw:0,pitch:.041,pace:0,zoom:1});
+const terrainPose=()=>({orbit:0,tilt:.805,scale:1,tops:false});
+const st={...terrainPose(),...pose(),mode:'b',t:0,sun:0};
+let viewer,walking=false,rate=1,testing=false,stopTest=false,started=false,last=0,moment=0,frames=0,toastTimer=0,report=null,movetime=0;
+const keys=new Set(),pointers=new Map(),tasks={};
+const raf=()=>new Promise(ok=>requestAnimationFrame(ok));
+function tell(s){clearTimeout(toastTimer);toast.textContent=s;toast.hidden=false;toastTimer=setTimeout(()=>toast.hidden=true,2250)}
+function size(){
+ const w=innerWidth,h=innerHeight,px=Math.min(1.85,devicePixelRatio,Math.sqrt(2380000/(w*h)));
+ viewer.resize(w,h,px)
+}
+let length=160,site=0,loading=false;
+const here=()=>places[site];
+const thumbs=window.VIEW_THUMBS||[];
+Object.assign(st,{night:0,weather:0,season:1,hr:14,clockSpeed:0,free:null,special:false,eventTime:0});
+const selector=$('#travel'),experience=$('#experience'),roam=$('#free');
+const ppt=$('#precip'),ctx=ppt.getContext('2d');
+// Interface language is independent of all simulation and camera state.
+const languageKey='vancouver-trails.language';
+let language='zh';
+try{if(localStorage.getItem(languageKey)==='en')language='en'}catch{}
+const tr=(zh,en)=>language==='en'?en:zh;
+// Audio unlocks on a purposeful gesture. An explicit mute survives travel, restart
+// and reload. The volume changes the application's output only.
+const soundButton=$('#sound'),soundPanel=$('#volumeLevel'),volumeField=$('#volume');
+let audioCtx=null,field=null,soundOn=false,soundPreference='auto',volume=.68;
+let hideVolumeTimer=0,suspendTimer=0;
+const soundKey='vancouver-trails.audio';
+try{
+ const saved=JSON.parse(localStorage.getItem(soundKey));
+ if(saved&&['on','off'].includes(saved.state))soundPreference=saved.state;
+ if(Number.isFinite(saved?.volume))volume=clamp(saved.volume,.01,1)
+}catch{}
+function rememberSound(){
+ try{localStorage.setItem(soundKey,JSON.stringify({state:soundPreference,volume}))}catch{}
+}
+function soundLabel(){
+ const label=soundOn?tr('静音','Mute sound'):tr('开启声音','Enable sound');
+ soundButton.title=label+' · V';soundButton.setAttribute('aria-label',label);
+ soundButton.setAttribute('aria-pressed',String(soundOn));
+ soundButton.querySelector('i').innerHTML=icon(soundOn?'speaker':'quiet');
+ volumeField.value=String(Math.round(volume*100));
+ volumeField.setAttribute('aria-label',tr('音量','Volume'));
+ soundPanel.querySelector('output').textContent=volumeField.value+'%'
+}
+function soundTick(motion=0){
+ if(!field)return;
+ const active=soundOn&&!document.hidden&&!testing&&started;
+ const modal=panel.open;
+ field.update({
+   ...st,site,length,volume:volume*(st.mode==='map'?.27:modal?.55:loading?.31:1),active,
+   motion:modal||st.mode==='map'||loading?0:motion,pace:rate,
+   inland:st.free&&!site?viewer.coastDistance(st.free):0
+ },audioCtx.currentTime)
+}
+function syncAudio(){
+ clearTimeout(suspendTimer);soundTick();
+ if(!audioCtx)return;
+ if(soundOn&&!document.hidden){
+   if(audioCtx.state!=='running')audioCtx.resume().catch(audioFailure)
+ }else{
+   suspendTimer=setTimeout(()=>{if(!soundOn||document.hidden)audioCtx?.suspend().catch(()=>{})},160)
+ }
+}
+function audioFailure(){
+ soundOn=false;soundLabel();
+ tell(tr('声音未能启动，点喇叭重试','Sound unavailable. Tap the speaker to retry.'))
+}
+function enableSound(enabled,manual=false){
+ if(!manual&&(!enabled||soundPreference==='off'||soundOn&&audioCtx?.state==='running'))return;
+ if(enabled){
+  try{
+   if(!audioCtx||audioCtx.state==='closed')audioCtx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+   if(!field)field=createSoundscape(audioCtx,audioCtx.destination)
+  }catch{audioFailure();return}
+ }
+ soundOn=enabled;
+ if(manual){soundPreference=enabled?'on':'off';rememberSound()}
+ syncAudio();soundLabel();
+}
+function revealVolume(lifetime=0){
+ clearTimeout(hideVolumeTimer);soundPanel.hidden=false;
+ if(lifetime)hideVolumeTimer=setTimeout(()=>soundPanel.hidden=true,lifetime)
+}
+function hideVolume(){clearTimeout(hideVolumeTimer);soundPanel.hidden=true}
+soundButton.onclick=()=>{enableSound(!soundOn,true);if(soundOn)revealVolume(2850);else hideVolume()};
+const soundControl=soundButton.parentElement;
+soundControl.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')revealVolume()});
+soundControl.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!soundPanel.hidden)revealVolume(360)});
+soundControl.addEventListener('focusin',e=>{if(e.target===volumeField||soundButton.matches(':focus-visible'))revealVolume()});
+soundControl.addEventListener('focusout',e=>{if(!soundControl.contains(e.relatedTarget))hideVolume()});
+volumeField.oninput=()=>{volume=Number(volumeField.value)/100;enableSound(true,true);revealVolume(2600)};
+document.addEventListener('pointerdown',e=>{
+ if(!soundControl.contains(e.target))hideVolume();
+ if(started&&!loading&&!testing&&!panel.open&&e.target.closest('#game,#play,#experience,#steer button,#free'))enableSound(true)
+},true);
+document.addEventListener('keydown',e=>{
+ if(!started||loading||testing||e.ctrlKey||e.altKey||e.metaKey||e.repeat)return;
+ if(e.code==='Escape')hideVolume();
+ if(e.code==='KeyV'){enableSound(!soundOn,true);hideVolume();return}
+ if(!panel.open&&e.target!==volumeField&&['KeyW','KeyS','KeyD','KeyA','ArrowUp','ArrowDown','Space'].includes(e.code))enableSound(true)
+},true);
+document.addEventListener('visibilitychange',syncAudio);
+window.addEventListener('pagehide',()=>{audioCtx?.suspend().catch(()=>{})});
+window.addEventListener('pageshow',syncAudio);
+const englishPlaces={
+ stanley:['Seawall','Watch ships','Stanley Park'],
+ lynn:['Suspension Bridge','Look down','North Vancouver'],
+ cove:['Quarry Rock','Kayak','North Vancouver'],
+ grouse:['Skyride Summit Station','Ride the gondola','North Vancouver'],
+ cypress:['Barrett’s View','City lights','West Vancouver'],
+ light:['Point Atkinson','Watch the beacon','West Vancouver'],
+ bay:['Beach and Inukshuk','Spot a seaplane','Vancouver'],
+ market:['Public Market docks','Ride the ferry','Vancouver'],
+ joffre:['Lower Lake trail','Explore the shore','East of Pemberton'],
+ lake:['Battleship Islands','Stargaze','Garibaldi Park']
+};
+function placeLabel(d){return tr(d.zh,d.id==='stanley'?'Lions Gate Bridge':d.en)}
+function placeArea(d){return tr(d.id==='stanley'?'斯坦利公园':d.area,englishPlaces[d.id][2])}
+function placeAction(d){return tr(d.action,englishPlaces[d.id][1])}
+function placePart(d){
+ const local={cove:'采石岩观景台',cypress:'巴雷特观景台',light:'阿特金森岬',lake:'战舰群岛西岸'};
+ return tr(local[d.id]||d.part,englishPlaces[d.id][0])
+}
+function placeResolution(d){return tr(d.res,d.coarse?'≈30 m':'1 m')}
+let namesWeather,namesSeason;
+function applyLanguage(){
+ const en=language==='en';
+ namesWeather=tr(['晴','雾','雨','雪'],['Clear','Fog','Rain','Snow']);
+ namesSeason=tr(['春','夏','秋','冬'],['Spring','Summer','Fall','Winter']);
+ document.documentElement.lang=tr('zh-CN','en');
+ document.title=tr('温哥华徒步漫游','Vancouver Trails');
+ $('.brand div').innerHTML=tr('温哥华<span>徒步漫游</span>','Vancouver<span>TRAILS</span>');
+ $('#dialogLabel').textContent=tr(document.title,document.title.toUpperCase());
+ $('#loading strong').textContent=document.title;
+ $('#loading span').textContent=tr('正在载入实测地形…','Loading terrain…');
+ $('#running span').textContent=tr('正在测试','Testing');
+ $('#cancel').textContent=tr('取消','Cancel');
+ $('#language').textContent=tr('EN','中文');
+ const title=(sel,zh,eng,key='')=>{
+   const el=$(sel),label=tr(zh,eng);el.title=label+key;el.setAttribute('aria-label',label)
+ };
+ title('#language','切换到英文','Switch to Chinese');soundLabel();
+ title('#travel','切换地点','Choose a place',' · M');
+ title('#tips','操作与场景说明','Controls and scene notes');
+ title('#full','切换全屏','Toggle fullscreen');
+ title('#sun','时间、天气与季节','Time, weather and season');
+ title('#reset','回到起点','Return to start',' · R');
+ title('#shot','拍照并保存','Save photo',' · P');
+ title('#speed','行走速度','Walking speed');
+ title('#close','关闭','Close');
+ title('#path','移动至路线位置','Position on trail');
+ $('.modes').setAttribute('aria-label',tr('场景与地形','Places and views'));
+ $('#travel span').textContent=tr('地点','Places');
+ for(const [mode,zh,eng,key] of [['b','漫步','Walk',2],['map','地形','Terrain',4]]){
+  const button=$('[data-mode="'+mode+'"]');button.lastChild.textContent=tr(zh,eng);button.title=tr(zh,eng)+' · '+key
+ }
+ const hotkeys=tr(['切换地点','自由走','前进 / 后退','拖动环视','滚轮变焦','自动行走'],['Places','Free walk','Move','Drag to look','Scroll to zoom','Auto walk']);
+ all('.hints span').forEach((s,i)=>s.lastChild.textContent=' '+hotkeys[i]);
+ $('.hints span:last-child kbd').textContent=tr('空格','Space');
+ $('.touchHints').textContent=tr('拖动环视　·　双指缩放　·　轻触播放自动行走','Drag to look · Pinch to zoom · Tap play to walk');
+ all('[data-dir]').forEach((b,i)=>b.setAttribute('aria-label',tr(['向前','向左','向后','向右'],['Forward','Left','Back','Right'])[i]));
+ toast.hidden=true;
+ refreshPlayLabel();
+ if(started)updateMapUI()
+}
+$('#language').onclick=()=>{
+ if(loading||testing)return;
+ language=tr('en','zh');
+ try{localStorage.setItem(languageKey,language)}catch{}
+ applyLanguage()
+};
+function clockLabel(){
+ const n=Math.floor(st.hr*60+1e-7)%1440;
+ return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
+}
+function timeStep(dt){
+ if(st.clockSpeed)st.hr=(st.hr+dt*st.clockSpeed/3600)%24;
+ const a=Math.abs(st.hr-12),smooth=(k,x)=>{const w=clamp(x);return w*w*(3-2*w)};
+ st.night=smooth(0,(a-6.7)/1.53);st.sun=smooth(0,(a-3.32)/2.56)*(1-st.night);
+ const value=namesWeather[st.weather]+' '+clockLabel();
+ if($('#sun').title!==namesSeason[st.season]+tr('季 · ',' · ')+value)$('#sun').title=namesSeason[st.season]+tr('季 · ',' · ')+value;if($('#sun span').textContent!==value){$('#sun span').textContent=value;$('#sun i').innerHTML=icon(st.night>.2||st.sun>.55?'sunset':'sun')}
+}
+function weather(){
+ if(ppt.width!==innerWidth||ppt.height!==innerHeight){ppt.width=innerWidth;ppt.height=innerHeight}
+ if(st.weather<2||st.mode==='map'){
+   if(ppt.style.display!=='none'){ctx.clearRect(0,0,ppt.width,ppt.height);ppt.style.display='none'}return
+ }
+ ppt.style.display='block';const w=ppt.width,h=ppt.height;ctx.clearRect(0,0,w,h);
+ const snow=st.weather===3,t=st.t;ctx.fillStyle='rgba(255,255,255,.78)';ctx.strokeStyle='rgba(215,234,246,.4)';
+ ctx.beginPath();
+ for(let j=1;j<=Math.min(680,w*.49);j++){
+  const r=.42+.72*((j*39.617)%1),x=((j*48.204+Math.sin(t*.82+j)*r*22+t*(snow?8:131))%(w+60))-30,y=(j*61.73+t*(snow?48:763)*r)%(h+30)-21;
+  if(snow){ctx.moveTo(x+r*1.9,y);ctx.arc(x,y,r*1.9,0,Math.PI*2)}
+  else{ctx.moveTo(x,y);ctx.lineTo(x+2*r,y+11*r)}
+ }
+ if(snow)ctx.fill();else ctx.stroke()
+}
+function leaveExtra(){
+ if(st.special){
+  if(st.prior){Object.assign(st,st.prior);st.prior=null}
+  st.special=false;st.eventTime=0
+ }
+ st.free=null;
+}
+function syncActions(){
+ const m=st.mode==='map',d=here(),back=tr('返回步道','Back to trail');
+ canvas.setAttribute('aria-label',placeLabel(d)+tr('，拖动环视，W 和 S 移动，空格自动行走',', drag to look around, W and S to move, Space for auto walk'));
+ $('#idx').textContent=String(site+1).padStart(2,'0')+' / 10';
+ experience.hidden=roam.hidden=m;
+ experience.querySelector('span').textContent=st.special?back:placeAction(d);
+ roam.setAttribute('aria-pressed',String(!!st.free));
+ roam.title=(st.free?back:tr('自由移动','Free walk'))+' · F';
+ roam.setAttribute('aria-label',roam.title);
+ roam.querySelector('span').textContent=st.free?back:tr('自由走','Free walk');
+ $('#steer').hidden=!st.free||m;
+ $('#part').textContent=placePart(d);$('#area').textContent=placeArea(d);
+ $('#perf').title=site?tr('帧率与当前地点资料','Frame rate and location details'):tr('性能测试','Performance test');
+ $('#perf').setAttribute('aria-label',$('#perf').title);
+ $('#tops').hidden=!(m&&(!site||d.top));
+ $('#sceneTitle').textContent=placeLabel(d);
+ $('#method').textContent=d.src;
+ const route=site?tr('示意路线','Trail'):tr('海堤路线','Seawall');
+ const ticks=site?[tr('低处','Low'),tr('高处','High')]:['0 m','20','40','60+'];
+ $('#legend').innerHTML='<div class="legendKey"><b></b>'+route+'　'+Math.round(length)+' m</div><div class="mapRamp"></div><div class="levels">'+ticks.map(t=>'<span>'+t+'</span>').join('')+'</div><div>'+tr('源网格 '+d.res+'　·　等高距 5 m',placeResolution(d)+' grid · 5 m contours')+'</div>';
+ timeStep(0)
+}
+// Overview is a separate travel selector. Terrain mode stays local to one route.
+const atlasSources = [
+ {img:new Image(),url:localAssets.region,west:-124,east:-122,south:49,north:51},
+ {img:new Image(),url:localAssets.metro,west:-123.52,east:-122.68,south:49.135,north:49.55}
+];
+function kmApart(a,b){
+ const r=Math.PI/180, y=Math.sin((b.lat-a.lat)*r/2),x=Math.sin((b.lon-a.lon)*r/2);
+ return 12742*Math.asin(Math.min(1,Math.sqrt(y*y+Math.cos(a.lat*r)*Math.cos(b.lat*r)*x*x)))
+}
+let dismissAtlas=null;
+function picker(saved){
+ if(loading||testing)return;
+ const oldLabel=$('#dialogLabel').textContent;
+ const id=i=>String(i+1).padStart(2,'0'),dist=i=>i===site?tr('当前位置','You are here'):kmApart(here(),places[i]).toFixed(1)+' km';
+ const name=i=>placeLabel(places[i]);
+ const hints=tr('点击标记前往 · 距离为直线距离','Choose a pin to travel · Straight-line distances');
+ const btn=(key,label,title)=>'<button type="button" class="atlasKey" id="'+key+'" title="'+title+'" aria-label="'+title+'">'+label+'</button>';
+ $('#dialogLabel').textContent=tr('探索地图','Explore the map');
+ panel.classList.add('dest');
+ const langBtn=document.createElement('button');langBtn.id='atlasLanguage';langBtn.textContent=tr('EN','中文');
+ langBtn.setAttribute('aria-label',tr('切换到英文','Switch to Chinese'));
+ $('#close').before(langBtn);
+ const pin=i=>'<button type="button" data-pin="'+i+'" aria-label="'+tr('前往','Travel to ')+name(i)+'" aria-current="'+(i===site?'location':'false')+'"><b>'+id(i)+'</b><span>'+name(i)+'</span></button>';
+ const row=(d,i)=>'<button type="button" class="choice" data-go="'+i+'" aria-current="'+(i===site?'location':'false')+'"><span class="spot"><img src="'+thumbs[i]+'" alt=""><b>'+id(i)+'</b></span><span class="desc"><strong>'+name(i)+'</strong><em>'+Math.round(d.len)+' m · '+placeAction(d)+'</em></span><span class="apart">'+dist(i)+'</span></button>';
+ show('<div class="atlasShell"><div id="mapCard" aria-label="'+tr('区域地形与地点','Regional relief and locations')+'"><canvas id="travelMap"></canvas><div id="pins">'+places.map((p,i)=>pin(i)).join('')+'</div><nav id="extent">'+[tr('全境','All'),tr('温哥华','Vancouver'),tr('湖区','Lakes')].map((name,i)=>'<button data-extent="'+i+'">'+name+'</button>').join('')+'</nav><div id="mapZoom">'+btn('plus','+',tr('放大','Zoom in'))+btn('minus','−',tr('缩小','Zoom out'))+btn('where','◎',tr('回到当前地点','Center on your location'))+'</div><div id="northRose" aria-hidden="true">N<svg viewBox="0 0 22 24"><path d="M11 0 21 23 11 18 1 23Z" fill="#153e3a"/><path d="M11 0V18L1 23Z" fill="#f1a754"/></svg></div><div id="mapFoot"><span id="mapScale"></span><span>Copernicus DEM · GLO-30</span></div></div><article id="directory"><div class="mapHeading"><b>'+tr('温哥华与周边','Vancouver & beyond')+'</b><small>'+hints+'</small></div><div class="choices">'+places.map(row).join('')+'</div></article></div>');
+ const node=$('#mapCard'),cv=$('#travelMap'),g=cv.getContext('2d'),pins=all('[data-pin]'),rows=all('[data-go]'),controls=all('[data-extent]');
+ const cosLat=Math.cos(49.78*Math.PI/180),C=111.2, kmLon=C*cosLat;
+ const toX=lon=>(lon+124)*kmLon,toY=lat=>(51-lat)*C;
+ const sizeX=kmLon*2,sizeY=C*2;
+ let w=0,h=0,k=1,cx=0,cy=0,hi=-1,preset=0,fit=1,queued=0,disposed=false;
+ const proj=(lon,lat)=>[(toX(lon)-cx)*k+w/2,(toY(lat)-cy)*k+h/2];
+ const clampCenter=()=>{
+  k=clamp(k,fit,Math.max(fit*14,Math.max(w,h)/6));
+  cx=clamp(cx,w/(2*k),sizeX-w/(2*k));cy=clamp(cy,h/(2*k),sizeY-h/(2*k));
+ };
+ function goPreset(n){
+   preset=n;
+   const set=(lon,lat,zoom)=>{cx=toX(lon);cy=toY(lat);k=zoom};
+   if(n===0)set(-123.0,49.813,Math.max(fit,Math.min(h/158,w/86)));
+   if(n===1)set(-123.10,49.329,Math.min(w/34,h/21));
+   if(n===2)set(-122.78,50.154,Math.min(w/68,h/78));
+   if(n===3)set(here().lon,here().lat,Math.max(k,Math.min(w,h)/13));
+   clampCenter();draw()
+ }
+ function redraw(){if(!queued&&!disposed)queued=requestAnimationFrame(()=>{queued=0;draw()})}
+ function resize(){
+   if(disposed)return;
+   const a=node.clientWidth,b=node.clientHeight;if(!a||!b||a===w&&b===h)return;
+   w=a;h=b;const dpr=Math.min(2,devicePixelRatio||1);
+   cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);g.setTransform(dpr,0,0,dpr,0,0);
+   fit=Math.max(w/sizeX,h/sizeY)*1.00001;
+   if(preset<0){clampCenter();draw()}else goPreset(preset)
+ }
+ const label=(lon,lat,txt,color='#27493e',sz=13)=>{
+   const [x,y]=proj(lon,lat);if(y<32||y>h-28||x<22||x>w-22)return;
+   g.save();g.font='bold '+sz+'px "Segoe UI","Microsoft YaHei",sans-serif';g.textAlign='center';g.textBaseline='middle';
+   if(x-g.measureText(txt).width/2<4||x+g.measureText(txt).width/2>w-4){g.restore();return}
+   g.strokeStyle='rgba(255,255,245,.78)';g.lineWidth=3.2;g.lineJoin='round';g.strokeText(txt,x,y);g.fillStyle=color;g.fillText(txt,x,y);g.restore()
+ };
+ function line(x,y,X,Y,shade,width,halo=false){
+   g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);
+   if(halo){g.strokeStyle='rgba(251,254,245,.83)';g.lineWidth=width+2.0;g.stroke()}
+   g.strokeStyle=shade;g.lineWidth=width;g.stroke()
+ }
+ function dot(x,y,r,ink){
+   g.fillStyle=ink;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();g.lineWidth=1.6;g.strokeStyle='#fffdf5';g.stroke()
+ }
+ function draw(){
+  if(disposed||!w)return;
+  g.fillStyle='#b8d2c1';g.fillRect(0,0,w,h);
+  for(const s of atlasSources){
+    if(!s.img.naturalWidth||s===atlasSources[1]&&k<10)continue;
+    const [x,y]=proj(s.west,s.north),[X,Y]=proj(s.east,s.south);
+    g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(s.img,x,y,X-x,Y-y)
+  }
+  const points=places.map(d=>proj(d.lon,d.lat)),compact=w<438||h<423;
+  const mark=hi<0?site:hi;
+  const nudge=compact?35:38;
+  const labels=[[-123.122,49.7,'斯阔米什','Squamish'],[-122.96,50.116,'惠斯勒','Whistler'],[-122.807,50.319,'彭伯顿','Pemberton'],[-123.115,49.245,'温哥华','Vancouver'],[-123.315,49.384,'豪湾','Howe Sound'],[-123.023,49.454,'北岸山脉','North Shore Mountains'],[-123.256,49.281,'英吉利湾','English Bay'],[-122.966,49.235,'本拿比','Burnaby'],[-123.45,49.43,'鲍恩岛','Bowen Island']];
+  for(let j=0;j<labels.length;j++){
+   if(k<11&&j>=3||k>=11&&j===6)continue;
+   const [lon,lat,zh,en]=labels[j];label(lon,lat,tr(zh,en),'#2e554a',compact?11:13)
+  }
+  if(k<8&&!compact)label(-123.536,49.91,tr('海岸山脉','Coast Mountains'),'#4d6860',13);
+  if(hi!==site&&hi>=0){
+   g.save();g.setLineDash([5,6]);line(...points[site],...points[hi],'#9a421a',2,true);g.restore()
+  }
+  const rowsL=[4,5,0,6],rowsR=[3,1,2,7];
+  let center=proj(-123.105,49.33),stack=k<Math.max(w/32,12),occupied=[];
+  const anchors=[];
+  const pickOrder=[mark,site,8,9,4,3,5,2,1,6,7,0].filter((v,i,l)=>l.indexOf(v)===i);
+  for(const i of pickOrder){
+    const [x,y]=points[i],el=pins[i],lit=i===mark;
+    const off=x< -3||y< -3||x>w+3||y>h+3;
+    el.hidden=off;el.classList.toggle('hot',lit);rows[i].classList.toggle('hot',lit);
+    if(off)continue;
+    let L=rowsL.includes(i),sign=L?-1:1;
+    el.classList.toggle('west',L);
+    const isSmall=(w<460&&k>12&&i<8&&!lit&&k<23)||(h<315||w<325)&&i<8&&!lit;
+    el.classList.toggle('tiny',isSmall);
+    const pw=el.offsetWidth,ph=el.offsetHeight;
+    const bx=a=>clamp(a,7,w-pw-7),by=b=>clamp(b,7,h-ph-7);
+    const pos=(a,b)=>[bx(a),by(b),pw,ph];
+    let box;
+    if(i<8&&stack){
+     const j=(L?rowsL:rowsR).indexOf(i);
+     const gap=Math.min(nudge,(h-96)/4);
+     const yy=clamp(center[1]-gap*1.66,55,h-4*gap-34);
+     const span=Math.min(w*.29,Math.max(w*.135,11.8*k+8));
+     box=pos(center[0]+sign*span-(L?pw:0),yy+j*gap);
+    }else{
+     const preferX=x>w/2?-1:1;
+     const candidates=[];
+     for(const dx of [preferX,-preferX])for(const dy of [0,-35,35,-65,65,-93,93]){
+       candidates.push(pos(x+dx*12-(dx<0?pw:0),y-ph/2+dy))
+     }
+     const score=([a,b,c,d])=>{
+       let value=Math.hypot(a+c/2-x,b+d/2-y);
+       if(b<57&&a<270||a+c>w-55&&b>h-160||b+d>h-33||a+c>w-54&&b<64)value+=300;
+       for(let [p,q,u,v] of occupied)if(a<p+u+3&&a+c+3>p&&b<q+v+4&&b+d+4>q)value+=650;
+       for(let [m,n] of points)if(m>=a-3&&m<=a+c+3&&n>=b-3&&n<=b+d+3)value+=130;
+       return value
+     };
+     box=candidates.sort((a,b)=>score(a)-score(b))[0]
+    }
+    occupied.push(box);
+    let [a,b]=box;
+    if(b+ph>h-150&&a+pw>w-43&&a>w*.5)a=w-45-pw;
+    if(b<56&&a+pw>w-52)a=w-53-pw;
+    el.style.left=a+'px';el.style.top=b+'px';
+    el.style.zIndex=lit?3:1;
+    const X=clamp(x,a+10,a+pw-10),Y=b+ph*.5;
+    line(x,y,X,Y,lit?'#9a4a1b':'#194841',lit?2:1.2,true);anchors.push([x,y,i])
+  }
+  for(let [x,y,i] of anchors.reverse()){
+   if(i===site)dot(x,y,9,'rgba(255,186,47,.45)');
+   dot(x,y,i===mark?5:3.6,i===mark||i===site?'#e49016':'#124e44')
+  }
+  controls.forEach((el,i)=>el.setAttribute('aria-pressed',String(preset===i)));
+  const scale=$('#mapScale'),unit=[.05,.1,.2,.5,1,2,5,10,20,50,100].filter(m=>m*k<Math.min(94,w*.215)).pop()||.05;
+  scale.style.width=(unit*k)+'px';scale.textContent=unit>=1?unit+' km':Math.round(unit*1000)+' m';
+ }
+ function zoom(scale,x=w/2,y=h/2){
+   const before=k; k=clamp(k*scale,fit,Math.max(fit*14,Math.max(w,h)/6));
+   if(k===before)return;
+   cx+=(x-w/2)*(1/before-1/k);cy+=(y-h/2)*(1/before-1/k);preset=-1;
+   clampCenter();redraw()
+ }
+ const hover=i=>{if(hi!==i){hi=i;redraw()}};
+ for(const [j,e] of [...pins,...rows].entries()){
+  const i=j%places.length;
+  e.onclick=()=>travel(i);e.onpointerenter=ev=>{if(ev.pointerType!=='touch')hover(i)};e.onpointerleave=()=>hover(-1);
+  e.onfocus=()=>hover(i);e.onblur=()=>hover(-1)
+ }
+ $('#plus').onclick=()=>zoom(1.6);$('#minus').onclick=()=>zoom(.625);$('#where').onclick=()=>goPreset(3);
+ controls.forEach((e,i)=>e.onclick=()=>goPreset(i));
+ let dragStart,dragged=false;
+ const fingers=new Map(),delta=()=>{let [a,b]=[...fingers.values()];return b?Math.hypot(a[0]-b[0],a[1]-b[1]):0};
+ cv.onpointerdown=e=>{dragStart=[e.offsetX,e.offsetY];dragged=fingers.size>0;cv.setPointerCapture(e.pointerId);fingers.set(e.pointerId,[e.offsetX,e.offsetY])};
+ cv.onpointermove=e=>{
+    if(!fingers.has(e.pointerId))return;
+    if(Math.hypot(e.offsetX-dragStart[0],e.offsetY-dragStart[1])>4)dragged=true;
+    let d=delta(),[x,y]=fingers.get(e.pointerId);
+    fingers.set(e.pointerId,[e.offsetX,e.offsetY]);
+    if(d>1){const [a,b]=[...fingers.values()];zoom(delta()/d,(a[0]+b[0])/2,(a[1]+b[1])/2);return}
+    cx-=(e.offsetX-x)/k;cy-=(e.offsetY-y)/k;preset=-1;clampCenter();redraw()
+ };
+ cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>fingers.delete(e.pointerId);
+ cv.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0017),e.offsetX,e.offsetY)};
+ cv.ondblclick=e=>zoom(1.85,e.offsetX,e.offsetY);
+ cv.onclick=e=>{if(dragged||e.detail>1)return;let near=places.map((d,i)=>{const [x,y]=proj(d.lon,d.lat);return [Math.hypot(e.offsetX-x,e.offsetY-y),i]}).sort((a,b)=>a[0]-b[0])[0];if(near[0]<8)travel(near[1])};
+ langBtn.onclick=()=>{
+    const scroll=$('#directory .choices').scrollTop;
+    dismissAtlas();$('#language').click();picker({cx,cy,k,preset,scroll});
+ };
+ const ro=new ResizeObserver(resize);ro.observe(node);
+ for(const s of atlasSources){s.img.onload=redraw;if(!s.img.src)s.img.src=s.url}
+ resize();
+ if(saved&&saved.k){cx=saved.cx;cy=saved.cy;k=saved.k;preset=saved.preset;clampCenter();draw();$('#directory .choices').scrollTop=saved.scroll}
+ dismissAtlas=()=>{langBtn.remove();disposed=true;cancelAnimationFrame(queued);ro.disconnect();for(const s of atlasSources)s.img.onload=null;$('#dialogLabel').textContent=oldLabel;panel.classList.remove('dest');dismissAtlas=null}
+}
+selector.onclick=()=>picker();
+panel.addEventListener('close',()=>{if(dismissAtlas)dismissAtlas()});
+async function travel(i){
+ if(loading||testing)return;
+ loading=true;setWalking(false);keys.clear();panel.close();rateList(false);
+ const p=places[i];$('#loading span').textContent=tr('正在前往','Traveling to ')+placeLabel(p)+'…';$('#loading').hidden=false;
+ try{
+  await raf();await raf();await viewer.switchTo(i);
+  leaveExtra();site=i;length=p.len;
+  Object.assign(st,pose(),terrainPose(),{t:0,eventTime:0,mode:'b'});
+  path.step='any';path.max=String(length);$('.readout small').textContent=' / '+Math.round(length)+' m';
+  setMode('b');progress();weather();viewer.render(st);
+  last=moment=performance.now();frames=0;
+ }catch(e){console.error(e);tell(tr('地点加载失败，请检查浏览器是否支持 WebGL 2 和流式解压','Loading failed. Check WebGL 2 and decompression support.'))}
+ finally{loading=false;$('#loading').hidden=true}
+}
+function environment(){
+ const group=(key,a)=>'<div class="control">'+a.map(([num,label])=>'<button data-name="'+key+'" data-set="'+num+'" aria-pressed="'+(num===st[key])+'">'+label+'</button>').join('')+'</div>';
+ const clockTitle=tr('模拟时刻','Local time');
+ const label=s=>'<div class="clabel">'+s+'</div>';
+ show('<h2>'+tr('时间和天气','Time and weather')+'</h2>'+label(clockTitle+' <span id="stamp">'+clockLabel()+'</span>')+
+ '<input id="clock" aria-label="'+clockTitle+'" type="range" min="0" max="23.983" step="0.016667" value="'+st.hr+'">'+
+ group('hr',[[6,tr('清晨','Dawn')],[12,tr('正午','Noon')],[18.4,tr('日落','Sunset')],[23,tr('星夜','Night')]])+
+ label(tr('时间流速','Clock speed'))+group('clockSpeed',[[0,tr('固定','Fixed')],[1,'1×'],[60,'60×'],[600,'600×'],[3600,'3600×']])+
+ label(tr('季节','Season'))+group('season',namesSeason.map((v,i)=>[i,v]))+
+ label(tr('天气','Weather'))+group('weather',namesWeather.map((v,i)=>[i,v]))+
+ '<small>'+tr('日照、植被颜色、雾和降水为视觉模拟。时间流速与行走倍速分别设置。','Lighting, foliage, fog and precipitation are simulated. Clock speed and walking speed are independent.')+'</small><button class="dialogAction" id="resume">'+tr('返回场景','Return to scene')+'</button>');
+ const adjust=(key,n)=>{st[key]=n;timeStep(0);weather();viewer.render(st);$('#clock').value=st.hr;$('#stamp').textContent=clockLabel();all('[data-name="'+key+'"]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.set===n)))};
+ all('[data-set]').forEach(b=>b.onclick=()=>adjust(b.dataset.name,+b.dataset.set));
+ $('#clock').oninput=e=>adjust('hr',+e.target.value);
+ $('#resume').onclick=()=>panel.close()
+}
+roam.onclick=()=>{
+ setWalking(false);const on=!!st.free;leaveExtra();
+ if(!on){viewer.movePlayer(st,0,0);tell(matchMedia('(pointer:coarse),(max-width:740px)').matches?tr('自由走 · 拖动转向，按方向键移动','Drag to turn · Tap arrows to move'):tr('自由走 · 拖动转向，W A S D 移动','Drag to turn · W A S D to move'))}
+ else tell(tr('已返回原里程','Back on the trail'));
+ updateMapUI()
+};
+experience.onclick=()=>{
+ setWalking(false);
+ if(st.special){leaveExtra();updateMapUI();progress();return}
+ leaveExtra();st.prior={s:st.s,t:st.t,side:st.side,yaw:st.yaw,pitch:st.pitch,zoom:st.zoom,hr:st.hr,clockSpeed:st.clockSpeed,weather:st.weather};
+ st.yaw=0;st.pitch=.041;st.zoom=1;st.side=0;st.special=true;st.eventTime=0;st.clockSpeed=0;
+ if(site===0){st.s=26;st.yaw=.266;st.zoom=1.28;st.t=1}
+ if(site===1)st.s=length*.5;
+ if(site===3)st.s=length;
+ if(site===8)st.s=length;
+ if(site===4){st.s=length*.76;st.hr=19.69}
+ if(site===5){st.hr=19.46;st.s=length}
+ if(site===6){st.s=length*.71;st.hr=17.65}
+ if(site===7)st.s=length;
+ if(site===9){st.hr=23.5;st.weather=0;st.s=length*.83}
+ updateMapUI();progress()
+};
+all('[data-dir]').forEach(b=>{
+ b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.dir)};
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys.delete(b.dataset.dir)
+});
+function moreInfo(){
+ const d=here(),label=placeLabel(d),part=placePart(d),action=placeAction(d);
+ const route=tr(part+'，约 '+Math.round(length)+' 米。点击「'+action+'」进入自动演示，可拖动环视，再次点击返回步道。',part+' · '+Math.round(length)+' m. Select “'+action+'” for a guided view. Drag to look around, then select “Back to trail” to return.');
+ const keys=[
+  [tr('地图与快速旅行','Map and fast travel'),tr('M 或地点按钮','M or Places')],
+  [tr('声音开关 / 音量','Sound / volume'),tr('V 或喇叭按钮，拖动音量条','V or speaker, drag slider')],
+  [tr('自动行走 / 暂停','Auto walk / pause'),tr('空格或播放按钮','Space or Play')],
+  [tr('自由走 / 移动','Free walk / move'),'F / W A S D'],
+  [tr('漫步 / 地形 / 拍照','Walk / terrain / photo'),'2 / 4 / P'],
+  [tr('环视 / 缩放 / 回正','Look / zoom / center'),tr('拖动 / 滚轮 / 双击','Drag / scroll / double-click')],
+  [tr('回到起点','Return to start'),'R']
+ ];
+ const instructions=tr('右上角 EN 可切换语言。拖动进度条可前往任意里程。点击太阳图标调整时间、天气和季节。地点之间可在地图上快速旅行。环境和动作音效由浏览器实时合成。','Use the language button at the top right to switch languages. Drag the progress bar to move along the trail. Select the sun to change time, weather and season. Use the map to travel between locations. Ambient and movement sounds are synthesized in real time.');
+ const mapHelp=tr('在地形视图中拖动旋转坡面，滚轮或双指缩放。放大后视角跟随当前位置。水平与垂直方向均以米为单位。','In Terrain, drag to rotate and scroll or pinch to zoom. The camera follows your position as you zoom in. Both axes use metres at the same scale.');
+ const origin=tr('参考坐标 ','Reference point ')+d.lat.toFixed(5)+'°N, '+Math.abs(d.lon).toFixed(5)+'°W';
+ const details=d.coarse?tr('Copernicus GLO-30 为地表高程，网格约 30 米，包含植被与建筑影响。近景为插值和模拟。','Copernicus GLO-30 records surface elevations at roughly 30 m spacing, including vegetation and buildings. Nearby details use interpolation and simulated scenery.'):
+ tr('采用 LidarBC 的 1 米地面高程。','Ground heights use a 1 m LidarBC grid. ')+
+ ((!site||d.top)?tr('选择「显示地表」可查看同次测绘的地表采样点，数据来自 DSM 栅格，不含原始激光回波。','Select Surface to add samples from the matching surface grid. The samples come from the DSM and are distinct from raw laser returns.'):tr('此处只显示裸地地形。','Only bare terrain is available here.'));
+ const seawall=site?'':tr(
+ '<p>从斯坦利公园的海边望向狮门大桥。沿途可以停下来等货轮经过，或对准北岸雪山拍照。点击右上角 FPS 可测试本机渲染性能。</p><p>海堤步道沿岸线拟合，平面长 160 米。剔除 7 个超出拟合范围的样本后进行平滑。浅色线连接步道与同一横截面往林内 30 米处。海面固定在 1.2 米。铺装带经过局部整平，树木按局部高点布置，桥位参考两座桥塔的高点簇。</p>',
+ '<p>Walk along the Stanley Park seawall to watch ships pass beneath Lions Gate Bridge, or take a photo of the North Shore mountains. Select FPS to measure rendering performance.</p><p>The 160 m route follows a fitted shoreline. Seven outlying samples were excluded before smoothing. The light line runs from the trail to a point 30 m inland. Sea level is fixed at 1.2 m. The paved strip is locally levelled. Local peaks guide tree placement and two high clusters locate the bridge towers.</p>')+
+ '<p>LidarBC · 2025-08-26 · 092G035_1_2_1 / 092G035_1_2_3 · DEM + DSM · NAD83(CSRS) / UTM 10N · CGVD2013</p>'+`<p><a href="https://lidar.gov.bc.ca/" target="_blank" rel="noopener">LidarBC</a>　<a href="https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services/LiDAR_BC_S3_Public/FeatureServer/5" target="_blank" rel="noopener">${tr("DEM 索引","DEM index")}</a>　<a href="https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services/LiDAR_BC_S3_Public/FeatureServer/1" target="_blank" rel="noopener">${tr("DSM 索引","DSM index")}</a>　<a href="https://cscehistory.ca/national/lions-gate-bridge-vancouver-british-columbia/" target="_blank" rel="noopener">${tr("桥梁资料","Bridge history")}</a></p>
+`;
+ const note=tr('路线由测绘地形拟合或手工选点。远山与材质部分使用生成图像。吊桥、栈道、地标、动植物、船只和活动为模拟。空白区以水面及局部模拟岸线表现。仅供体验，请勿用于导航。','Routes are fitted to the terrain or sketched by hand. Some distant scenery and textures use generated imagery. Bridges, docks, landmarks, wildlife, vegetation, boats and activities are simulated. Water and modelled shorelines fill data gaps. For exploration only. Do not use for navigation.');
+ show('<h2>'+label+'</h2><p>'+route+'</p><table><tbody>'+keys.map(([a,b])=>'<tr><td>'+a+'</td><td>'+b+'</td></tr>').join('')+'</tbody></table><p>'+instructions+'</p><p>'+mapHelp+'</p>'+seawall+'<p>'+origin+'</p><p>'+details+'</p>'+(d.file?'<small>'+d.file+'</small>':'')+'<p>'+note+'</p><details><summary>'+tr('数据来源与许可','Sources and licences')+'</summary><p><a href="https://lidar.gov.bc.ca/" target="_blank" rel="noopener">LidarBC</a>　<a href="https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM" target="_blank" rel="noopener">Copernicus</a></p><small>Contains information licensed under the Open Government License – British Columbia.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.</small><p><a href="./vendor/LICENSE" target="_blank" rel="noopener">Three.js</a></p></details>')
+}
+
+function setMode(m){
+ if((m!=='b'&&m!=='map')||testing||!viewer?.bank.b)return;
+ if(m!==st.mode&&(st.free||st.special)){leaveExtra();progress()}
+
+ st.mode=m;updateMapUI();all('[data-mode]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.mode===m)));
+ moment=performance.now();frames=0;$('#fps').textContent='–'
+}
+function setWalking(on){
+ if(on&&(st.free||st.special)){leaveExtra();updateMapUI();progress()} walking=on;if(on&&st.s>=length){st.s=0;progress()}
+ play.querySelector('i').innerHTML=icon(on?'pause':'play');
+ refreshPlayLabel()
+}
+function refreshPlayLabel(){
+ const label=walking?tr('暂停行走','Pause walking'):tr('自动行走','Auto walk');
+ play.setAttribute('aria-label',label);play.title=label+tr(' · 空格',' · Space');
+}
+function heightUI(){
+ if(st.special){$('#high').textContent=placeAction(here());$('#inland').textContent=tr('模拟体验','Simulation');return}
+ if(site){const d=here(),H=st.free?st.free[1]:viewer.area?.height(st.s);$('#high').textContent=(d.coarse?tr('地表约 ','Surface ≈ '):st.free?tr('地面约 ','Ground ≈ '):d.id==="lynn"||d.id==="market"?tr('模拟路面 ','Deck ≈ '):tr('步道约 ','Trail ≈ '))+(Number.isFinite(H)?H.toFixed(d.coarse?0:1):'—')+' m';$('#inland').textContent=tr('源网格 '+d.res,placeResolution(d)+' grid');return}
+ if(st.free){$('#high').textContent=tr('地面约 ','Ground ≈ ')+(st.free[1]+3).toFixed(1)+' m';$('#inland').textContent=tr('源网格 1 m','1 m grid');return}
+
+ const {z,h30}=surveyAt(st.s);
+ $('#high').textContent=tr('步道高程 ','Trail ')+z.toFixed(2)+' m';
+ $('#inland').textContent=tr('内侧 30 m　','30 m inland  ')+h30.toFixed(1)+' m';
+}
+function updateMapUI(){
+ const map=st.mode==='map';
+ $('#app').classList.toggle('topo',map);
+ $('#legend').hidden=$('#tops').hidden=!map;
+ $('#tops').setAttribute('aria-pressed',String(st.tops));
+ $('#tops').title=st.tops?tr('仅显示裸地','Show bare terrain'):tr('显示地表采样点','Show surface samples');$('#tops').setAttribute('aria-label',$('#tops').title);
+ $('#tops span').textContent=st.tops?tr('仅看裸地','Bare terrain'):tr('显示地表','Surface');
+ $('#ground').hidden=false;
+ $('#method').textContent='LidarBC 2025';
+ $('#sun').hidden=map;
+ syncActions();
+ heightUI()
+}
+$('#tops').onclick=()=>{st.tops=!st.tops;updateMapUI()};
+function progress(){
+ heightUI();
+ path.value=st.s;path.style.setProperty('--done',st.s/length*100+'%');$('#meters').textContent=Math.round(st.s)
+}
+function updateTravel(s){
+ st.s=clamp(s,0,length);
+ if(st.s>=length&&walking){
+  setWalking(false);tell(tr('已到本段终点 · 再次播放可从头出发','End of trail · Play to restart'))
+ }
+ progress()
+}
+function rateList(open){rates.hidden=!open;speed.setAttribute('aria-expanded',String(open))}
+function chooseRate(r){
+ rate=r;speed.querySelector('span').textContent=r+'×';
+ all('#rates button').forEach(e=>e.setAttribute('aria-pressed',String(Number(e.dataset.value)===r)));rateList(false)
+}
+for(let r of [1,2,5,10,30]){const e=document.createElement('button');e.dataset.value=r;e.textContent=r+'×';e.onclick=()=>chooseRate(r);rates.append(e)}
+chooseRate(rate);speed.onclick=()=>rateList(rates.hidden);
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.speeds'))rateList(false)});
+all('[data-mode]').forEach(btn=>btn.onclick=()=>setMode(btn.dataset.mode));
+play.onclick=()=>{if(!testing)setWalking(!walking)};
+path.oninput=()=>{const target=+path.value;setWalking(false);leaveExtra();updateMapUI();updateTravel(target)};
+$('#reset').onclick=()=>{leaveExtra();Object.assign(st,pose(),terrainPose());updateMapUI();st.t=0;setWalking(false);progress();tell(tr('已回到起点','Back at the start'))};
+$('#sun').onclick=environment;
+if(!document.fullscreenEnabled)$('#full').hidden=true;
+$('#full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{tell(tr('请使用浏览器全屏模式','Use your browser’s fullscreen mode'))}};
+$('#shot').onclick=()=>{
+ if(!started||testing)return;
+ viewer.render(st);const link=document.createElement('a');
+ let snap=canvas;if(st.weather>=2&&st.mode!=='map'){weather();snap=document.createElement('canvas');snap.width=canvas.width;snap.height=canvas.height;const c=snap.getContext('2d');c.drawImage(canvas,0,0);c.drawImage(ppt,0,0,snap.width,snap.height)}
+ link.href=snap.toDataURL('image/jpeg',.96);link.download='Vancouver-'+here().id+'-'+(st.mode==='map'?'terrain':'walk')+'-'+Math.round(st.s)+'m.jpg';link.click();
+ $('#flash').animate([{opacity:.66},{opacity:0}],{duration:350});tell(tr('已拍摄当前视角','Photo captured'))
+};
+function pinch(){let [a,b]=[...pointers.values()];return b?Math.hypot(a.x-b.x,a.y-b.y):0}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})};
+canvas.onpointermove=e=>{
+ let q=pointers.get(e.pointerId);if(!q||testing)return;
+ let before=pinch(),dx=e.clientX-q.x,dy=e.clientY-q.y;q.x=e.clientX;q.y=e.clientY;
+ if(st.mode==='map'){
+   if(before>1){st.scale=clamp(st.scale*pinch()/before,.8,3.2);return}
+   st.orbit+=dx*.005;st.tilt=clamp(st.tilt+dy*.004,.24,1.55);return
+ }
+ if(before>1){st.zoom=clamp(st.zoom*pinch()/before,.83,2.6);return}
+ st.yaw-=dx*.0036/st.zoom;st.pitch=clamp(st.pitch+dy*.0036/st.zoom,-1.13,1.03)
+};
+canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>pointers.delete(e.pointerId);
+canvas.onwheel=e=>{e.preventDefault();if(st.mode==='map'){st.scale=clamp(st.scale*Math.exp(-e.deltaY*.0014),.8,3.2);return}st.zoom=clamp(st.zoom*Math.exp(-e.deltaY*.0011),.83,2.6) };
+canvas.ondblclick=()=>Object.assign(st,st.mode==='map'?{orbit:0,tilt:.805,scale:1}:{yaw:0,pitch:.041,zoom:1});
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey)return;
+ if(testing){if(e.key==='Escape')stopTest=true;return}
+ if(panel.open&&e.code==='KeyM'&&panel.classList.contains('dest')&&!e.repeat){panel.close();return}
+ if(panel.open||!started||loading)return;
+ if(e.target===volumeField||(e.target===path&&e.key.startsWith('Arrow')))return;
+ if(e.code==='Space'&&e.target.matches('button:focus-visible')&&e.target!==play&&e.target.dataset.mode==null&&e.target.closest('#rates')==null)return;
+ if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
+ if(e.repeat)return;
+ keys.add(e.code);
+ if(e.code==='Space')setWalking(!walking);
+ if(['KeyW','KeyS','ArrowUp','ArrowDown'].includes(e.code))setWalking(false);
+ if(e.code==='KeyM')picker();if(e.code==='KeyF'&&st.mode==='b')roam.click();if(e.code==='KeyR')$('#reset').click();
+ if(e.code==='KeyP')$('#shot').click();
+ if(e.code==='Escape')rateList(false);
+ if(e.code==='Digit2')setMode('b');if(e.code==='Digit4')setMode('map')
+});
+document.addEventListener('keyup',e=>keys.delete(e.code));
+window.addEventListener('blur',()=>keys.clear());
+document.addEventListener('visibilitychange',()=>{last=performance.now();moment=last;frames=0;if(document.hidden&&testing)stopTest=true});
+function tick(ts){
+ const dt=clamp((ts-last)*.001,0,.15);last=ts;
+ if(started&&!loading&&!testing&&!panel.open&&!document.hidden){
+  let f=Number(keys.has('KeyW')||keys.has('ArrowUp')||walking)-Number(keys.has('KeyS')||keys.has('ArrowDown'));
+  let side=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
+  const prev=st.free,oldS=st.s,oldSide=st.side;
+  if(st.free){if(f||side){let k=1.4*dt*rate/Math.max(1,Math.hypot(f,side));viewer.movePlayer(st,k*f,k*side);heightUI()}}else if(!st.special){if(f)updateTravel(st.s+1.4*dt*rate*f);st.side=clamp(st.side+side*dt*1.6,-.65,.65)}
+  st[st.mode==='map'?'orbit':'yaw']+=dt*1.18*(Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')));
+  const motion=st.free?Number(prev!==st.free):Number(oldS!==st.s||oldSide!==st.side);
+  movetime+=dt;st.pace=(motion?Math.sin(movetime*9.3)*.011:0);
+  st.t+=dt;st.eventTime+=dt;timeStep(dt);weather();
+  viewer.render(st);frames++;if(soundOn)soundTick(motion);
+  if(ts-moment>=710){$('#fps').textContent=Math.round(frames*1000/(ts-moment));frames=0;moment=ts}
+ }else if(soundOn&&!document.hidden)soundTick();
+ requestAnimationFrame(tick)
+}
+function show(html){
+ keys.clear();body.innerHTML=html;if(!panel.open)panel.showModal();panel.scrollTop=0
+}
+panel.onclick=e=>{if(e.target===panel){const r=panel.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)panel.close()}};
+panel.onclose=()=>{last=moment=performance.now();frames=0};$('#close').onclick=()=>panel.close();
+$('#tips').onclick=moreInfo;
+function stats(){
+ const b=viewer.bank.b,test=report;
+ const rows=[
+  [tr('场景三角面','Triangles'),b.faces.toLocaleString('en-US')],
+  [tr('高程数据','Elevation'),tr('1 米网格','1 m grid')],
+  [tr('平均帧率','Average frame rate'),test?test.fps+' FPS':tr('待测','Pending')],
+  [tr('帧间隔 P95','Frame interval P95'),test?test.p95+' ms':tr('待测','Pending')]
+ ];
+ const intro=tr('沿狮门大桥海堤完整走过 160 米，测量本机帧率。测试结束会回到当前位置。','Measure frame rate over the 160 m seawall at Lions Gate Bridge. You’ll return to your current position when the test ends.');
+ const note=tr('预热后采集 180 帧。帧率受设备、浏览器刷新上限和窗口大小影响。三角面按场景内的几何体统计，不重复计算水面反射。','The test samples 180 frames after warm-up. Hardware, refresh rate and window size affect the results. Reflections do not add to the geometry count.');
+ show('<h2>'+tr('地形渲染性能','Rendering performance')+'</h2><p>'+intro+'</p><table><thead><tr><th>'+tr('测量项目','Metric')+'</th><th>'+placeLabel(here())+' · LidarBC</th></tr></thead><tbody>'+rows.map(([a,v])=>'<tr><td>'+a+'</td><td>'+v+'</td></tr>').join('')+'</tbody></table><small>'+(test?tr('测试分辨率 ','Test resolution ')+test.size:tr('当前分辨率 ','Current resolution ')+viewer.size.join(' × '))+tr('。','. ')+note+'</small><button id="launch" class="dialogAction">'+(test?tr('重新测试','Run again'):tr('开始性能测试','Start test'))+'</button>');
+ $('#launch').onclick=measure
+}
+$('#perf').onclick=()=>site?moreInfo():stats();$('#cancel').onclick=()=>stopTest=true;
+async function measure(){
+ if(testing)return;
+ const run=$('#running'),out={size:viewer.size.join(' × ')},runText=$('#running span');
+ stopTest=false;testing=true;panel.close();run.hidden=false;rateList(false);
+ for(const el of all('header,footer,#info,#game'))el.inert=true;
+ const old=st.mode;$('#ground').hidden=$('#legend').hidden=true;$('#precip').hidden=true;
+ try{
+   const sample={...pose(),mode:'b',t:0,sun:0};let start=0,times=[],prev;
+    runText.textContent=tr('正在测试海堤漫步帧率','Testing seawall frame rate');
+    for(let j=-18;j<=180;j++){
+     const stamp=await raf();if(stopTest)break;
+     if(j===0)start=stamp;if(j>0)times.push(stamp-prev);prev=stamp;
+     sample.s=Math.max(0,j)*length/180;sample.t=10+sample.s/7;sample.yaw=.18*Math.sin(.04*sample.s);
+     viewer.render(sample);
+     if(j%15===0){path.value=sample.s;path.style.setProperty('--done',sample.s/length*100+'%');$('#meters').textContent=Math.round(sample.s)}
+    }
+   if(!stopTest){
+    times.sort((a,b)=>a-b);
+    report={...out,fps:+(180000/(prev-start)).toFixed(1),p95:+times[Math.ceil(times.length*.95)-1].toFixed(1)};
+   }
+ }finally{
+  for(const el of all('header,footer,#info,#game'))el.inert=false;
+  run.hidden=true;$('#precip').hidden=false;testing=false;setMode(old);progress();last=performance.now();viewer.render(st);
+  if(!stopTest)stats();else tell(tr('已停止测试','Test stopped'))
+ }
+}
+function failed(message){$('#loading span').textContent=message}
+async function start(){
+ try{
+  viewer=makeViewer(canvas);size();window.addEventListener('resize',()=>{if(testing)stopTest=true;size()});
+ }catch(e){console.error(e);failed(tr('当前浏览器未启用 WebGL 2。请在支持硬件加速的 Chrome 或 Edge 中打开。','WebGL 2 is unavailable. Open in Chrome or Edge with hardware acceleration enabled.'));return}
+ await viewer.create(localAssets);
+ setMode('b');viewer.render(st);await raf();
+ performance.mark('frameReady');
+ $('#loading').hidden=true;last=moment=performance.now();started=true;
+ requestAnimationFrame(tick);
+
+}
+applyLanguage();
+start().catch(e=>{console.error(e);failed(tr('场景加载未完成，请刷新页面重试。','The scene failed to load. Refresh to try again.'))})
