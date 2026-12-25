@@ -3,7 +3,7 @@
 function siteSetup(U,d,waterY,knots,y){
  const X=knots.map(p=>p[0]),Z=knots.map(p=>p[1]);
  const cx=(max(...X)+min(...X))*.5,cz=(max(...Z)+min(...Z))*.5;
- const pad=d.id==='cove'?104:82;
+ const pad=d.id==='market'?136:d.id==='cove'?104:82;
  const sizeX=max(...X)-min(...X)+pad,sizeZ=max(...Z)-min(...Z)+pad;
  const slopes={lynn:[-.34,.31],light:[.75,.48],cove:[-.48,-.56],market:[.48,-.58],bay:[-.83,.46],grouse:[-.45,-.39],lake:[.69,.39],joffre:[-.47,-.51],cypress:[-.16,.68]};
  U.siteId=uniform(d.id);
@@ -21,7 +21,7 @@ function siteBake(gl,scene,U){
  const shared={tilt:{value:U.siteBeam.value.clone()},originY:{value:C.y},forestAtlas:{value:null}};
  scene.updateMatrixWorld(true);
  scene.traverse(m=>{
-   if(!m.isMesh||m.userData.noBake||!m.material.depthWrite||m.material.transparent||m.material.defines?.OBJECT||!m.geometry.getAttribute('tint'))return;
+   if(!m.isMesh||m.userData.noBake||!m.material.depthWrite||m.material.transparent||!m.geometry.getAttribute('tint'))return;
    const cut=m.userData.shadowLeaf,clone=new T.Mesh(m.geometry,m.material);
    clone.matrixAutoUpdate=false;clone.matrix.copy(m.matrixWorld);clone.frustumCulled=false;
    if(cut)shared.forestAtlas=m.material.uniforms.forestAtlas;
@@ -71,7 +71,7 @@ float siteSun(vec3 w){
  vec2 cell=uv/px-.5,base=(floor(cell)+.5)*px,t=fract(cell);
  vec4 h=vec4(texture2D(siteDirect,base).r,texture2D(siteDirect,base+vec2(px.x,0.)).r,
       texture2D(siteDirect,base+vec2(0.,px.y)).r,texture2D(siteDirect,base+px).r);
- vec4 m=smoothstep(vec4(.061),vec4(.221),150.-300.*h+siteMid.y-w.y);
+ vec4 m=smoothstep(vec4(.16),vec4(.36),150.-300.*h+siteMid.y-w.y);
  return 1.-mix(mix(m.x,m.y,t.x),mix(m.z,m.w,t.x),t.y)*amount;
 }
 float siteOcclusion(vec3 p,vec2 delta,vec2 slope,float r){
@@ -120,16 +120,12 @@ function siteSurface(U,type){
  .replace('smoothstep(-1.63,-.97,wp.y+.21*moist)','smoothstep(.09,.79,wp.y-siteLevel+.21*moist)')
  .replace('vec3(.78,.83,-.43)','vec3(siteBeam.x,1.,siteBeam.y)')
  .replace('pow(1.-max(dot(eye,bump),0.),3.)','pow(1.-clamp(dot(eye,bump),0.,1.),3.)');
- const vertexShader=type==='EARTH'?worldVert.replace('void main(){',
-  'varying vec3 terrainNormal; void main(){terrainNormal=normal;'):worldVert;
+ const vertexShader=worldVert;
  const fragmentShader=GLSL+siteLight+`
- #ifdef EARTH
- varying vec3 terrainNormal;
- #endif
- varying vec3 hue,wp;
+ varying vec3 hue,wp,vNormal;
  varying vec2 coord;
  uniform sampler2D sheet,mineral;
- vec3 atlas(vec2 q,vec2 tile){return texture2D(sheet,tile+vec2(.006)+.488*abs(fract(.5*q)*2.-1.)).rgb;}
+ vec3 atlas(vec2 q,vec2 tile){vec2 w=q+.58*vec2(fnoise(q*.41+3.7),fnoise(q*.41+19.1));return texture2D(sheet,tile+vec2(.006)+.488*abs(fract(.5*w)*2.-1.)).rgb;}
  float seams(float v,float thickness){
    float edge=abs(fract(v+.5)-.5);
    return (1.-smoothstep(thickness,thickness+min(.2,fwidth(v)),edge))*(1.-smoothstep(.13,.34,fwidth(v)));
@@ -164,7 +160,12 @@ function siteSurface(U,type){
  void main(){
   vec3 color=hue;
   float d=length(wp-cameraPosition);
-  vec3 norm=normalize(cross(dFdx(wp),dFdy(wp)));
+  vec3 faceN=normalize(cross(dFdx(wp),dFdy(wp)));
+  vec3 norm=faceN;
+  if(dot(vNormal,vNormal)>.01){
+    vec3 vn=normalize(vNormal);
+    norm=dot(vn,faceN)<0.?-vn:vn;
+  }
   float above=wp.y-siteLevel;
   vec2 q=wp.xz+wp.y*vec2(.37,.67);
   vec3 light=normalize(vec3(siteBeam.x,1.,siteBeam.y));
@@ -173,7 +174,8 @@ function siteSurface(U,type){
     `+ripple+`
   #endif
   #ifdef EARTH
-   norm=normalize(mix(norm,terrainNormal,.63+.34*smoothstep(11.,125.,d)));
+   vec3 terrainNormal=dot(vNormal,vNormal)>.01?normalize(vNormal):faceN;
+   norm=normalize(mix(faceN,terrainNormal,.63+.34*smoothstep(11.,125.,d)));
    direct=max(0.,dot(norm,light));
    float up=clamp(norm.y,0.,1.);
    float speck=fnoise(q*.69);
@@ -332,10 +334,14 @@ function siteSurface(U,type){
         if(hue.r>hue.g*1.17&&hue.b<.42)color*=.79+atlas(vec2(.091*(wp.x+wp.z),wp.y*.46),vec2(0.,0.)).r*.71;
       }
     #endif
+    vec3 V=normalize(cameraPosition-wp);
+    vec3 H=normalize(light+V);
+    float nh=max(0.,dot(norm,H));
+    float fres=pow(1.-clamp(abs(dot(norm,V)),0.,1.),3.);
+    color+=vec3(1.,.95,.86)*pow(nh,glass>.5?96.:28.)*(glass>.5?.32:.085)*direct*(1.-.75*haze)*(1.-night)
+          +vec3(.45,.64,.78)*fres*(glass>.5?.13:.038)*(1.-night);
   #endif
-  #if !defined(OBJECT)
-    if(d<175.)color=mix(siteShade(wp,d,color),color,smoothstep(83.,175.,d));
-  #endif
+  if(d<175.)color=mix(siteShade(wp,d,color),color,smoothstep(83.,175.,d));
   color=grade(color,d,wp.y);
   #ifdef PLACE
     if(hue.b>hue.r&&d>75.&&wp.y>7.&&abs(norm.y)<.26){

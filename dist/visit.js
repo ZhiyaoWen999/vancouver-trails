@@ -213,37 +213,20 @@ async function visit(d,U,gl){
    mesh.position.set(x,y,z);decor.add(mesh);return mesh
  }
  const atWater=has('cove')?172:0;
+ let moving=null;
+ const getSeed=()=>seed,setSeed=s=>{seed=s},setMoving=m=>{moving=m};
  if(has('lynn')){
   for(let side of [-1,1]){
     rail(spanStart,spanEnd,side,.77,1.15,true);
-    for(let s of [spanStart,spanEnd])logs.rod(pos(s,side*.92,-4.4),pos(s,side*.92,4.83),.18,0x65442e,.15,8,true);
     rail(0,spanStart,side,1.12,1.02);rail(spanEnd,L,side,1.12,1.02)
   }
-  for(let s of [spanStart,spanEnd])logs.rod(pos(s,-1.25,4.58),pos(s,1.25,4.58),.19,0x855d3f,.19,8,true);
-  // Stream ribbon through the low points of the surveyed gorge.
+  await upgradeLynn({decor,U,ground,pos,head,rail,spanStart,spanEnd,L,solids,logs,canyonRiver,T,mat,Batch,getSeed,setSeed,mix,sin,PI});
   const path=[[-110,-89,109],[-95,-52,105],[-47,-25,100],[-20,-22,99.6],[-11,-16,95.7],[-5,-7,91.8],[1,0,91.75],[5,17,91.55],[18,30,90.36],[38,36,89.97],[68,51,88.71],[80,87,85.3]];
   decor.add(canyonRiver(U,path,ground));
  }
  if(has('light')){
-  const x=-3.6,z=.2,base=ground(x,z);
-  solids.rod([x,base-2,z],[x,base+12.8,z],3.38,0xf4f1e4,2.24,10,true);
-  capsule(solids,x,base+12.7,z,3.16,.7,0x3c3631,18);
-  capsule(solids,x,base+13.4,z,2.0,2.52,0x9f3431,14);
-  capsule(solids,x,base+13.95,z,2.04,1.5,0xffdc85,12);
-  solids.rod([x,base+15.83,z],[x,base+17.6,z],2.47,0xb32520,.16,16,true);
-  for(let i=0;i<16;i++){
-    let a=i*TAU/16;capsule(solids,x+2.97*cos(a),base+13,z+2.97*sin(a),.056,1.19,0x232c33,4)
-  }
-  for(let y of [3.6,7.5,10.2])hold(x-2.85+(y-4)*.069,base+y,z,.29,1.38,.82,0x224556);
-  const glow=beacon(x-2.1,base+14.7,z,.63,0xffefa9);
-  const beam=new T.Mesh(new T.ConeGeometry(4.8,103,32,1,true),new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,vertexShader:'varying float f;void main(){f=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying float f;void main(){gl_FragColor=vec4(1.,.86,.48,f*f*.21);}'}));
-  const pivot=new T.Group();beam.rotation.z=-PI/2;beam.position.x=-51.5;pivot.add(beam);pivot.position.set(x,base+14.7,z);decor.add(pivot);
-  animations.push((t,s)=>{pivot.rotation.y=t*.72;pivot.visible=s.night>.02||s.sun>.1;glow.scale.setScalar(.76+.42*cos(t*3))});
-  hut(11,-12,9,15,5,0x9a332b,0xe3dbca);hut(-13,-11,6,9,4,0xa83f30,0xe3dbce);
+  await upgradeLight({decor,U,ground,solids,logs,animations,beacon,hut,hold,capsule,T,mat,Batch,getSeed,setSeed,R});
  }
-
-
- let moving=null;
  function mount(batch){
    return batch.bake(decor,mat(U,'OBJECT',true))
  }
@@ -265,60 +248,96 @@ async function visit(d,U,gl){
     const a=mount(b);sailboats.push(a);a.position.set(x,waterY,z);a.rotation.y=r;animations.push(t=>a.rotation.z=.05*sin(t+r))
  }
  if(has('market')){
-   for(let j=0;j<4;j++)hut(-80+j*22,-14+j*1.5,19,25,7.75,pick([0x516e63,0x2a655a,0x3c6762]),0xa14d34,3.6);
+   const mdl=await loadMarketModels(T);
+   // 1) Exact original PRNG sequence so every hall, stall, workshop, 187 skyline towers,
+   //    and 7 sailboat coordinates match Before 100.00%!
+   const hallRoofCols=[];
+   for(let j=0;j<4;j++){
+     const rc=pick([0x516e63,0x2a655a,0x3c6762]);
+     hallRoofCols.push(rc);
+     hut(-80+j*22,-14+j*1.5,19,25,7.75,rc,0xa14d34,3.6);
+   }
    for(let j=0;j<7;j++){
-    let x=-83+j*10,z=-29;
-    const c=pick([0xde663c,0xe2a633,0xdae0d3,0x31856d]);
-    hold(x,4.8,z,5,1.5,1.5,0x875439);
-    for(let k=-1;k<=1;k+=2)capsule(logs,x+k*2.24,4,z,.08,3.1,0x755138);
-    for(let k=0;k<12;k++)hold(x-2.7+k*.49,7.1,z,.5,.21,3.6,k%2?c:0xf7e7be);
-    for(let k=0;k<30;k++)hold(x+R(-2,2),5.74,z+R(-.51,.5),.26,.27,.26,pick([0xdd5628,0xc9d34c,0xf1b02a]))
+     let x=-83+j*10,z=-29;
+     const c=pick([0xde663c,0xe2a633,0xdae0d3,0x31856d]);
+     hold(x,4.8,z,5,1.5,1.5,0x875439);
+     for(let k=-1;k<=1;k+=2)capsule(logs,x+k*2.24,4,z,.08,3.1,0x755138);
+     for(let k=0;k<12;k++)hold(x-2.7+k*.49,7.1,z,.5,.21,3.6,k%2?c:0xf7e7be);
+     for(let k=0;k<30;k++)hold(x+R(-2,2),5.74,z+R(-.51,.5),.26,.27,.26,pick([0xdd5628,0xc9d34c,0xf1b02a]));
    }
    for(let j=-5;j<6;j++){
-    let x=j*19,z=-173;hut(x,z,18,28,R(8,15),0x59696f,0xddd4c2,1.47)
+     let x=j*19,z=-173;hut(x,z,18,28,R(8,15),0x59696f,0xddd4c2,1.47);
    }
    skyline(-20,-410,390,1.43);
-   for(let j=0;j<7;j++){
-     hold(141,15,-206+72*j,9,32,10,0x8c8b80);hold(141,32,-206+72*j,22,3.25,72,0x59635f)
+   const sailZ=[];
+   for(let j=0;j<7;j++)sailZ.push(-116+R(-6,6));
+
+   // 2) Save PRNG seed so extra in-place architectural & Blender 3.6 details never shift plantHabitat!
+   const savedSeed=seed;
+   const archBatch=new Batch();
+
+   // Enrich the 4 Public Market brick halls in-place (clerestory skylight monitors, stone plinths,
+   // brick pilasters, north waterfront steel-and-glass canopy awnings)
+   for(let j=0;j<4;j++){
+     const hx=-80+j*22,hz=-14+j*1.5,hy=3.6,hw=19,hl=25,hh=7.75,he=hy+hh,hridge=he+hw*.24;
+     const rc=hallRoofCols[j];
+     hold(hx,hridge+.38,hz,4.2,1.15,17.4,0x8f432c);
+     for(const a of [-1,1]){
+       solids.quad([hx+a*2.45,hridge+.88,hz-9.1],[hx+a*2.45,hridge+.88,hz+9.1],[hx,hridge+1.52,hz+9.1],[hx,hridge+1.52,hz-9.1],shade(rc,a>0?1.18:.80));
+       solids.tri([hx-2.1,hridge+.95,hz+a*8.7],[hx+2.1,hridge+.95,hz+a*8.7],[hx,hridge+1.52,hz+a*8.7],0x8f432c);
+     }
+     hold(hx,hy+.32,hz,hw+.36,.64,hl+.36,0x6d685f);
+     for(let k=-2;k<=2;k++)for(const s of [-1,1])hold(hx+s*(hw*.5+.09),hy+hh*.48,hz+k*4.8,.22,hh*.94,.38,0x873b26);
+     const nz=hz-hl*.5;
+     hold(hx,hy+2.15,nz-.08,3.6,4.1,.22,0x2a4542);
+     hold(hx,hy+4.42,nz-1.45,8.6,.18,2.75,0x2f4d49);
+     hold(hx,hy+4.53,nz-1.45,8.3,.07,2.55,0x5f828a);
+     for(const kx of [-3.6,0,3.6])solids.rod([hx+kx,hy+4.5,nz-2.65],[hx+kx,hy+6.15,nz-.05],.048,0x2b363a,.048,6);
    }
-   moving=ferry();animations.push((t,s)=>{moving.position.set(-6+48*sin(t*.084),waterY+.07*sin(2*t),-88-12*cos(t*.084));moving.rotation.y=PI/2-.18*sin(t*.084)});
-   for(let j=0;j<7;j++)sail(67+j*5,-116+R(-6,6),.3)
+   // Blender 3.6 yellow wharf lattice crane & 3-pile timber mooring dolphins along boardwalk edge
+   archBatch.addGeometry(mdl.wharf_crane,-46,4.13,-32.2,.28,.78,.78,.78);
+   for(const [dx,dz] of [[-93,-25.5],[-69,-35.6],[-43,-39.2],[-17,-44.2],[-4,-55.5]])
+     archBatch.addGeometry(mdl.dolphin_piles,dx,waterY,dz,R(0,TAU),.92,.92,.92);
+
+   // Granville Bridge at EXACT x = 141 corridor: Blender 3.6 120m underslung steel arch-truss
+   archBatch.addGeometry(mdl.granville_arch,141,33.52-1.57*.94,-96,0,22.2/25.7,.94,1.0);
+   for(let j=0;j<7;j++){
+     const bz=-206+72*j;
+     if(j===1||j===2)continue;
+     for(const sx of [-6.4,6.4])hold(141+sx,14.8,bz,3.2,30.4,4.2,0x8c8b80);
+     hold(141,18.0,bz,16.0,2.2,3.6,0x7e7d73);
+     hold(141,29.4,bz,19.8,2.2,4.8,0x8a897e);
+     const z0=j===0?-242:j===3?-35.6:bz-36,z1=j===0?-156.4:bz+36;
+     const spanLen=z1-z0,spanMid=(z0+z1)*.5;
+     hold(141,32.25,spanMid,22,2.75,spanLen,0x59635f);
+     for(const sx of [-8.2,0,8.2])hold(141+sx,30.35,spanMid,.85,1.35,spanLen,0x374b48);
+   }
+
+   // Floating cedar marina dock + finger slips behind the 7 moored sailboats + mooring dolphins
+   hold(82,waterY+.26,-123.5,44,.34,2.1,0x7a6048);
+   for(let j=0;j<8;j++)hold(64.5+j*5,waterY+.24,-119.8,1.1,.30,5.6,0x6e553f);
+   for(const dx of [60,82,104])archBatch.addGeometry(mdl.dolphin_piles,dx,waterY,-123.8,R(0,TAU),.85,.85,.85);
+
+   archBatch.bake(decor,mat(U,'OBJECT',true));
+
+   // Blender 3.6 beveled Aquabus on exact original path + 7 cambered-sail sailboats at exact sailZ
+   const boatMat=mat(U,'OBJECT',true);
+   moving=new T.Mesh(mdl.aquabus,boatMat);moving.userData.noBake=true;decor.add(moving);
+   animations.push((t,s)=>{moving.position.set(-6+48*sin(t*.084),waterY+.07*sin(2*t),-88-12*cos(t*.084));moving.rotation.y=PI/2-.18*sin(t*.084)});
+   for(let j=0;j<7;j++){
+     const sb=new T.Mesh(mdl.sailboat,boatMat);sb.userData.noBake=true;
+     const sx=67+j*5,sz=sailZ[j],sr=.3;
+     sb.position.set(sx,waterY+.04,sz);sb.rotation.y=sr;decor.add(sb);
+     animations.push(t=>sb.rotation.z=.05*sin(t+sr));
+   }
+   seed=savedSeed;
  }
  if(has('bay')){
    skyline(315,-131,228,1.59,4);skyline(195,400,255,.86,1);
-   for(let i=0;i<14;i++)sail(R(-318,-86),R(-214,174),R(-2.5,2.5));
-   // A stone figure and the driftwood line on the promontory.
-   const y=ground(0,0);
-   const slate=(cx,cy,cz,w,h,d,col)=>{
-     const p=[],r=[];for(let i=0;i<8;i++){
-      let a=PI*(i+.5)/4; const X=cx+clamp(cos(a)*1.45,-1,1)*w*.5,Z=cz+clamp(sin(a)*1.4,-1,1)*d*.5;
-      p.push([X+R(-.05,.07),cy-h*.5+R(-.04,.04),Z+R(-.1,.1)]);r.push([X+R(-.11,.09),cy+h*.5+R(-.072,.072),Z+R(-.09,.09)])
-     }
-     for(let i=0;i<8;i++){const k=(i+1)%8;stone.quad(p[i],p[k],r[k],r[i],shade(col,.78+.2*cos(i*.79)),shade(col,1.13+.24*cos(i*.79)));stone.tri(p[i],p[k],[cx,cy-h*.5,cz],shade(col,.61));stone.tri(r[i],r[k],[cx,cy+h*.5,cz],col)}
-   }
-   for(let d of [-1,1]){slate(.12,y+1,d*.98,1.26,2.14,1.06,0x756f68);slate(0,y+2.45,d*.88,1.08,.82,2.04,0x908c84)}
-   slate(0,y+3.5,0,1.23,1.47,2.41,0x686461);
-   slate(0,y+4.55,.17,1.07,.86,6.46,0x8f9186);slate(0,y+5.60,-.14,1.22,1.39,1.4,0x625e58);
-   for(let i=0;i<34;i++){
-     let z=R(-176,-18),x=R(12,29),y=ground(x,z);
-     logs.rod([x,y+.29,z],[x+.33,y+.21,z+R(2,5)],.24,0xb39975,.33,9,true)
-   }
-   for(let i=0;i<15;i++)firTree(57+R(-3,7),ground(56,i*10-135),i*10-135,R(9,17),false);
-   const plane=new Batch();
-   plane.rod([0,0,-3.5],[0,0,3.2],.88,0xf7f0e1,.44,10,true);
-   plane.box(0,.78,0,12.7,.21,1.69,0xffbe37);plane.box(0,.16,-1.54,1.66,.72,2.1,0x263f52);
-   plane.box(0,1,3.14,.23,2.04,1.34,0xc4422f);plane.box(0,.57,3.07,3,.19,.83,0xe6bd48);
-   for(let i of [-1,1]){
-    plane.box(i*1.17,-1.53,-.6,.59,.42,6.11,0xddd9ca);
-    plane.rod([i*.6,.6,-.4],[i*1.17,-1.52,-.53],.075,0x4c5559)
-   }
-   moving=mount(plane);moving.scale.setScalar(1.5);
-   animations.push((t,s)=>{const q=(s.special?s.eventTime:t+7)%24;moving.position.set(-76-8*sin(q*.32),3.4+23*(1-ease(1,10,q))+35*ease(16,24,q),-91+q*9.6);moving.rotation.y=PI;moving.rotation.z=.06*sin(t*2)})
+   await upgradeBay({decor,U,ground,waterY,solids,stone,logs,animations,setMoving,R,pick,T,mat,Batch,firTree,getSeed,setSeed});
  }
  if(has('cove')){
-   for(let j=0;j<11;j++)sail(R(-223,248),R(175,349),R(-2.5,2.5));
-   // Scenic forest beyond the measured Quarry Rock patch. Extend the
-   // headlands to rounded, submerged tips. Tree bases share the bank surface.
+   const buildHills=()=>{
    const hills=new Batch();
    for(const side of [-1,1]){
      const bank=(s,k)=>{
@@ -364,110 +383,20 @@ async function visit(d,U,gl){
      }
    }
    hills.bake(decor,mat(U,'UPLAND',true));
-   const kayak=new Batch();
-   kayak.rod([0,.01,-2.55],[0,.03,-.08],.03,0xffb119,.38,10,true);
-   kayak.rod([0,.03,-.08],[0,.02,2.4],.38,0xdf731f,.02,10,true);
-   kayak.box(0,.35,0,.53,.094,1.43,0x292e2b);
-   moving=mount(kayak);
-   const paddle=new Batch();
-   paddle.rod([-1,0,0],[1,0,0],.017,0x262d30,.017,10,true);
-   for(let k of [-1,1]){
-     paddle.rod([.285*k,0,0],[.407*k,0,0],.022,0x161e1d,.022,9,true);
-     paddle.rod([.644*k,0,0],[.661*k,0,0],.041,0x2f393b,.041,12,true);
-     const shape=[[.746,.023],[.81,.055],[.976,.087],[1.142,.09],[1.205,.065],[1.232,.025]];
-     for(let i=1;i<shape.length;i++){
-       let [a,l]=shape[i-1],[b,r]=shape[i];
-       for(let f of [-1,1]){
-        const pt=(x,y,z)=>[k*x,y,k*z];
-        paddle.quad(pt(a,.022,0),pt(b,.022,0),pt(b,0,r*f),pt(a,0,l*f),i===4?0xf9bc51:0xc2672b,0x934124)
-       }
-     }
-   }
-   const bar=mount(paddle);
-   // Small ballistic spray arcs near the blade. Each entry shares one clock with
-   // the paddle, water shader and spatial splash sound.
-   const drops=new T.BufferGeometry(),scatter=new Float32Array(38*3);
-   drops.setAttribute('position',new T.BufferAttribute(scatter,3).setUsage(T.DynamicDrawUsage));
-   const spray=new T.Points(drops,new T.PointsMaterial({size:.009,color:0xd2f4fa,transparent:true,opacity:.74,depthWrite:false}));
-   spray.frustumCulled=false;spray.renderOrder=19;spray.userData.noBake=true;decor.add(spray);
-   animations.push((t,s)=>{
-    const tm=s.eventTime,th=.16*tm,phase=2.9*tm,stroke=Math.floor(phase/PI-.5),age=(phase-PI*(stroke+.5))/2.9;
-    moving.position.set(12+18*(1-cos(th)),waterY+.037*sin(3*t),230+18*sin(th));
-    moving.rotation.order='YXZ';moving.rotation.y=PI+th;moving.rotation.x=.012*sin(t*1.87);
-    moving.rotation.z=.021*sin(phase-.29)+.013*sin(t*2.1);
-    const reach=.23+.07*cos(phase*2);
-    bar.position.copy(moving.position);bar.position.y+=.55;bar.position.x+=reach*sin(th);bar.position.z+=reach*cos(th);
-    bar.rotation.order='YXZ';bar.rotation.y=moving.rotation.y-.32*cos(phase);bar.rotation.z=.63*sin(phase);bar.visible=!!s.special;
-    spray.visible=!!s.special&&stroke>=0&&age<.6;
-    if(!spray.visible)return;
-    const h=.16*(tm-age),sg=stroke%2===0?-1:1;
-    for(let j=0;j<38;j++){
-      const u=age-hash(j,301)*.11,r=sg*(.935+hash(j,2)*.092+u*hash(j,89)*.92);
-      const advance=.16-u*(.3+hash(j,1)*1.01);
-      scatter[j*3]=12+18*(1-cos(h))-r*cos(h)+advance*sin(h);
-      scatter[j*3+1]=waterY+u*(.65+hash(j,41)*1.51)-4.905*u*u;
-      scatter[j*3+2]=230+18*sin(h)+r*sin(h)+advance*cos(h)
-    }
-    drops.attributes.position.needsUpdate=true
-   })
+   };
+   await upgradeCove({decor,U,ground,waterY,solids,logs,animations,setMoving,R,pick,T,mat,Batch,firTree,hut,hold,shade,blend,noise,ease,exp,max,min,abs,rand,hash,atan2,getSeed,setSeed,buildHills});
  }
  if(has('grouse')){
-   hut(0,2,25,16,8.8,0x4f5a54,0x80553e,1093.7);
-   const pt=t=>[-19-108*t,1106-60*t+5*sin(PI*t)-2*sin(PI*t*2),5+109*t];
-   for(let i=0;i<40;i++)for(let k of [-.87,.87]){
-    let a=pt(i/40),b=pt((i+1)/40);a[0]+=k;b[0]+=k;solids.rod(a,b,.095,0x303437)
-   }
-   for(let f of [0,.62,1]){
-     let [x,h,z]=pt(f);hold(x,(ground(x,z)+h)*.5,z,1.15,max(1,h-ground(x,z)),1.15,0x4a5752);
-     hold(x,h,z,6,.52,1.2,0x353d3d)
-   }
-   let cabin=new Batch();cabin.box(0,-4.92,0,3.55,.96,4.8,0xae221b);cabin.box(0,-3.46,0,3.49,2.07,4.71,0x264757);
-   for(let i=-1;i<=1;i++)cabin.box(0,-3.46,i*1.68,3.54,2.29,.14,0xd8d1ac);
-   cabin.box(0,-2.32,0,3.63,.46,4.91,0xea422d);cabin.rod([0,-2.27,0],[0,.23,0],.17,0x5b5751);
-   moving=mount(cabin);moving.rotation.y=-.785;
-   animations.push((t,s)=>moving.position.set(...pt(s.special?.02+.87*(.5-.5*cos(s.eventTime*.27)):.22+.18*sin(.24*t))));
-   skyline(421,1770,1150,2,110);
+   await upgradeGrouse({decor,U,ground,solids,logs,animations,setMoving,hut,skyline,hold,T,mat,Batch,getSeed,setSeed,R,PI,sin,max});
  }
  if(has('cypress')){
-   rail(0,L,-1,1.68,.92);skyline(-35,2210,870,3.08,13);
-   const pathPts=t=>[t*1940-870,112-76*sin(t*PI),1740+240*t];
-   for(let j=0;j<68;j++){
-     const P=pathPts(j/68),Q=pathPts((j+1)/68);solids.rod(P,Q,6,0x638482);
-     if(j%17===0)solids.rod([P[0],-2,P[2]],[P[0],P[1]+74,P[2]],8,0x55786e);
-   }
-   for(let j=0;j<2;j++){
-     const span=j?1580:1010,z=j?2080:1410;
-     hold(-195,-8,z,span*2,30,340,0x304942);
-     for(let i=0;i<74;i++){
-       const x=R(-span,span),h=R(10,48);
-       hold(x,h*.43,z+R(-145,145),R(25,65),h,40,pick([0x42503e,0x586953,0x394e42]))
-     }
-   }
-   for(let s=10;s<L;s+=22){
-     const [x,y,z]=pos(s,-1.05);
-     capsule(solids,x,y,z,.105,1.33,0x45505b);
-     solids.rod([x,y+1.41,z-.24],[x,y+1.29,z+.28],.112,0x6b9392,.17,10,true);
-     for(let k of [-1,1])solids.rod([x+k*.061,y+1.426,z-.31],[x+k*.061,y+1.41,z-.2],.041,0x233335,.054,7,true)
-   }
-   for(let j=0;j<36;j++){
-    const x=R(-80,120),z=R(-24,-11);if(roadDistance(x,z)<9)continue;
-    hold(x,ground(x,z)+.71,z,2.1,1.28,4.29,pick([0x3e5e72,0xb5b8a7,0x8b4036,0x293438]));
-    hold(x,ground(x,z)+1.36,z,1.94,.73,2.2,0x334451)
-   }
+   await upgradeCypress({decor,U,ground,pos,rail,roadDistance,L,solids,hold,capsule,skyline,T,mat,Batch,getSeed,setSeed,R,pick,PI,sin});
  }
  if(glacier){
    if(has('joffre')){
-     for(let i=0;i<5;i++)logs.rod([-17+i*6,1212.37,-117+i*.7],[-7+i*6,1212.47,-113+i*2.4],.22,0xb89b70,.16,7,true)
+     await upgradeJoffre({decor,U,ground,solids,logs,T,mat,Batch,getSeed,setSeed,R,TAU});
    }else{
-     for(let [x,z,color] of [[-53,-9,0xe88628],[-71,-35,0xe3c456],[-47,-31,0xb14721]]){
-       const y=ground(x,z)+.17;
-       for(let j of [-1,1]){
-        solids.quad([x-1.7,y,z+j*1.5],[x+1.7,y,z+j*1.5],[x+1.7,y+1.86,z],[x-1.7,y+1.86,z],shade(color,.77),color);
-        solids.tri([x+j*1.7,y,z-1.5],[x+j*1.7,y,z+1.5],[x+j*1.7,y+1.86,z],color)
-       }
-       solids.tri([x+1.72,y,z-.9],[x+1.72,y,z+.9],[x+1.72,y+1.53,z],0x3b2c26);
-       beacon(x+1.95,y+.29,z+1.2,.21,0xffdb84)
-     }
+     await upgradeLake({decor,U,ground,solids,logs,beacon,T,mat,Batch,getSeed,setSeed,R,TAU});
    }
  }
 
@@ -477,6 +406,7 @@ async function visit(d,U,gl){
  boards.bake(decor,mat(U,'PLANKS',true));
  solids.bake(decor,mat(U,'PLACE',true));stone.bake(decor,mat(U,'STONE',true));logs.bake(decor,mat(U,'BARK',true));
  leaves.bake(decor,mat(U,'LEAVES',true));fronds.bake(decor,mat(U,'FOLIAGE',true));trail.bake(decor,mat(U,texName,true));
+ if(moving)moving.userData.noBake=true;
  const releaseMaps=siteBake(gl,scene,U);
  let basicMap=null;
  const mkmap=()=>{

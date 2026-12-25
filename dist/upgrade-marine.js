@@ -1,0 +1,266 @@
+// In-place high-fidelity upgrades for Marine scenes: stanley (01), bay (07), cove (03).
+// Concatenated into 'trail-engine' by build.cjs — plain top-level functions, no ES import/export.
+
+function upgradeStanley({ world, U, fleet, sea = -1.8, survey, mat, Batch, T, mktModels }) {
+  if (fleet && mktModels && mktModels.sailboat) {
+    // market sailboat bow is -Z; boats() vessels face +X so rotateY(-PI/2) aligns heading
+    const sailGeo = mktModels.sailboat.clone();
+    sailGeo.rotateY(-PI * 0.5);
+    sailGeo.computeBoundingSphere();
+    const objMat = mat(U, 'OBJECT', true);
+    for (const item of fleet) {
+      if (item.kind === 'sail') {
+        item.mesh.geometry = sailGeo;
+        item.mesh.material = objMat;
+        item.mesh.userData.noBake = true;
+      } else if (item.kind === 'freighter') {
+        const g = new Batch(), steel = 0x3b454b, cream = 0xede6d5, dk = 0x262e33, crane = 0xd9a128;
+        // 3 beveled deck cargo cranes (midship gaps + forward mast bay)
+        for (const cx of [-21.8, 16.2, 52.4]) {
+          const cz = cx > 40 ? 0 : 9.95;
+          const tz = cz > 0 ? cz - 4.2 : 0;
+          g.rod([cx, 9.0, cz], [cx, 17.6, cz], 0.85, crane, 0.68, 10, true);
+          g.box(cx, 18.6, cz, 2.3, 2.1, 2.1, crane);
+          g.box(cx + 0.85, 19.0, cz - (cz > 0 ? 0.55 : -0.75), 0.95, 0.95, 0.85, 0x22465e);
+          g.rod([cx + 0.75, 19.4, cz], [cx + 12.6, 26.8, tz], 0.36, 0xb88618, 0.24, 8, true);
+          g.rod([cx + 12.6, 26.8, tz], [cx + 12.6, 20.6, tz], 0.05, dk, 0.05, 5);
+          g.box(cx + 12.6, 20.2, tz, 0.7, 0.9, 0.5, dk);
+          g.rod([cx - 0.6, 19.8, cz], [cx + 12.6, 26.8, tz], 0.06, steel, 0.06, 5);
+        }
+        // Bridge wing radar scanner, twin satcom radomes & navigation wings
+        g.box(-51, 34.15, 0, 0.55, 0.42, 4.4, cream);
+        g.rod([-51, 33.4, 0], [-51, 34.1, 0], 0.24, steel, 0.22, 8, true);
+        for (const s of [-1, 1]) {
+          g.rod([-51, 26.0, s * 4.6], [-51, 27.6, s * 4.6], 0.32, cream, 0.22, 8);
+          g.box(-51, 28.05, s * 4.6, 1.65, 1.45, 1.65, cream);
+          g.box(-51, 24.4, s * 10.2, 5.2, 1.25, 2.2, 0x52646b);
+          // Lifeboat davit A-frames cradling the orange rescue craft
+          for (const dx of [-60.3, -55.7]) {
+            g.rod([dx, 12.5, s * 8.1], [dx, 16.4, s * 9.5], 0.14, cream, 0.11, 6);
+            g.rod([dx, 16.4, s * 9.5], [dx, 15.2, s * 9.5], 0.06, dk, 0.06, 5);
+          }
+          // Vertical container cell lashing lock-bars along outer deck edge
+          for (let i = 0; i < 12; i++) {
+            const bx = -37 + i * 7.6;
+            const topY = 9.0 + (i % 5 === 2 ? 2 : 3) * 2.94;
+            g.rod([bx - 3.68, 9.0, s * 9.22], [bx - 3.68, topY, s * 9.22], 0.08, dk, 0.08, 4);
+            g.rod([bx + 3.68, 9.0, s * 9.22], [bx + 3.68, topY, s * 9.22], 0.08, dk, 0.08, 4);
+          }
+        }
+        const detailMesh = g.bake(item.mesh, objMat);
+        if (detailMesh) detailMesh.userData.noBake = true;
+      }
+    }
+  }
+  // Lions Gate Bridge tower portal arch bracing & cable saddle housings
+  if (world && survey && survey.anchor) {
+    const g = new Batch(), W = 472, green = 0x38746a, edge = 0x91bca0, deep = 0x1a3e36, bronze = 0x8f7a52;
+    const [towerX, towerT, angle] = survey.anchor, rot = -angle, origin = [towerX, sea, -towerT];
+    const P = (t, h, d = 0) => [origin[0] + t * cos(rot) - d * sin(rot), h + sea, origin[2] + t * sin(rot) + d * cos(rot)];
+    const legD = (h, s) => s * (12.3 - 4.0 * ((h - 12) / 98));
+    for (const t of [0, W]) {
+      // Art Deco portal arch knees under major cross-struts
+      for (const hTop of [31, 58, 80, 96, 109]) {
+        const span = Math.abs(legD(hTop, 1));
+        for (const s of [-1, 1]) {
+          for (let k = 0; k < 5; k++) {
+            const u0 = k / 5, u1 = (k + 1) / 5;
+            const d0 = s * (span * 0.94 - u0 * span * 0.62);
+            const d1 = s * (span * 0.94 - u1 * span * 0.62);
+            const y0 = hTop - 6.8 * (1 - u0) * (1 - u0) - 0.5;
+            const y1 = hTop - 6.8 * (1 - u1) * (1 - u1) - 0.5;
+            g.rod(P(t, y0, d0), P(t, y1, d1), 0.68, green, 0.68, 6);
+          }
+          g.box(...P(t, hTop + 0.95, s * span * 0.52), 2.4, 0.36, 1.8, edge, rot);
+        }
+      }
+      // Riveted cable saddle housings & maintenance catwalk crowns
+      for (const s of [-1, 1]) {
+        g.box(...P(t, 111.6, s * 8.3), 7.6, 2.5, 4.8, deep, rot);
+        g.box(...P(t, 113.1, s * 8.3), 6.2, 1.2, 3.2, bronze, rot);
+        g.rod(P(t - 3.6, 112.1, s * 8.3), P(t + 3.6, 112.1, s * 8.3), 0.92, green, 0.92, 10);
+        g.box(...P(t, 12.6, s * 12.3), 10.6, 1.2, 9.5, deep, rot);
+      }
+      g.box(...P(t, 109.8, 0), 4.6, 0.45, 16.4, edge, rot);
+    }
+    const bridgeExtra = g.bake(world, mat(U, 'METAL', true));
+    if (bridgeExtra) bridgeExtra.userData.noBake = true;
+  }
+}
+
+async function upgradeBay(ctx) {
+  const { decor, U, ground, waterY, solids, stone, logs, animations, setMoving, R, pick, T, mat, Batch, firTree, getSeed, setSeed } = ctx;
+  const [mkt, mar] = await Promise.all([
+    ctx.mktModels ? Promise.resolve(ctx.mktModels) : loadMarketModels(T),
+    ctx.marModels ? Promise.resolve(ctx.marModels) : loadMarineModels(T),
+  ]);
+  const boatMat = mat(U, 'OBJECT', true);
+  // 1) Exact 14 sailboat PRNG calls matching original visit.js bay block
+  for (let i = 0; i < 14; i++) {
+    const sx = R(-318, -86), sz = R(-214, 174), sr = R(-2.5, 2.5);
+    const sb = new T.Mesh(mkt.sailboat, boatMat);
+    sb.userData.noBake = true;
+    sb.position.set(sx, waterY + 0.04, sz);
+    sb.rotation.y = sr;
+    decor.add(sb);
+    animations.push(t => sb.rotation.z = 0.05 * sin(t + sr));
+  }
+  // 2) Consume exact 7 * 8 * 6 = 336 PRNG calls of original flat slate Inukshuk
+  const iy = ground(0, 0);
+  for (let k = 0; k < 336; k++) R(0, 1);
+  // 3) Exact 34 driftwood logs & 15 firTree calls untouched
+  const drift = [];
+  for (let i = 0; i < 34; i++) {
+    const z = R(-176, -18), x = R(12, 29), y = ground(x, z), len = R(2, 5);
+    logs.rod([x, y + 0.29, z], [x + 0.33, y + 0.21, z + len], 0.24, 0xb39975, 0.33, 9, true);
+    drift.push([x, y, z, len]);
+  }
+  for (let i = 0; i < 15; i++) {
+    firTree(57 + R(-3, 7), ground(56, i * 10 - 135), i * 10 - 135, R(9, 17), false);
+  }
+  // 4) Extra static architecture & Blender Inukshuk inside savedSeed
+  const savedSeed = getSeed ? getSeed() : null;
+  const archBatch = new Batch();
+  if (mar && mar.inukshuk_monument) {
+    archBatch.addGeometry(mar.inukshuk_monument, 0, iy, 0, 0, 1, 1, 1);
+  }
+  // Waterfront granite seawall coping along the backshore promenade (x~35..38, z=-124..8)
+  for (let z = -124; z <= 4; z += 6.0) {
+    const x = 35.5 + 1.1 * sin(z * 0.032);
+    const y0 = ground(x, z);
+    if (Number.isFinite(y0) && y0 > waterY + 0.9) {
+      stone.box(x, y0 + 0.14, z, 1.35, 0.68, 6.18, 0x8d887e);
+      stone.box(x - 0.12, y0 + 0.56, z, 1.56, 0.22, 6.22, 0xa8a399);
+    }
+  }
+  // Cedar park benches facing English Bay sunset (-X) along the seawall walk
+  for (const bz of [-96, -70, -44, -18, 2]) {
+    const bx = 33.4 + 1.1 * sin(bz * 0.032), by = ground(bx, bz);
+    if (!Number.isFinite(by) || by < waterY + 1.0) continue;
+    for (const dz of [-0.82, 0.82]) {
+      solids.box(bx, by + 0.24, bz + dz, 0.54, 0.48, 0.11, 0x263434);
+      solids.box(bx + 0.24, by + 0.64, bz + dz, 0.09, 0.66, 0.10, 0x263434);
+    }
+    for (let k = 0; k < 4; k++) solids.box(bx - 0.19 + k * 0.125, by + 0.49, bz, 0.10, 0.06, 2.05, 0x9b6639);
+    for (let k = 0; k < 3; k++) solids.box(bx + 0.21, by + 0.64 + k * 0.125, bz, 0.055, 0.10, 2.05, 0xac7946);
+  }
+  // Driftwood root flares on select foreground logs
+  for (let i = 0; i < drift.length; i += 2) {
+    const [x, y, z, len] = drift[i];
+    const bx = x + 0.33, by = y + 0.21, bz = z + len;
+    logs.rod([bx, by, bz], [bx + 0.48, by + 0.36, bz + 0.32], 0.13, 0xa38b6b, 0.04, 6, true);
+    logs.rod([bx, by, bz], [bx - 0.42, by + 0.16, bz + 0.44], 0.14, 0x9a8263, 0.04, 6, true);
+    logs.rod([x, y + 0.29, z], [x - 0.38, y + 0.08, z - 0.36], 0.11, 0xb8a17f, 0.035, 6, true);
+  }
+  archBatch.bake(decor, mat(U, 'OBJECT', true));
+  if (setSeed && savedSeed !== null) setSeed(savedSeed);
+  // 5) Blender 3.6 DHC-2 Beaver floatplane on exact original flight/landing trajectory
+  const mv = new T.Mesh(mar.beaver_plane, boatMat);
+  mv.userData.noBake = true;
+  mv.scale.setScalar(1.5);
+  decor.add(mv);
+  setMoving(mv);
+  animations.push((t, s) => {
+    const q = (s.special ? s.eventTime : t + 7) % 24;
+    mv.position.set(-76 - 8 * sin(q * 0.32), 3.4 + 23 * (1 - ease(1, 10, q)) + 35 * ease(16, 24, q), -91 + q * 9.6);
+    mv.rotation.y = PI;
+    mv.rotation.z = 0.06 * sin(t * 2);
+  });
+}
+
+async function upgradeCove(ctx) {
+  const { decor, U, ground, waterY, logs, animations, setMoving, R, T, mat, Batch, hash, getSeed, setSeed, buildHills } = ctx;
+  const [mkt, mar] = await Promise.all([
+    ctx.mktModels ? Promise.resolve(ctx.mktModels) : loadMarketModels(T),
+    ctx.marModels ? Promise.resolve(ctx.marModels) : loadMarineModels(T),
+  ]);
+  const boatMat = mat(U, 'OBJECT', true);
+  // 1) Exact 11 sailboat PRNG calls matching original visit.js cove block
+  for (let j = 0; j < 11; j++) {
+    const sx = R(-223, 248), sz = R(175, 349), sr = R(-2.5, 2.5);
+    const sb = new T.Mesh(mkt.sailboat, boatMat);
+    sb.userData.noBake = true;
+    sb.position.set(sx, waterY + 0.04, sz);
+    sb.rotation.y = sr;
+    decor.add(sb);
+    animations.push(t => sb.rotation.z = 0.05 * sin(t + sr));
+  }
+  // 2) Run original hills + forest + shoreline hut loop preserving 100% PRNG alignment
+  if (buildHills) buildHills();
+  // 3) Save PRNG seed: add mooring dolphin clusters & cedar kayak launch float near shoreline
+  const savedSeed = getSeed ? getSeed() : null;
+  const archBatch = new Batch();
+  if (mkt && mkt.dolphin_piles) {
+    for (const [dx, dz] of [[-36, 134], [-22, 139], [-2, 139], [28, 132], [44, 126]]) {
+      archBatch.addGeometry(mkt.dolphin_piles, dx, waterY, dz, R(0, TAU), 0.9, 0.9, 0.9);
+    }
+  }
+  // Low-profile cedar kayak launch float at (-12, waterY, 136) with gangway toward shore
+  const fx = -12, fz = 136;
+  archBatch.box(fx, waterY + 0.16, fz, 14.0, 0.30, 3.2, 0x866849);
+  archBatch.box(fx, waterY + 0.02, fz, 14.2, 0.18, 3.4, 0x2c3436);
+  archBatch.box(fx - 4.8, waterY + 0.24, fz + 2.45, 4.4, 0.18, 1.8, 0x765a3f);
+  for (let k = -3; k <= 3; k++) {
+    archBatch.box(fx + k * 2.1, waterY + 0.36, fz + 1.52, 0.22, 0.14, 0.18, 0x262e30);
+    archBatch.box(fx + k * 2.1, waterY + 0.36, fz - 1.52, 0.22, 0.14, 0.18, 0x262e30);
+  }
+  for (const bx of [fx - 6.6, fx + 6.6]) {
+    archBatch.rod([bx, waterY - 0.8, fz - 1.4], [bx, waterY + 1.05, fz - 1.4], 0.16, 0x453b31, 0.15, 8, true);
+    archBatch.box(bx, waterY + 1.08, fz - 1.4, 0.36, 0.12, 0.36, 0xd8a12d);
+  }
+  const sy = ground(fx, 124);
+  if (Number.isFinite(sy) && sy > waterY + 0.3 && sy < waterY + 8) {
+    logs.rod([fx - 0.85, sy + 0.2, 124], [fx - 0.85, waterY + 0.32, fz - 1.5], 0.11, 0x6f573f, 0.11, 6);
+    logs.rod([fx + 0.85, sy + 0.2, 124], [fx + 0.85, waterY + 0.32, fz - 1.5], 0.11, 0x6f573f, 0.11, 6);
+    archBatch.quad([fx - 0.9, sy + 0.24, 124], [fx + 0.9, sy + 0.24, 124], [fx + 0.9, waterY + 0.34, fz - 1.5], [fx - 0.9, waterY + 0.34, fz - 1.5], 0x8f7152);
+  }
+  archBatch.bake(decor, boatMat);
+  if (setSeed && savedSeed !== null) setSeed(savedSeed);
+  // 4) Blender 3.6 lofted touring sea kayak + exact original paddle, spray & animation
+  const mv = new T.Mesh(mar.sea_kayak, boatMat);
+  mv.userData.noBake = true;
+  decor.add(mv);
+  setMoving(mv);
+  const paddle = new Batch();
+  paddle.rod([-1, 0, 0], [1, 0, 0], 0.017, 0x262d30, 0.017, 10, true);
+  for (const k of [-1, 1]) {
+    paddle.rod([0.285 * k, 0, 0], [0.407 * k, 0, 0], 0.022, 0x161e1d, 0.022, 9, true);
+    paddle.rod([0.644 * k, 0, 0], [0.661 * k, 0, 0], 0.041, 0x2f393b, 0.041, 12, true);
+    const shape = [[0.746, 0.023], [0.81, 0.055], [0.976, 0.087], [1.142, 0.09], [1.205, 0.065], [1.232, 0.025]];
+    for (let i = 1; i < shape.length; i++) {
+      const [a, l] = shape[i - 1], [b, r] = shape[i];
+      for (const f of [-1, 1]) {
+        const pt = (x, y, z) => [k * x, y, k * z];
+        paddle.quad(pt(a, 0.022, 0), pt(b, 0.022, 0), pt(b, 0, r * f), pt(a, 0, l * f), i === 4 ? 0xf9bc51 : 0xc2672b, 0x934124);
+      }
+    }
+  }
+  const bar = paddle.bake(decor, boatMat);
+  if (bar) bar.userData.noBake = true;
+  const drops = new T.BufferGeometry(), scatter = new Float32Array(38 * 3);
+  drops.setAttribute('position', new T.BufferAttribute(scatter, 3).setUsage(T.DynamicDrawUsage));
+  const spray = new T.Points(drops, new T.PointsMaterial({ size: 0.009, color: 0xd2f4fa, transparent: true, opacity: 0.74, depthWrite: false }));
+  spray.frustumCulled = false; spray.renderOrder = 19; spray.userData.noBake = true; decor.add(spray);
+  animations.push((t, s) => {
+    const tm = s.eventTime, th = 0.16 * tm, phase = 2.9 * tm, stroke = Math.floor(phase / PI - 0.5), age = (phase - PI * (stroke + 0.5)) / 2.9;
+    mv.position.set(12 + 18 * (1 - cos(th)), waterY + 0.037 * sin(3 * t), 230 + 18 * sin(th));
+    mv.rotation.order = 'YXZ'; mv.rotation.y = PI + th; mv.rotation.x = 0.012 * sin(t * 1.87);
+    mv.rotation.z = 0.021 * sin(phase - 0.29) + 0.013 * sin(t * 2.1);
+    const reach = 0.23 + 0.07 * cos(phase * 2);
+    if (bar) {
+      bar.position.copy(mv.position); bar.position.y += 0.55; bar.position.x += reach * sin(th); bar.position.z += reach * cos(th);
+      bar.rotation.order = 'YXZ'; bar.rotation.y = mv.rotation.y - 0.32 * cos(phase); bar.rotation.z = 0.63 * sin(phase); bar.visible = !!s.special;
+    }
+    spray.visible = !!s.special && stroke >= 0 && age < 0.6;
+    if (!spray.visible) return;
+    const h = 0.16 * (tm - age), sg = stroke % 2 === 0 ? -1 : 1;
+    for (let j = 0; j < 38; j++) {
+      const u = age - hash(j, 301) * 0.11, r = sg * (0.935 + hash(j, 2) * 0.092 + u * hash(j, 89) * 0.92);
+      const advance = 0.16 - u * (0.3 + hash(j, 1) * 1.01);
+      scatter[j * 3] = 12 + 18 * (1 - cos(h)) - r * cos(h) + advance * sin(h);
+      scatter[j * 3 + 1] = waterY + u * (0.65 + hash(j, 41) * 1.51) - 4.905 * u * u;
+      scatter[j * 3 + 2] = 230 + 18 * sin(h) + r * sin(h) + advance * cos(h);
+    }
+    drops.attributes.position.needsUpdate = true;
+  });
+}

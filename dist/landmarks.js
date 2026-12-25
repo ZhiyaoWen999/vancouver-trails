@@ -31,8 +31,8 @@ function siteDetails({d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,f
    }));
    m.renderOrder=39;m.userData.noBake=true
  }
- function mount(b,parent){
-   const m=b.bake(parent,mat(U,'OBJECT',true));m.userData.noBake=true
+ function mount(b,parent,noBake=false){
+   const m=b.bake(parent,mat(U,'OBJECT',true));if(noBake&&m)m.userData.noBake=true
  }
  function windows(b,parent){
    if(!b.ix.length)return;
@@ -84,8 +84,36 @@ function siteDetails({d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,f
  // mullions and individual interior lights before they become subpixel.
  if(towers.length){
    const wall=new Batch();
-   for(const {x,z,h,b,scale,y0,color} of towers){
-     const variant=hash(x,z),top=y0+h,dx=b*.5+.16*scale,dz=b*.4+.16*scale;
+   for(const tw of towers){
+     const {x,z,h,b,scale,y0,color,poly,w,d:td,rot}=tw;
+     const variant=hash(x,z),top=y0+h;
+     if(poly&&poly.length>=3){
+       let area2=0;
+       for(let i=0;i<poly.length;i++){
+         const A=poly[i],B=poly[(i+1)%poly.length];
+         area2+=A[0]*B[1]-B[0]*A[1];
+       }
+       const sign=area2>0?-1:1;
+       const floors=Math.max(2,Math.round(h/(3.15+variant*.65)));
+       for(let i=0;i<poly.length;i++){
+         const A=poly[i],B=poly[(i+1)%poly.length];
+         const dx=B[0]-A[0],dz=B[1]-A[1],len=Math.hypot(dx,dz);
+         if(len<2.4)continue;
+         const nx=sign*dz/len,nz=-sign*dx/len,off=.06;
+         const a0=A[0]+nx*off,a1=A[1]+nz*off,b0=B[0]+nx*off,b1=B[1]+nz*off;
+         const cols=Math.max(1,Math.round(len/(2.3+variant*.8)));
+         const c=shade(color,.86+.16*abs(nx)),nvec=[nx,0,nz];
+         const start=wall.point([a0,y0,a1],c,0,0,nvec);
+         wall.point([b0,y0,b1],c,cols,0,nvec);wall.point([b0,top,b1],c,cols,floors,nvec);wall.point([a0,top,a1],c,0,floors,nvec);
+         wall.ix.push(start,start+1,start+2,start,start+2,start+3);
+       }
+       if(variant>.44&&h>42){
+         const rise=2.0+variant*2.8;
+         hold(x,top+rise*.5,z,(w||b)*.42,rise,(td||b*.8)*.38,shade(color,.84),rot||0);
+       }
+       continue;
+     }
+     const dx=b*.5+.16*scale,dz=b*.4+.16*scale;
      const floors=Math.max(3,Math.round(h/(scale*(3.1+variant*.93))));
      for(let axis=0;axis<2;axis++)for(const side of [-1,1]){
        const radius=axis?dz:dx,cols=Math.round(radius*2/(scale*(1.74+variant)));
@@ -121,13 +149,14 @@ function siteDetails({d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,f
       vec2 pane=1.-smoothstep(frame-aa,frame+aa,edge);
       float border=(1.-smoothstep(.384-aa.y,.44+aa.y,edge.y));
       vec3 glass=hue*vec3(.65,.82,.94)*(.69+.41*room+.14*row);
-      glass+=vec3(.096,.14,.17)*smoothstep(-.12,.3,normalize(wp-cameraPosition).y);
-      vec3 concrete=mix(hue,vec3(.88,.86,.8),.41)*(.84+.16*border);
+      glass+=vec3(.13,.19,.24)*smoothstep(-.08,.38,reflect(-normalize(cameraPosition-wp),vec3(0.,0.,1.)).y);
+      float spandrel=smoothstep(.41,.48,edge.y);
+      vec3 concrete=mix(hue,vec3(.88,.86,.8),.41)*(.82+.18*border-.14*spandrel);
       vec3 col=mix(hue*.87,mix(concrete,glass,pane.x*pane.y),lod);
       col=grade(col,distanceToEye,wp.y);
       vec3 lamp=mix(vec3(1.,.7,.39),vec3(.82,.95,1.),smoothstep(.89,.97,room));
       float lit=smoothstep(.66,.81,room)*(.45+.34*row);
-      col+=lamp*max(night,.25*lightMix)*mix(.044,lit*pane.x*pane.y,lod)*exp(-.0018*haze*distanceToEye);
+      col+=lamp*max(night*1.28,.44*lightMix)*mix(.05,lit*pane.x*pane.y,lod)*exp(-.0016*haze*distanceToEye);
       gl_FragColor=vec4(col,1.);
     }`
    }));
@@ -234,7 +263,7 @@ function siteDetails({d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,f
    }
    b.rod(deck(-1.16,0,.029),deck(-1.05,0,.029),.019,steel,.019,6,true);
    b.rod(deck(-2.47),deck(-2.3),.022,steel,.021,6,true);
-   mount(b,moving)
+   mount(b,moving,true)
  }
  if(has('bay')){
    const b=new Batch(),prop=new Batch();
@@ -254,7 +283,7 @@ function siteDetails({d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,f
    }
    b.rod([0,0,-3.49],[0,0,-3.96],.614,0xe39e31,.34,12,true);
    b.rod([0,0,-3.94],[0,0,-4.36],.267,steel,.057,10,true);
-   mount(b,moving);
+   mount(b,moving,true);
    const rotor=prop.bake(moving,mat(U,'OBJECT',true));rotor.userData.noBake=true;
    rotor.position.z=-4.057;animations.push(t=>rotor.rotation.z=t*21.)
  }
@@ -288,13 +317,13 @@ function siteDetails({d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,f
  if(has('market')){
    for(let j=0;j<7;j++){
      const z=-206+72*j;
-     hold(141,29.51,z,16.68,1.91,10.89,0x85857b);
+     if(j!==1&&j!==2)hold(141,29.51,z,16.68,1.91,10.89,0x85857b);
      for(const side of [-1,1]){
        const x=141+side*10.66;
        hold(x,33.65,z,.87,1.41,72,0xa7a59a);
        hold(x,34.875,z,.11,.112,72,steel);
        hold(x,30.3,z,.77,.72,72,0x384c4b);
-       solids.rod([141+side*3.97,23,z],[141+side*8.1,30.25,z],1.58,0x797c76,1.81,4);
+       if(j!==1&&j!==2)solids.rod([141+side*3.97,23,z],[141+side*8.1,30.25,z],1.58,0x797c76,1.81,4);
        for(let k=-5;k<=5;k++)hold(x,34.52,z+k*6.55,.106,.82,.119,steel);
        for(const k of [-1,1]){
          const p=z+k*18.;
@@ -327,42 +356,10 @@ function siteDetails({d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,f
    }
  }
  if(has('cypress')){
-   for(let s=10;s<L;s+=22){
-     const [x,y,z]=pos(s,-1.05);
-     capsule(solids,x,y-.033,z,.225,.109,steel,10);
-     for(const h of [.145,.89,1.195])capsule(solids,x,y+h,z,.124,.062,0x838784,10);
-     for(const side of [-1,1]){
-       const pt=(k,r)=>[x+side*.121,y+1.275-.22*k+r,z+k];
-       solids.rod(pt(-.086,0),pt(.101,0),.026,steel,.026,6);
-       solids.rod(pt(-.086,0),pt(-.086,.093),.019,steel,.019,6);
-       solids.rod(pt(.101,0),pt(.101,.093),.019,steel,.019,6);
-     }
-     solids.rod([x,y+1.29,z+.279],[x,y+1.278,z+.328],.177,steel,.177,12,true);
-     solids.rod([x,y+1.276,z+.326],[x,y+1.271,z+.347],.137,0x273b43,.133,12,true)
-   }
+   // Replaced by Blender 3.6 overlook_scope in upgradeCypress().
  }
  if(has('light')){
-   const x=-3.6,z=.2,y=ground(x,z);
-   for(const [h,r,r2,col] of [[-.17,3.54,3.41,0x706960],[.34,3.42,3.12,0xc3b8a7],[12.12,2.345,2.83,0xd7cfc0]]){
-     solids.rod([x,y+h,z],[x,y+h+.56,z],r,col,r2,10,true);
-   }
-   // Recesses, sills and lintels register with the existing slit windows
-   // on the west face of the tapered lantern tower.
-   for(const h of [3.6,7.5,10.2]){
-     const X=x-2.85+(h-4)*.069-.164;
-     for(const side of [-1,1]){
-       hold(X,y+h,z+side*.428,.24,1.39,.091,0xd0caba);
-       hold(X,y+h+side*.729,z,.46,.127,1.068,0x908779)
-     }
-     hold(X,y+h,z,.107,1.38,.048,cream);
-     hold(X,y+h,z,.107,.048,.81,cream)
-   }
-   for(let j=0;j<16;j++){
-     const a=TAU*j/16;
-     solids.rod([x+2.24*cos(a),y+12.03,z+2.24*sin(a)],[x+3.061*cos(a),y+12.79,z+3.061*sin(a)],.087,steel,.105,5);
-     solids.rod([x+2.485*cos(a),y+15.83,z+2.485*sin(a)],[x+.163*cos(a),y+17.618,z+.163*sin(a)],.033,0x6d2e27,.026,5)
-   }
-   ring(solids,x,y+15.82,z,2.48,.074,0x682922,16)
+   // Replaced by Blender 3.6 lighthouse_tower in upgradeLight().
  }
  if(has('grouse')){
    const b=new Batch(),e=new Batch(),slate=0x253c49,ivory=0xd8d5bd;
@@ -401,7 +398,7 @@ function siteDetails({d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,f
      for(let k of [-.32,.32])b.rod([side*1.04,.12-k*.31,k],[side*1.4,.12-k*.31,k],.19,steel,.19,12,true)
    }
    b.box(0,-.2,0,2.72,.17,.22,steel);
-   mount(b,moving);windows(glass,moving);lights(e,moving,.09)
+   mount(b,moving,true);windows(glass,moving);lights(e,moving,.09)
  }
  if(has('market')){
    // Market pier: bell shades, festoon bulbs, mooring line and caps.
@@ -434,7 +431,7 @@ function siteDetails({d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,f
        }
      }
    }
-   // A timber wharf and workshop landings on the opposite bank.
+   // Restored opposite-bank timber wharf + diagonal pile cross-bracing.
    for(let j=-5;j<=5;j++){
      let x=j*19;
      hold(x,1.56,-157.1,18.98,.42,4.11,0x695346);
@@ -442,7 +439,11 @@ function siteDetails({d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,f
      for(let k=-2;k<=2;k++){
        const X=x+3.64*k;
        capsule(logs,X,-.44,-155,.225,2.69,0x765945);
-       capsule(solids,X,2.17,-155,.245,.17,steel)
+       capsule(solids,X,2.17,-155,.245,.17,steel);
+       if(k<2){
+         solids.rod([X,.05,-155],[X+3.64,1.38,-155],.065,0x523e31,.065,5);
+         solids.rod([X,1.38,-155],[X+3.64,.05,-155],.065,0x523e31,.065,5);
+       }
      }
      for(let k=-1;k<=1;k+=2){
        const X=x+k*6.11;
@@ -451,32 +452,26 @@ function siteDetails({d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,f
        bulb(lit,X,5.49,-156.13,4.3,0xffb96b);
      }
    }
+   // Restored 4 market colonnade porch frames + clerestory reflective panes + warm canopy bulbs.
+   const mPanes=new Batch();
    for(let j=0;j<4;j++){
-     let x=-80+j*22,z=-26.8+j*1.5;
+     let x=-80+j*22,z=-26.8+j*1.5,hz=-14+j*1.5,hridge=11.35+19*.24;
      for(let k=-2;k<=2;k++)hold(x+k*4.32,7.43,z,.17,7.86,.19,0xe9d8b8);
      hold(x,9.83,z-.12,19.98,.19,1.03,0x4a544c);
+     for(const s of [-1,1]){
+       const gx=x+s*2.14;
+       mPanes.quad([gx,hridge+.04,hz-8.4],[gx,hridge+.04,hz+8.4],[gx,hridge+.84,hz+8.4],[gx,hridge+.84,hz-8.4],0x335568);
+     }
+     bulb(lit,x,7.6,z-1.2,4.2,0xffc982,.85);
+     bulb(lit,x,hridge+.45,hz-9.0,3.2,0xffd088,.55);
    }
-   const boat=new Batch(),bl=new Batch();
+   windows(mPanes,decor);
+   const bl=new Batch();
    for(let side of [-1,1]){
-     const x=side*1.286;
-     for(let i=-3;i<3;i++){
-       glass.quad([x,1.18,i+.083],[x,1.18,i+.917],[x,2.55,i+.917],[x,2.55,i+.083],0x184354);
-     }
-     boat.box(x,.973,0,.143,.088,6.67,cream);
-     for(let j of [-2.7,-1.45,1.5,2.72]){
-       boat.rod([x*1.115,.18,j],[x*1.115,.9,j],.097,steel,.097,6,true)
-     }
-     const z=3.35*side;
-     boat.box(0,1.19,z,2.26,.12,.15,steel);
-     boat.box(0,1.94,z,.091,1.58,.11,cream);
-     for(const X of [-.57,.57])glass.quad([X-.48,1.31,z],[X+.48,1.31,z],[X+.48,2.54,z],[X-.48,2.54,z],0x284852);
-     boat.box(x,2.89,0,.19,.16,.28,side>0?0x34855e:0xce4e34);
-     bulb(bl,x,3.04,0,.75,side>0?0x66e5a3:0xff6433)
+     bulb(bl,side*1.18,2.45,.2,.68,side>0?0x66e5a3:0xff6433);
    }
-   boat.rod([0,2.75,1.08],[0,3.95,1.08],.044,steel,.024,6);
-   boat.box(0,3.83,1.08,.36,.102,.139,cream);
-   boat.box(0,2.91,-1.3,1.26,.18,1.88,0x507172);
-   mount(boat,moving);windows(glass,moving);lights(bl,moving,.1)
+   bulb(bl,0,1.65,0,1.4,0xffd28a,.55);
+   lights(bl,moving,.12)
  }
  if(has('cypress')){
    const landforms=new Batch();
@@ -554,15 +549,7 @@ function siteDetails({d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,f
  }
  if(has('light')){
    const x=-3.6,z=.2,y=ground(x,z);
-   for(let h of [13.45,14.17])ring(solids,x,y+h,z,2.971,.036,steel);
-   for(let j=0;j<14;j++){
-     const a=j*TAU/14;
-     capsule(solids,x+2.034*cos(a),y+13.86,z+2.034*sin(a),.053,1.82,0x472e26,5)
-   }
-   for(let h of [13.91,15.48])ring(solids,x,y+h,z,2.052,.07,0x6c2924,14);
-   capsule(solids,x,y+17.42,z,.096,1.13,steel,6);
-   solids.box(x,y+18.4,z,.59,.09,.083,bronze);
-   // Diffuse amber bloom just outside the balcony.
+   // Diffuse amber bloom just outside the Blender 3.6 lantern gallery.
    for(let j=0;j<8;j++){
      const a=j*TAU/8;
      bulb(lit,x+2.1*cos(a),y+14.68,z+2.1*sin(a),4.3,0xffac4f,.71)
@@ -589,25 +576,14 @@ function siteDetails({d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,f
  if(has('lake')){
    for(const [x,z] of [[-53,-9],[-71,-35],[-47,-31]]){
      const h=ground(x,z)+.17;
-     const a=[x-1.72,h+1.884,z],b=[x+1.72,h+1.884,z];
-     solids.rod(a,b,.024,steel,.024,4);
-     for(let k of [-1,1]){
-       let p=[x-1.712,h,z+1.53*k],q=[x+1.712,h,z+1.53*k];
-       cloth.quad(p,q,b,a,0xff912b,0xf5a940);
-       solids.rod(p,a,.034,0x4e443c,.034,6);solids.rod(q,b,.034,0x4e443c,.034,6);
-       solids.rod(p,q,.029,steel,.029,6);
-       for(let j of [-1,1]){
-          const X=x+2.38*j,Z=z+1.77*k;
-          if(roadDistance(X,Z)<1.11)continue;
-          solids.rod([x+1.65*j,h+1.36,z+.4*k],[X,ground(X,Z)+.04,Z],.012,0x947d60,.012,4)
-       }
-     }
      const X=x+1.95,Z=z+1.2;
      const base=ground(X,Z);
      capsule(solids,X,base-.06,Z,.166,h+.124-base,steel,8);
      capsule(solids,X,h+.503,Z,.17,.08,steel,8);
      bulb(lit,X,h+.32,Z,2.25,0xffb242,1.74);
      bulb(lit,x,h+.73,z+1.13,3.9,0xff8523,.54);
+     bulb(lit,x+1.82,h+.68,z,2.9,0xff9e3c,1.15);
+     bulb(lit,x,h+1.05,z+1.62,4.2,0xffa644,.95);
    }
  }
  lights(lit,decor,has('light')?.15:.018);
