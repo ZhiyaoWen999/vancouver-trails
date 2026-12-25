@@ -1,7 +1,7 @@
 from extract import *
 import base64
 def fetch(name):
- if name in ['grouse','lake','joffre']:
+ if name in ['grouse','lake','joffre','panorama','porteau','brandywine','chief','wedge','wreck']:
   r=np.load('data/'+name+'_globe.npz')
   return r,None,True
  p=next(Path("data").glob(name+"_dem*"+("170713" if name=='cypress' else '20250826')+".npz"))
@@ -41,9 +41,10 @@ def bake():
   _,lon,lat=poi[i-1]
   r,q,coarse=fetch(name)
   if coarse:
-   z=r['z'][80:361,80:361].copy()
+   m=40 if name=='panorama' else 80
+   z=r['z'][m:len(r['z'])-m,m:len(r['z'])-m].copy()
    z=z.astype(np.float32)
-   sx,sy=r['sx'].item(),r['sy'].item();ux,uy=r['ux'].item()-80,r['uy'].item()-80
+   sx,sy=r['sx'].item(),r['sy'].item();ux,uy=r['ux'].item()-m,r['uy'].item()-m
    fil=str(r['fname']);info={'src':'Copernicus','res':'约 30 m','date':'GLO-30','file':fil}
   else:
    z=r['z'][225:626,225:626].copy()

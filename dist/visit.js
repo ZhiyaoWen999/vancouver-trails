@@ -12,13 +12,14 @@ async function visit(d,U,gl){
  const {sz,sx,sy,ux,uy,len:L,coarse,id}=d;
  const has=k=>id===k,one=(...k)=>k.includes(id);
  const waterY=d.water??(has('lynn')?87:0);
- const forest=one('lynn','cove','light','joffre','lake','grouse','cypress');
- const glacier=one('lake','joffre');
+ const forest=one('lynn','cove','light','joffre','lake','grouse','cypress','porteau','brandywine','chief','wreck');
+ const glacier=one('lake','joffre','panorama','wedge');
  const town=one('bay','market'), alpine=one('grouse','cypress');
  const texName=has('market')?'TOWN':'PATH';
  const scene=new T.Scene(), animations=[],decor=new T.Group();scene.add(decor);
  const solids=new Batch(),stone=new Batch(),logs=new Batch(),leaves=new Batch(),fronds=new Batch(),trail=new Batch();
  const toVert=(x,y,z)=>[x,y,z];
+ let camp=null;
  function at(x,z,source=bare){
   if(!source)return NaN;
   let a=x/sx+ux,b=z/sy+uy,i=Math.floor(a),j=Math.floor(b),f=a-i,g=b-j;
@@ -59,7 +60,7 @@ async function visit(d,U,gl){
  }
  function width(s){
    if(has('lynn'))return s<spanStart||s>spanEnd?1.18:.8;
-   return has('market')?2.3:has('bay')?1.8:has('cypress')?1.44:has('cove')?.72:.93
+   return has('panorama')?.74:has('market')?2.3:has('bay')?1.8:has('cypress')?1.44:has('cove')?.72:.93
  }
  function roadDistance(x,z){
   let best=1e7;
@@ -73,7 +74,12 @@ async function visit(d,U,gl){
  const viewCenter=pos(L*.5);
  siteSetup(U,d,waterY,knots,viewCenter[1]);
  const landscape=new Batch(),boards=new Batch();
+ const rawBase=typeof location!=='undefined'&&location.search.includes('base=1');
  const append=(x,z,y,far)=>{
+   if(!far&&!rawBase&&one('panorama','chief','wedge')){
+     const mr=ease(1.2,4.5,roadDistance(x,z));
+     y+=mr*((noise(x*.22,z*.22)-.5)*.38+(noise(x*.67+5,z*.67)-.5)*.14);
+   }
    const h=ground(x+.95,z)-ground(x-.95,z),k=ground(x,z+.95)-ground(x,z-.95);
    const slope=1/Math.sqrt(1+.25*(h*h+k*k));
    let shadeN=clamp(.84+slope*.19+.19*(k-h*.74)*slope,.44,1.36)*(.88+.22*noise(x*.11,z*.11));
@@ -84,8 +90,66 @@ async function visit(d,U,gl){
    if(has('cypress')&&y>=423&&y<=431&&z>-26&&z<68&&roadDistance(x,z)<6.5)color=0x78776c;
    if(glacier&&y-waterY<2.8)color=0x968772;
    if(has('lynn')&&y<113)color=0x57645b;
+   if(has('panorama')&&!rawBase){
+     const n=noise(x*.065,z*.065),n2=noise(x*.019+3,z*.021),hollow=noise(x*.014+7,z*.014),r=Math.hypot(x,z);
+     if(far){
+       if(y<waterY+8)color=0x8d836f;
+       else if(y<1765)color=blend(0x0c1b12,0x16291d,n2);
+       else if(r<1400){
+         color=blend(0x7d644b,0xaa8b66,n2);
+         if(slope<.82)color=blend(color,0x433a31,clamp((.85-slope)*4.));
+         if(hollow>.62&&slope>.88)color=blend(color,0x44522d,clamp((hollow-.62)*3.5));
+         if(y<1870)color=blend(color,0x14261a,ease(1870,1765,y));
+       }else{
+         const crag=blend(0x161f2b,0x2a3644,n2);
+         const screeCol=blend(0x433f3b,0x5e554b,n2);
+         color=blend(screeCol,crag,clamp((.88-slope)*3.2+.35));
+         const snowLine=y+(slope-.52)*300+n2*160+(z>2000?90:0);
+         const snowK=ease(1940,2110,snowLine);
+         color=blend(color,blend(0xb8d2e6,0xf2f7fc,ease(2010,2210,snowLine)),snowK);
+         color=blend(color,0x56708c,clamp((r-7500)/18000,0,.28));
+       }
+     }else{
+       color=blend(0x7d644b,0xa88a64,n);
+       if(slope<.83)color=blend(color,0x433a31,clamp((.85-slope)*4.4));
+       if(hollow>.62&&slope>.88)color=blend(color,0x44522d,clamp((hollow-.62)*3.8));
+       if(noise(x*.023+11,z*.021)>.78&&k>0)color=blend(color,0xeef4f8,clamp((noise(x*.023+11,z*.021)-.78)*11));
+       if(y<1895)color=blend(color,0x203425,ease(1895,1790,y));
+     }
+   }
+   if(has('porteau')&&!rawBase){
+     const n=noise(x*.06,z*.06);
+     if(far)color=y<10?blend(0x706c64,0x8a8376,n):y<520?blend(0x162b1f,0x274030,n):blend(0x404850,0x64707c,n);
+     else color=y<4?blend(0x6e6a62,0x948d80,n):blend(0x3a492e,0x58663f,n);
+   }
+   if(has('brandywine')&&!rawBase){
+     const n=noise(x*.06,z*.06),r=Math.hypot(x,z);
+     if(far)color=y<435?blend(0x1a1e22,0x30363c,n):y<1450?blend(0x182b1e,0x273d2b,n):blend(0x3d4752,0xe6eff5,ease(1650,2050,y));
+     else color=slope<.78?blend(0x23262a,0x3d4147,n):blend(0x2d3f26,0x495b35,n);
+   }
+   if(has('chief')&&!rawBase){
+     const n=noise(x*.05,z*.05),r=Math.hypot(x,z);
+     if(far)color=y<12?blend(0x6b7f76,0x8e9d8d,n):y<680?blend(0x1b2e23,0x2b4031,n):blend(0x3a4652,0x738496,clamp((r-5000)/16000,0,.45));
+     else color=blend(0x7e8388,0xb4b8ba,clamp(slope*.9+.1*n));
+   }
+   if(has('wedge')&&!rawBase){
+     const n=noise(x*.06,z*.06),r=Math.hypot(x,z);
+     if(far){
+       if(y<waterY+6)color=0x5c5b59;
+       else{
+         const rock=blend(0x1c232d,0x3d444d,n);
+         const snowL=y+(slope-.56)*280+n*170;
+         color=blend(rock,blend(0xb9d3e6,0xf2f7fc,ease(2140,2420,snowL)),ease(2020,2240,snowL));
+         color=blend(color,0x546a82,clamp((r-5500)/15000,0,.28));
+       }
+     }else color=y<waterY+3?blend(0x6b6a67,0x8e8b85,n):blend(0x555654,0x7c7a74,n);
+   }
+   if(has('wreck')&&!rawBase){
+     const n=noise(x*.07,z*.07);
+     color=y<waterY+2?blend(0x4b4840,0x6d695e,n):blend(0x1d331d,0x374c28,n);
+   }
    if(slope<.72)color=blend(color,0x716d61,clamp((.77-slope)*2.6));
-   if(far&&coarse){
+   if(far&&coarse&&!(has('panorama')&&!rawBase)){
      const a=glacier?1570:1330;
      color=blend(0x274b42,0x6d837d,ease(a-270,a+260,y));
      color=blend(color,0x73777a,ease(a,a+280,y));
@@ -100,7 +164,7 @@ async function visit(d,U,gl){
    for(let j=z0;j<=z1;j+=k)for(let i=x0;i<=x1;i+=k){
     const y=ground(i,j),ii=append(i,j,y,far);
     if(i===x0||j===z0)continue;
-    if(far&&abs(i-k/2)<180&&abs(j-k/2)<180)continue;
+    if(far&&!has('wedge')&&abs(i-k/2)<180&&abs(j-k/2)<180)continue;
     const a=ii-stride-1,b=a+1,c=ii-1;
     if(max(y,landscape.vertices[a*3+1],landscape.vertices[b*3+1],landscape.vertices[c*3+1])>=waterY-.48)
       landscape.ix.push(a,c,b,c,ii,b)
@@ -108,14 +172,71 @@ async function visit(d,U,gl){
  }
  seed=19871+d.zh.length*307;
  addGrid(-range,range,-range,range,step,false);
- if(coarse)addGrid(-2700,2700,-3900,3900,30,true);
+ if(coarse){
+   if(has('panorama')){
+     addGrid(-4200,4200,-6400,6400,32,true);
+     const hz=await loadPanoramaHorizon();
+     const hs=hz.sz,hst=hz.step,hh=(hs-1)/2,baseI=landscape.vertices.length/3;
+     const sampleH=(px,pz)=>{
+       const fx=clamp(px/hst+hh,0,hs-1.001),fz=clamp(pz/hst+hh,0,hs-1.001);
+       const ix=Math.floor(fx),iz=Math.floor(fz),dx=fx-ix,dz=fz-iz,z=hz.z;
+       const v=(1-dx)*(1-dz)*z[iz*hs+ix]+dx*(1-dz)*z[iz*hs+ix+1]+(1-dx)*dz*z[(iz+1)*hs+ix]+dx*dz*z[(iz+1)*hs+ix+1];
+       return hz.offset+v/hz.quant;
+     };
+     for(let j=0;j<hs;j++)for(let i=0;i<hs;i++){
+       const px=(i-hh)*hst,pz=(j-hh)*hst;
+       const inner=abs(px)<4350&&abs(pz)<6550;
+       const yy=hz.offset+hz.z[j*hs+i]/hz.quant-(inner?24:0);
+       const gx=(sampleH(px+hst,pz)-sampleH(px-hst,pz))/(2*hst),gz=(sampleH(px,pz+hst)-sampleH(px,pz-hst))/(2*hst);
+       const sl=1/Math.sqrt(1+gx*gx+gz*gz),n2=noise(px*.003+3,pz*.003),r=Math.hypot(px,pz);
+       let c=blend(0x274b42,0x6d837d,ease(1300,1830,yy));
+       if(rawBase){c=blend(c,0x73777a,ease(1570,1850,yy));c=blend(c,0xeffaff,ease(1860,2090,yy+(sl-.6)*235+n2*94));}
+       else if(yy<1765)c=blend(0x0c1b12,0x16291d,n2);
+       else{
+         c=blend(blend(0x3a3836,0x524c44,n2),blend(0x151e2a,0x293545,n2),clamp((.90-sl)*3.5+.42));
+         const snowL=yy+(sl-.52)*340+n2*210+(pz>2000?110:0);
+         c=blend(c,blend(0xb5d0e4,0xf2f7fc,ease(2000,2210,snowL)),ease(1880,2060,snowL));
+         c=blend(c,0x56708c,clamp((r-7500)/18000,0,.30));
+       }
+       landscape.point([px,yy,pz],shade(c,clamp(.78+sl*.22+.18*(gz-gx*.6)*sl,.48,1.28)));
+       if(!i||!j)continue;
+       if(abs(px-hst*.5)<4040&&abs(pz-hst*.5)<6240)continue;
+       const ii=baseI+j*hs+i,a=ii-hs-1,b=a+1,cc=ii-1;
+       landscape.ix.push(a,cc,b,cc,ii,b);
+     }
+   }else if(one('porteau','brandywine','chief','wedge')){
+     const hz=await loadNewHorizon(id);
+     const midR=2450;
+     addGrid(-midR,midR,-midR,midR,32,true);
+     if(hz){
+       const hs=hz.sz,hst=hz.step,hh=(hs-1)/2,baseI=landscape.vertices.length/3;
+       for(let j=0;j<hs;j++)for(let i=0;i<hs;i++){
+         const px=(i-hh)*hst,pz=(j-hh)*hst;
+         const inner=abs(px)<midR+190&&abs(pz)<midR+190;
+         const yy=hz.offset+hz.z[j*hs+i]/hz.quant-(inner?24:0);
+         const n2=noise(px*.003+5,pz*.003),r=Math.hypot(px,pz);
+         let c=blend(0x274b42,0x6d837d,ease(400,1500,yy));
+         if(!rawBase){
+           if(has('porteau')||has('chief'))c=yy<650?blend(0x13261b,0x223828,n2):blend(blend(0x2d3845,0x4d5966,n2),0xebf2f7,ease(1550,1880,yy));
+           else if(has('wedge'))c=blend(blend(0x1c242e,0x343f4c,n2),0xf1f6fb,ease(2020,2320,yy+n2*160));
+           else c=yy<1450?blend(0x14261a,0x253b29,n2):blend(blend(0x3a424b,0x58626b,n2),0xecf3f8,ease(1750,2100,yy+n2*140));
+           c=blend(c,0x5b738c,clamp((r-6000)/16000,0,.32));
+         }
+         landscape.point([px,yy,pz],shade(c,clamp(.82+.18*n2,.55,1.22)));
+         if(!i||!j||abs(px-hst*.5)<midR-220&&abs(pz-hst*.5)<midR-220)continue;
+         const ii=baseI+j*hs+i,a=ii-hs-1,b=a+1,cc=ii-1;
+         landscape.ix.push(a,cc,b,cc,ii,b);
+       }
+     }
+   }else addGrid(-2700,2700,-3900,3900,30,true);
+ }
  const geom=landscape.bake(scene,mat(U,'EARTH',true));
  geom.geometry.computeVertexNormals();
  const groundMat=geom.material;
- const skybox=sky(U,!has('lynn')&&!has('cypress'));skybox.frustumCulled=false;skybox.renderOrder=-100;scene.add(skybox);
+ const skybox=sky(U,!one('lynn','cypress','panorama','porteau','brandywine','chief','wedge'));skybox.frustumCulled=false;skybox.renderOrder=-100;scene.add(skybox);
  const lakeWater=createSiteWater(U,waterY,{d,ground});lakeWater.renderOrder=10;scene.add(lakeWater);
  if(has('lynn'))lakeWater.visible=false;
- const trailColor=has('cypress')?0xada899:has('bay')?0xbfb299:has('cove')?0xab9070:0xc09e72;
+ const trailColor=has('panorama')?0x958a78:has('cypress')?0xada899:has('bay')?0xbfb299:has('cove')?0xab9070:0xc09e72;
  const board=one('market','lynn');
  // Place the visible path just above the measured mesh. The map continues to use the original surface.
  const pathPoints=[];
@@ -185,6 +306,12 @@ async function visit(d,U,gl){
   if(glacier&&y<waterY+2.35)return false;
   if(has('joffre')&&z< -100&&x<45&&x> -90)return false;
   if(has('lake')&&x> -87&&z<48&&z> -66)return false;
+  if(has('panorama')&&y>1880)return false;
+  if(has('porteau')&&(roadDistance(x,z)<11||x<14&&z> -40&&z<30))return false;
+  if(has('brandywine')&&z>3&&z<134&&(Math.hypot(x-6,z-72)<56||(z<72&&Math.abs(x-6)<48)))return false;
+  if(has('chief')&&(x<10&&Math.abs(z)<30||y<450))return false;
+  if(has('wedge')&&(y>1910||Math.hypot(x+90,z-210)<24))return false;
+  if(has('wreck')&&(roadDistance(x,z)<7.5))return false;
   return true
  };
  siteRocks({stone,d,ground,pos,roadDistance,width,waterY,L,glacier,has,one});
@@ -331,10 +458,12 @@ async function visit(d,U,gl){
      animations.push(t=>sb.rotation.z=.05*sin(t+sr));
    }
    seed=savedSeed;
+   if(typeof upgradeUrbanMarket==='function')await upgradeUrbanMarket({decor,U,ground,pos,L,waterY,solids,animations,T,mat,Batch,getSeed:()=>seed,setSeed:v=>{seed=v}});
  }
  if(has('bay')){
    skyline(315,-131,228,1.59,4);skyline(195,400,255,.86,1);
    await upgradeBay({decor,U,ground,waterY,solids,stone,logs,animations,setMoving,R,pick,T,mat,Batch,firTree,getSeed,setSeed});
+   if(typeof upgradeUrbanBay==='function')await upgradeUrbanBay({decor,U,ground,pos,L,waterY,solids,animations,T,mat,Batch,getSeed:()=>seed,setSeed:v=>{seed=v}});
  }
  if(has('cove')){
    const buildHills=()=>{
@@ -395,10 +524,14 @@ async function visit(d,U,gl){
  if(glacier){
    if(has('joffre')){
      await upgradeJoffre({decor,U,ground,solids,logs,T,mat,Batch,getSeed,setSeed,R,TAU});
-   }else{
+   }else if(has('lake')){
      await upgradeLake({decor,U,ground,solids,logs,beacon,T,mat,Batch,getSeed,setSeed,R,TAU});
    }
  }
+ if(one('panorama','porteau','wedge'))camp=await upgradeCamp({d,decor,U,ground,pos,L,solids,logs,animations,T,mat,Batch,firTree,getSeed,setSeed,R,TAU,has});
+ if(has('brandywine'))camp=await upgradeBrandywine({d,decor,U,ground,pos,L,waterY,solids,stone,logs,lakeWater,animations,T,mat,Batch,firTree,getSeed,setSeed,R,TAU});
+ if(has('chief'))camp=await upgradeChief({d,decor,U,ground,pos,L,waterY,solids,logs,animations,T,mat,Batch,firTree,getSeed,setSeed,R,TAU});
+ if(has('wreck'))camp=await upgradeWreck({d,decor,U,ground,pos,L,waterY,solids,logs,animations,T,mat,Batch,firTree,getSeed,setSeed,R,TAU});
 
 
  const habitat=plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,waterY,L,has,one,forest,glacier,town,alpine,outlierTrees});
@@ -474,6 +607,12 @@ async function visit(d,U,gl){
   if(has('market'))steer(.34,.45+.51*ease(.57,1,u));
   if(has('lake'))steer(1.65,.71+.29*ease(.45,1,u));
   if(has('joffre'))steer(2.98,.49+.49*ease(.42,.97,u));
+  if(has('panorama'))steer(-2.46,.42+.56*ease(.25,.92,u));
+  if(has('porteau'))steer(-1.57,.3+.6*ease(.55,1,u));
+  if(has('brandywine'))steer(3.02,.35+.6*ease(.35,.95,u));
+  if(has('chief'))steer(-2.1,.4+.58*ease(.3,.95,u));
+  if(has('wedge'))steer(2.55,.35+.6*ease(.35,.95,u));
+  if(has('wreck'))steer(1.1,.25+.4*ease(.2,.8,u));
   return a
  }
  function camera(st){
@@ -496,6 +635,7 @@ async function visit(d,U,gl){
    if(has('market')){eye.copy(moving.position).add(v(0,3.9,1.4));look(5,10,-6)}
    if(has('joffre')){const a=.46+.31*sin(t*.14);eye.set(68*Math.sin(a),1233+4*sin(t*.15),-82*cos(a));look(-20,1212,53)}
    if(has('lake')){eye.set(...pos(L*.745,0,1.47));yaw=-.92;pitch=.235}
+   if(camp?.view){const c=camp.view(st);if(c){eye.set(...c.eye);look(...c.at)}}
   }
   const a=yaw+st.yaw;
   return [eye,a,clamp(pitch+st.pitch-.041,-1.4,1.36),(st.special?(has('bay')?2.05:has('cypress')?2.65:has('light')?1.3:1):1)]
@@ -520,7 +660,7 @@ async function visit(d,U,gl){
     st.free=[X,H,Z]
    }
  }
- return {d,U,scene,at,height,pos,move,animate(st){for(let f of animations)f(st.t,st);lakeWater.userData.animate(st,moving)},camera,lakeWater,waterY,renderMap(gl,state,ratio){if(!basicMap)basicMap=mkmap();basicMap.render(gl,state,ratio)},dispose(){
+ return {d,U,scene,at,height,pos,move,animate(st){for(let f of animations)f(st.t,st);lakeWater.userData.animate(st,moving)},camera,camp:()=>camp,lakeWater,waterY,renderMap(gl,state,ratio){if(!basicMap)basicMap=mkmap();basicMap.render(gl,state,ratio)},dispose(){
    releaseMaps();habitat.dispose();releaseDetails?.();lakeWater.userData.dispose();
    for(let g of [scene,basicMap?.mscene])g?.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
  }}

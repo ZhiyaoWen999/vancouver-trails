@@ -16,9 +16,9 @@ const mode=async m=>{await p.click('[data-mode="'+m+'"]');await wait(140)};
 const clickSetting=(n,v)=>p.click('[data-name="'+n+'"][data-set="'+v+'"]');
 await wait(400);
 await snap('landing');
-await modal('travel');assert.equal(await p.locator('.choice img').count(),10);await wait(280);
+await modal('travel');assert.equal(await p.locator('.choice img').count(),16);await wait(280);
  const checkMap=async()=>{
-    assert.equal(await p.locator('[data-pin]:visible').count(),10);
+    assert.equal(await p.locator('[data-pin]:visible').count(),16);
     const centers=await p.locator('[data-pin]').evaluateAll(a=>a.map(b=>{const r=b.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('[data-pin]')===b}));
     assert.ok(centers.every(Boolean),'Inaccessible pin '+JSON.stringify(centers))
  };
@@ -41,6 +41,11 @@ await modal('tips');assert.doesNotMatch(await p.innerText('#dialogBody'),/原版
 for(const s of [0,40,80,120,160]){await go(s/160);console.log('check',s,await p.textContent('#high'),await p.textContent('#inland'));if(uiShots)await shot('sample'+s)}
 await p.click('#reset');await p.click('#speed');await p.click('[data-value="30"]');await p.click('#play');
 await p.waitForFunction(()=>document.querySelector('#meters').textContent==='160'&&document.querySelector('#play').getAttribute('aria-label')==='自动行走',null,{timeout:15000});
+await p.click('#reset');assert.ok(await p.isVisible('#bike'));
+await p.keyboard.press('b');assert.equal(await p.getAttribute('#bike','aria-pressed'),'true');
+await p.click('#play');await wait(240);await p.click('#play');
+assert.ok(Number(await p.textContent('#meters'))>10,'Bike 3.3x speed');
+await p.keyboard.press('b');assert.equal(await p.getAttribute('#bike','aria-pressed'),'false');
 await p.click('#reset');await modal('sun');
 for(let i=0;i<4;i++){
  await clickSetting('season',i);await clickSetting('weather',i);await clickSetting('hr',[6,12,18.4,23][i]);await wait(100);
@@ -49,18 +54,22 @@ await clickSetting('clockSpeed',3600);await p.click('#resume');await wait(440);
 assert.notEqual(await p.textContent('#sun span'),'雪 23:00');
 await modal('sun');await clickSetting('hr',12);await clickSetting('weather',0);await clickSetting('clockSpeed',0);await clickSetting('season',1);await p.click('#resume');
 let layers=0;let meters=0;
-for(let i=0;i<10;i++){
+for(let i=0;i<16;i++){
  if(i){await p.click('#travel');await p.click('[data-pin="'+i+'"]');await p.waitForSelector('#loading',{state:'hidden'});await wait(120);console.log(i, await p.textContent('#sceneTitle'))}
- assert.equal(await p.textContent('#idx'),String(i+1).padStart(2,'0')+' / 10');
+ assert.equal(await p.textContent('#idx'),String(i+1).padStart(2,'0')+' / 16');
  assert.deepEqual(await p.locator('[data-mode]').allTextContents(),['漫步','地形']);
  meters+=Number(await p.locator('#path').getAttribute('max'));
- await p.click('#experience');await wait(130);assert.equal(await p.textContent('#experience span'),'返回步道');await p.click('#experience');
+ await p.click('#experience');await wait(130);
+ if(i===11){for(const label of ['搭帐篷','生营火','挂熊袋','睡到日出']){assert.equal(await p.textContent('#experience span'),label);await p.click('#experience');await wait(130)}}
+ if(i===14){for(const label of ['搭高山帐篷','点高山炉','存食物进木屋','睡到日照金山']){assert.equal(await p.textContent('#experience span'),label);await p.click('#experience');await wait(130)}}
+ assert.equal(await p.textContent('#experience span'),'返回步道');await p.click('#experience');
  await p.click('#free');await p.keyboard.down('w');await wait(165);await p.keyboard.up('w');
  assert.equal(await p.locator('#free').getAttribute('aria-pressed'),'true');
  await p.click('#free');await p.click('#play');await wait(215);await p.click('#play');
  assert.ok(Number(await p.textContent('#meters'))>0);
  await go(.53);await mode('map');if(await p.isVisible('#tops')){await p.click('#tops');await wait(90);layers++}
  await mode('b');await go(1);
+ if(i===6){await modal('sun');await clickSetting('weather',2);await clickSetting('hr',23);await p.click('#resume');await wait(160);await modal('sun');await clickSetting('weather',0);await clickSetting('hr',12);await p.click('#resume')}
  if(i===9)await snap('lastsite');
  assert.ok(!/NaN|undefined/.test(await p.textContent('#high')));
 }

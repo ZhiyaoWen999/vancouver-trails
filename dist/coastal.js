@@ -172,6 +172,51 @@ const pavingGLSL=`
  color*=1.-walk*.315*seam*(1.-smoothstep(12.,37.,d));
  color*=1.-.115*smoothstep(.52,.78,fnoise(co*.55));
  color=mix(color,color*vec3(.82,.894,.944),.46*haze);
+ if(rain>.01){
+   color*=mix(1.,.52,rain);
+   float puddle=smoothstep(.44,.70,fnoise(co*.29))*rain;
+   color*=mix(1.,.80,puddle);
+   vec2 rGrad=vec2(0.);float rRing=0.;
+   vec2 rUV=wp.xz*1.12;
+   for(int i=0;i<2;i++){
+     vec2 g=rUV*(i==0?1.:1.47)+float(i)*vec2(7.3,13.7);
+     vec2 cid=floor(g),f=fract(g)-.5;
+     float rnd=N(cid*vec2(17.1,31.7)+float(i)*19.3);
+     float rnd2=N(cid*vec2(41.3,11.9)+float(i)*5.7);
+     float ph=fract(timeWind*.9+rnd*6.17);
+     vec2 dv=f-(vec2(rnd,rnd2)-.5)*.42;
+     float dl=max(length(dv),.001),rad=ph*.43;
+     float env=(1.-ph)*(1.-ph)*smoothstep(0.,.05,ph);
+     rRing+=(1.-smoothstep(0.,.042,abs(dl-rad)))*env;
+     rGrad+=(dv/dl)*sin((dl-rad)*38.)*exp(-abs(dl-rad)*14.)*env;
+   }
+   float rFade=puddle*(1.-smoothstep(18.,60.,d));
+   rRing*=rFade;rGrad*=rFade;
+   vec3 V=normalize(cameraPosition-wp);
+   vec3 cr=cross(dFdx(wp),dFdy(wp));
+   vec3 wn=dot(cr,cr)>1e-8?normalize(cr):vec3(0.,1.,0.);
+   if(wn.y<0.)wn=-wn;
+   float micro=(aggregate-.5)*.08*(1.-puddle);
+   vec3 rn=normalize(wn+vec3(rGrad.x*.22+micro,0.,rGrad.y*.22+micro));
+   float fres=pow(1.-clamp(dot(V,rn),0.,1.),3.5);
+   vec3 skyTint=mix(mix(vec3(.50,.63,.76),vec3(.62,.54,.68),lightMix*.45),vec3(.18,.28,.44),night);
+   color=mix(color,skyTint,clamp(fres*mix(.24,1.,puddle)*rain*.72,0.,.78));
+   color+=skyTint*rRing*.11*rain;
+   float lg=lightMix*.65+night*.95;
+   if(lg>.01){
+     float spZ=abs(fract(wp.z/18.+.5)-.5)*18.;
+     float spX=abs(coord.x+.5);
+     float pool=exp(-spX*spX*.08)*exp(-spZ*spZ*.035);
+     vec2 vDir=normalize(V.xz+vec2(.0001));
+     vec2 vSide=vec2(-vDir.y,vDir.x);
+     float along=dot(wp.xz,vDir),across=dot(wp.xz,vSide);
+     float band=smoothstep(.45,.83,N(vec2(along*.18,across*2.8+rGrad.x*1.8)));
+     float broad=smoothstep(.36,.76,fnoise(vec2(along*.06,across*.55)));
+     float aniso=pow(clamp(1.-V.y,0.,1.),2.3)*band*broad;
+     float ripMod=clamp(1.+.9*dot(rGrad,vDir),.35,1.75);
+     color+=vec3(1.,.68,.32)*lg*mix(vec3(1.),vec3(2.4,1.35,.72),night)*mix(.20,1.,puddle)*rain*(pool*.52+aniso*.65)*ripMod;
+   }
+ }
 `;
 const stoneGLSL=`
  vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));

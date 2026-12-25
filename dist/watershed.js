@@ -43,20 +43,27 @@ function createSiteWater(U,waterY,{d,ground}){
     return hidden;
   }
   // Deep tint, shallow tint, swell height, wind ripples, whitewater strength.
+  const rawBase=typeof location!=='undefined'&&location.search.includes('base=1');
   const styles={
     cove:   [0x124d60,0x3e9486,.58,.71,.4],
     light:  [0x124662,0x2b9591,1.14,1.04,1.05],
     bay:    [0x17506c,0x4b9a92,.86,.92,.91],
     market: [0x134452,0x397576,.39,.64,.37],
     lake:   [0x115a78,0x66aa9c,.38,.52,.17],
+    panorama:rawBase?[0x1a4963,0x3a7182,.35,.5,.12]:[0x0e7c98,0x2fd0d4,.26,.52,.14],
+    porteau:rawBase?[0x174a62,0x3c7e88,.55,.7,.35]:[0x0f4965,0x2d878f,.62,.82,.48],
+    brandywine:rawBase?[0x164c56,0x3f847c,.45,.6,.3]:[0x0c5e62,0x3cb3a0,.55,.88,.95],
+    chief:rawBase?[0x1a4a66,0x43788a,.3,.5,.12]:[0x195c73,0x67b8b6,.34,.56,.18],
+    wedge:rawBase?[0x1a4963,0x3a7182,.3,.46,.12]:[0x0b7b92,0x38cbd0,.25,.48,.16],
+    wreck:rawBase?[0x154d54,0x3c8478,.42,.62,.32]:[0x0d7d6e,0x30b892,.48,.76,.62],
     joffre: [0x157b8c,0x75beac,.26,.46,.13],
     cypress:[0x174668,0x3d7385,.48,.76,.4],
     grouse: [0x1a4963,0x3a7182,.48,.76,.4]
   };
   const [deep,shoal,waves,windScale,wash]=styles[id];
-  const lake=id==='joffre'||id==='lake',distant=id==='grouse'||id==='cypress';
-  const {geometry,wind}=distant?swellSurface(80,46,6750):swellSurface(200,145,6750);
-  const extent=lake?912:408;
+  const lake=id==='joffre'||id==='lake'||id==='panorama'||id==='wedge',distant=id==='grouse'||id==='cypress'||id==='chief';
+  const {geometry,wind}=id==='panorama'||id==='chief'||id==='porteau'||id==='wedge'?swellSurface(180,120,id==='chief'?18000:12500):distant?swellSurface(80,46,6750):swellSurface(200,145,6750);
+  const extent=id==='panorama'||id==='chief'?3800:id==='wedge'?2200:lake?912:408;
   const bank=shoreDistance(ground,waterY,extent,distant?8:448);
   const transit=new T.Vector4(0,0,1,0),plume=new T.Vector4(1,1,0,0);
   const shared=`
@@ -78,7 +85,7 @@ function createSiteWater(U,waterY,{d,ground}){
     uniforms:{...U,waterStyle:uniform(new T.Vector4(waves,windScale,wash,extent)),soundings:uniform(bank),
       paddleTime:uniform(0),windSea:uniform(wind),deepSea:uniform(v(...rgb(deep))),clearSea:uniform(v(...rgb(shoal))),
       seaSunHeight:uniform(id==='cypress'?.10:.255),transit:uniform(transit),plume:uniform(plume)},
-    defines:{...(lake?{GLACIAL:1}:{}),...(id==='bay'?{BEACH:1}:{}),...(id==='cove'?{KAYAK:1}:{}),
+    defines:{...(lake?{GLACIAL:1}:{}),...(id==='panorama'?{PANORAMA_BASIN:1}:{}),...((id==='panorama'||id==='wedge')&&!rawBase?{PANORAMA_LAKE:1}:{}),...(id==='bay'?{BEACH:1}:{}),...(id==='cove'?{KAYAK:1}:{}),
       ...(['bay','market','cove'].includes(id)?{VESSEL:1}:{}),...(id==='market'?{MARINA:1}:{})},
     vertexShader:shared+`
     void displacement(inout vec3 offset,inout vec2 tilt,vec2 pos,vec2 D,float k,float h,float range){
@@ -190,12 +197,23 @@ function createSiteWater(U,waterY,{d,ground}){
       vec3 volume=mix(deepSea,clearSea,tint);
       volume+=vec3(.067,.115,.097)*(.61*ripple.z+.38*chop.z+.33*(gust-.5)+heightSea);
       volume*=1.-.19*(1.-smoothstep(.11,1.81,shore));
+      #ifdef PANORAMA_BASIN
+        if(wpSea.z<200.||wpSea.z>6400.||wpSea.x<-3850.||wpSea.x>3800.||(wpSea.x<-2900.&&wpSea.z>3900.))discard;
+      #endif
       #ifdef GLACIAL
         // Fine mineral suspension gives the glacial water a bright, diffuse body.
         volume+=vec3(.043,.085,.088)*(.37+.63*mineralPlume)*smoothstep(.0,.31,up);
         float bounce=.142+.568*fresnel;
       #else
         float bounce=.175+.602*fresnel;
+      #endif
+      #ifdef PANORAMA_LAKE
+        float inflow=smoothstep(4200.,700.,length(wpSea.xz-vec2(400.,3900.)));
+        volume=mix(deepSea,clearSea,.46+.30*inflow+.18*mineralPlume);
+        volume+=vec3(.02,.09,.10)*(.4+.6*inflow);
+        float csh=smoothstep(.41,.63,fnoise(wpSea.xz*.00072+vec2(.4+phase*.0008,1.1)));
+        volume*=mix(.62,1.08,csh);
+        bounce=.065+.21*fresnel;
       #endif
       #ifdef MARINA
         bounce+=.093;
@@ -210,8 +228,13 @@ function createSiteWater(U,waterY,{d,ground}){
       volume*=1.-(1.-lit)*.28;
       volume=mix(volume,vec3(.26,.42,.48),haze*.38);
       volume*=mix(vec3(1.),vec3(.83,.89,.945),ice*.62);
-      vec3 color=mix(grade(volume,range,wpSea.y),mirror,bounce);
-      color+=vec3(.09,.151,.164)*(R.y-V.y)*(1.-.86*night);
+      #ifdef PANORAMA_LAKE
+        vec3 color=mix(mix(volume,grade(volume,range,wpSea.y),.26),mirror,bounce);
+        color+=vec3(.09,.151,.164)*(R.y-V.y)*.28*(1.-.86*night);
+      #else
+        vec3 color=mix(grade(volume,range,wpSea.y),mirror,bounce);
+        color+=vec3(.09,.151,.164)*(R.y-V.y)*(1.-.86*night);
+      #endif
       color*=1.-.331*hullShade;
 
       vec3 sun=normalize(mix(vec3(.84,.64,-.73),vec3(solarDir.x,seaSunHeight,solarDir.y),lightMix));

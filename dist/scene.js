@@ -16,7 +16,7 @@ function noise(x,y){let a=Math.floor(x),b=Math.floor(y),u=ease(0,1,x-a),w=ease(0
 return mix(mix(hash(a,b),hash(a+1,b),u),mix(hash(a,b+1),hash(a+1,b+1),u),w)}
 function tex(size,fn){const el=document.createElement('canvas');el.width=el.height=size;fn(el.getContext('2d'),size);const t=new T.CanvasTexture(el);t.wrapS=t.wrapT=T.RepeatWrapping;return t}
 const GLSL=`
-uniform float night;uniform float haze;uniform float autumn;uniform float ice;uniform float bloom;uniform float arctic;
+uniform float night;uniform float haze;uniform float autumn;uniform float ice;uniform float bloom;uniform float arctic;uniform float rain;
 uniform float lightMix;
 uniform float timeWind;uniform vec2 solarDir;
 uniform vec3 mist;
@@ -288,7 +288,7 @@ function sky(uniforms,real){
   vec3 horiz=mix(vec3(.93,.944,.862),vec3(1.,.715,.495),lightMix);
   vec3 top=mix(vec3(.145,.548,.789),vec3(.262,.384,.593),lightMix);
   vec3 col=mix(horiz,top,pow(smoothstep(-.028,.67,h),.37));
-  vec2 co=d.xz/(max(.04,h)+.055)*1.67+vec2(1.2+phase*.0019,5.);
+  vec2 co=d.xz/(max(0.,h)+.095)*1.67+vec2(1.2+phase*.0019,5.);
   float cloud=fnoise(co);
   float puff=clamp((cloud-.47)*4.4,0.,1.)*smoothstep(-.025,.09,h);
   vec3 cloudCol=mix(vec3(.85,.89,.9),vec3(1.,.995,.946),smoothstep(.48,.64,cloud+.075*N(co*1.46+vec2(.5,1.))));
@@ -781,7 +781,7 @@ export function makeViewer(canvas){
  const postMat=fragmentShader=>new T.ShaderMaterial({
    depthTest:false,depthWrite:false,toneMapped:false,blending:T.NoBlending,
    uniforms:{src:{value:null},px:{value:new T.Vector2()},first:{value:false},
-     nearGlow:{value:bloom[2].texture},wideGlow:{value:bloom[4].texture}},
+     nearGlow:{value:bloom[2].texture},wideGlow:{value:bloom[4].texture},grade:{value:0}},
    vertexShader:`varying vec2 v;
      void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
    fragmentShader:`varying vec2 v; uniform sampler2D src;
@@ -807,6 +807,21 @@ export function makeViewer(canvas){
    }`);
  const finish=postMat(`
    uniform sampler2D nearGlow,wideGlow;
+   uniform float grade;
+   // Natural-look grade: calmer saturation, olive greens, firmer midtone contrast,
+   // cool shadows / warm highlights and a soft vignette that holds the eye on the subject.
+   vec3 naturalGrade(vec3 c){
+     float l=dot(c,vec3(.2126,.7152,.0722));
+     float green=clamp((c.g-max(c.r,c.b))*3.,0.,1.);
+     c=mix(c,vec3(l)+(c-l)*vec3(1.04,.82,.86),green*.6);
+     c=mix(vec3(l),c,.86);
+     vec3 x=clamp(c,0.,1.);
+     c=mix(c,x*x*(3.-2.*x),.22);
+     float t=smoothstep(.05,.75,l);
+     c+=mix(vec3(-.012,.0,.022),vec3(.03,.012,-.02),t)*(.6+.4*grade);
+     vec2 q=v-.5;c*=1.-.14*dot(q,q);
+     return c;
+   }
    void main(){
      vec3 c=tap(vec2(0.));
      vec3 avg=.25*(tap(vec2(1,0))+tap(vec2(-1,0))
@@ -820,18 +835,22 @@ export function makeViewer(canvas){
      c+=.065*texture2D(nearGlow,v).rgb+.055*texture2D(wideGlow,v).rgb;
      vec3 h=max(c-.90,0.);
      c=min(c,.90)+.10*h/(h+.10);
+     if(grade>0.)c=mix(c,naturalGrade(c),grade);
      gl_FragColor=vec4(max(c,0.),1.);
    }`);
  const postQuad=new T.Mesh(new T.PlaneGeometry(2,2),down);
  postQuad.frustumCulled=false;
  postScene.add(postQuad);
- function renderPost(targetScene,targetCam){
+ let bikeOverlay=null;
+ function renderPost(targetScene,targetCam,st){
    gl.getDrawingBufferSize(postSize);
    const {x:pw,y:ph}=postSize;
    if(!pw||!ph)return;
    hdrRT.setSize(pw,ph);
+   finish.uniforms.grade.value=(['panorama','porteau','brandywine','chief','wedge','wreck'].includes(current?.d?.id)&&!(typeof location!=='undefined'&&location.search.includes('base=1')))?.72:0;
    gl.setRenderTarget(hdrRT);
    gl.render(targetScene,targetCam);
+   if(bikeOverlay&&st?.bike&&!st.special&&st.mode!=='map'){bikeOverlay.update(st,ratio);bikeOverlay.render(gl)}
    let src=hdrRT;
    for(let i=0;i<=bloom.length;i++){
      const dst=bloom[i]??null;
@@ -857,7 +876,7 @@ export function makeViewer(canvas){
  const create=async(urls={})=>{
    const outside=await Promise.all([loadImage(urls.bg||'./bg.webp'),loadImage(urls.tiles||'./tiles.webp')]);
    seed=12782;
-   const U={night:uniform(0),ice:uniform(0),autumn:uniform(0),bloom:uniform(0),arctic:uniform(0),haze:uniform(0),timeWind:uniform(0),solarDir:uniform(new T.Vector2(.8,-.6)),phase:uniform(0),lightMix:uniform(0),mist:uniform(v(.674,.802,.845)),density:uniform(.000795),
+   const U={night:uniform(0),ice:uniform(0),autumn:uniform(0),bloom:uniform(0),arctic:uniform(0),rain:uniform(0),haze:uniform(0),timeWind:uniform(0),solarDir:uniform(new T.Vector2(.8,-.6)),phase:uniform(0),lightMix:uniform(0),mist:uniform(v(.674,.802,.845)),density:uniform(.000795),
     grain:uniform(makeGrain()),branch:uniform(tex(512,bough)),
     mirrorTex:uniform(target.texture),horizon:uniform(outside[0]||null),sheet:uniform(outside[1]||null)};
    const world=new T.Scene();
@@ -870,6 +889,9 @@ export function makeViewer(canvas){
    furnish(world,U);const lightMaps=bakeCoast(gl,world,U);
    seed=98;const mktModels=await loadMarketModels(T),afloat=boats(world,U),cars=bridgeLife(world,U);
    upgradeStanley({world,U,fleet:afloat.fleet,sea,survey,mat,Batch,T,mktModels});
+   const urbanModels=typeof loadUrbanModels==='function'?await loadUrbanModels(T):null;
+   if(typeof upgradeUrbanStanley==='function')upgradeUrbanStanley({world,U,sea,survey,mat,Batch,T,urbanModels,routePoint,track});
+   if(typeof createBikeOverlay==='function')bikeOverlay=createBikeOverlay(T,U,mat,urbanModels);
    const animate=t=>{afloat.animate(t);cars(t)};
    let faces=0;world.traverse(o=>{if(o.isMesh)faces+=o.geometry.index.count/3});
    const entry={world,U,animate,water,faces,lightMaps};
@@ -879,13 +901,14 @@ export function makeViewer(canvas){
  function climate(U,st,k='stanley'){
    U.phase.value=st.t;U.timeWind.value=st.t;U.lightMix.value=st.sun||0;
    U.night.value=st.night||0;U.ice.value=st.season===3?1:0;U.autumn.value=st.season===2?1:0;U.bloom.value=st.season===0?1:0;
-   U.haze.value=[0,.97,.62,.46][st.weather||0];U.arctic.value=k==='joffre'||k==='lake'?1:0;
-   U.solarDir.value.set(...(k==='bay'?[-.92,.39]:k==='light'?[.71,.70]:k==='cypress'?[-.2,.98]:[.86,-.52]))
+   U.haze.value=[0,.97,.62,.46][st.weather||0];U.arctic.value=['joffre','lake','panorama','wedge'].includes(k)?1:0;
+   U.rain.value=(st.weather===2&&!(typeof location!=='undefined'&&location.search.includes('base=1')))?1:0;
+   U.solarDir.value.set(...(k==='bay'?[-.92,.39]:k==='light'?[.71,.70]:k==='cypress'?[-.2,.98]:k==='panorama'?[.78,-.62]:k==='porteau'?[-.86,.42]:k==='brandywine'?[.66,-.74]:k==='chief'?[-.82,-.46]:k==='wedge'?[.72,.58]:k==='wreck'?[.45,-.84]:[.86,-.52]))
  }
  async function switchTo(i){
    if(!i){current?.dispose();current=null;return}
    const B=bank.b.U,U={};for(const [key,o] of Object.entries(B))if(!/^(coast|tide|mineral)/.test(key))U[key]=uniform(o.value);
-   U.density.value=places[i].id==='cypress'?.00024:places[i].coarse?.00042:.00082;
+   U.density.value=places[i].id==='cypress'?.00024:['panorama','chief','wedge','brandywine'].includes(places[i].id)?.00018:places[i].coarse?.00042:.00082;
    U.mineral=B.mineral;
    const entry=await visit(places[i],U,gl);
    current?.dispose();current=entry;
@@ -903,7 +926,7 @@ export function makeViewer(canvas){
      clipWater(g.waterY);
      g.lakeWater.visible=false;gl.setRenderTarget(target);gl.render(g.scene,refl);gl.setRenderTarget(null);g.lakeWater.visible=true
    }
-   renderPost(g.scene,cam)
+   renderPost(g.scene,cam,st)
  }
  function movePlayer(st,f,r){
    if(current){current.move(st,f,r);return}
@@ -952,7 +975,7 @@ export function makeViewer(canvas){
   gl.setScissorTest(false);
   water.visible=false;gl.setRenderTarget(target);gl.render(world,refl);
   gl.setRenderTarget(null);water.visible=true;
-  renderPost(world,cam)
+  renderPost(world,cam,state)
  }
  function render(state){
   gl.info.reset();

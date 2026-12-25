@@ -5,7 +5,7 @@ function siteSetup(U,d,waterY,knots,y){
  const cx=(max(...X)+min(...X))*.5,cz=(max(...Z)+min(...Z))*.5;
  const pad=d.id==='market'?136:d.id==='cove'?104:82;
  const sizeX=max(...X)-min(...X)+pad,sizeZ=max(...Z)-min(...Z)+pad;
- const slopes={lynn:[-.34,.31],light:[.75,.48],cove:[-.48,-.56],market:[.48,-.58],bay:[-.83,.46],grouse:[-.45,-.39],lake:[.69,.39],joffre:[-.47,-.51],cypress:[-.16,.68]};
+ const slopes={lynn:[-.34,.31],light:[.75,.48],cove:[-.48,-.56],market:[.48,-.58],bay:[-.83,.46],grouse:[-.45,-.39],lake:[.69,.39],joffre:[-.47,-.51],cypress:[-.16,.68],panorama:[.69,.39],porteau:[.75,.48],brandywine:[.56,.44],chief:[.68,-.36],wedge:[-.54,.48],wreck:[.42,-.52]};
  U.siteId=uniform(d.id);
  U.siteMid=uniform(v(cx,y,cz));
  U.siteSize=uniform(new T.Vector2(sizeX,sizeZ));
@@ -108,13 +108,15 @@ vec3 siteShade(vec3 p,float d,vec3 c){
 function siteSurface(U,type){
  const id=U.siteId.value;
  const defines={[type]:1};
- if(id==='joffre'||id==='lake')defines.GLACIAL=1;
+ if(id==='joffre'||id==='lake'||id==='panorama'||id==='wedge')defines.GLACIAL=1;
  if(id==='grouse'||id==='cypress')defines.OVERLOOK=1;
  if(id==='market')defines.WHARF=1;
- if(id==='lynn')defines.GORGE=1;
+ if(id==='lynn'||id==='brandywine'||id==='wreck')defines.GORGE=1;
  if(id==='bay')defines.BEACH=1;
  if(id==='cypress')defines.PAVED=1;
- if(id==='cove'||id==='light')defines.HEADLAND=1;
+ if(id==='cove'||id==='light'||id==='porteau'||id==='chief')defines.HEADLAND=1;
+ if((id==='panorama'||id==='wedge')&&!(typeof location!=='undefined'&&location.search.includes('base=1')))defines.PHOTO_PEAKS=1;
+ if(['porteau','brandywine','chief'].includes(id)&&!(typeof location!=='undefined'&&location.search.includes('base=1')))defines.OUTER_RELIEF=1;
  if(type==='STONE'&&id!=='bay')defines.RIPRAP=1;
  const ripple=stoneGLSL.replace('smoothstep(-1.,-.35,wp.y)','smoothstep(.18,1.18,wp.y-siteLevel)')
  .replace('smoothstep(-1.63,-.97,wp.y+.21*moist)','smoothstep(.09,.79,wp.y-siteLevel+.21*moist)')
@@ -156,6 +158,46 @@ function siteSurface(U,type){
    vec3 light=normalize(vec3(siteBeam.x,1.,siteBeam.y));
    high*=mix(vec3(.47,.595,.743),vec3(1.096,1.084,1.031),smoothstep(-.31,.91,dot(n,light)+.41*(crag-.5)+.26*(broken-.5)));
    return high*(.763+.258*vein+.173*gravel);
+ }
+ vec3 wetPave(vec3 col,vec3 p,vec3 n,float d,float puddle,float glareX,float glareZ){
+   if(n.y<0.)n=-n;
+   float flatP=puddle*smoothstep(.55,.88,n.y);
+   col*=mix(1.,.52,rain)*mix(1.,.80,flatP);
+   vec2 rGrad=vec2(0.);float rRing=0.;
+   vec2 rUV=p.xz*1.12;
+   for(int i=0;i<2;i++){
+     vec2 g=rUV*(i==0?1.:1.47)+float(i)*vec2(7.3,13.7);
+     vec2 cid=floor(g),f=fract(g)-.5;
+     float rnd=N(cid*vec2(17.1,31.7)+float(i)*19.3);
+     float rnd2=N(cid*vec2(41.3,11.9)+float(i)*5.7);
+     float ph=fract(timeWind*.9+rnd*6.17);
+     vec2 dv=f-(vec2(rnd,rnd2)-.5)*.42;
+     float dl=max(length(dv),.001),rad=ph*.43;
+     float env=(1.-ph)*(1.-ph)*smoothstep(0.,.05,ph);
+     rRing+=(1.-smoothstep(0.,.042,abs(dl-rad)))*env;
+     rGrad+=(dv/dl)*sin((dl-rad)*38.)*exp(-abs(dl-rad)*14.)*env;
+   }
+   float rFade=flatP*(1.-smoothstep(18.,60.,d));
+   rRing*=rFade;rGrad*=rFade;
+   vec3 V=normalize(cameraPosition-p);
+   vec3 rn=normalize(n+vec3(rGrad.x*.22,0.,rGrad.y*.22));
+   float fres=pow(1.-clamp(dot(V,rn),0.,1.),3.4);
+   vec3 skyTint=mix(mix(vec3(.50,.63,.76),vec3(.62,.54,.68),lightMix*.45),vec3(.18,.28,.44),night);
+   col=mix(col,skyTint,clamp(fres*mix(.22,1.,flatP)*rain*.72,0.,.78));
+   col+=skyTint*rRing*.11*rain;
+   float lg=lightMix*.65+night*.95;
+   if(lg>.01){
+     vec2 vDir=normalize(V.xz+vec2(.0001));
+     vec2 vSide=vec2(-vDir.y,vDir.x);
+     float along=dot(p.xz,vDir),across=dot(p.xz,vSide);
+     float band=smoothstep(.45,.83,N(vec2(along*.18,across*2.8+rGrad.x*1.8)));
+     float broad=smoothstep(.36,.76,fnoise(vec2(along*.06,across*.55)));
+     float aniso=pow(clamp(1.-V.y,0.,1.),2.3)*band*broad;
+     float sp=exp(-(glareX*glareX+glareZ*glareZ)*.028);
+     float ripMod=clamp(1.+.9*dot(rGrad,vDir),.35,1.75);
+     col+=vec3(1.,.68,.32)*lg*mix(vec3(1.),vec3(2.4,1.35,.72),night)*mix(.20,1.,flatP)*rain*(sp*.55+aniso*.65)*ripMod;
+   }
+   return col;
  }
  void main(){
   vec3 color=hue;
@@ -199,7 +241,15 @@ function siteSurface(U,type){
     blocks.x+=.5*mod(floor(blocks.y),2.);
     vec3 brick=mix(vec3(.384,.304,.241),vec3(.687,.607,.51),N(floor(blocks)));
     float joint=max(seams(blocks.x,.007),seams(blocks.y,.012));
-    color=mix(bank,brick*(.88+.23*m.b)*(1.-joint*.39),smoothstep(.44,.79,up)*smoothstep(1.,2.3,above));
+    float wharfMask=smoothstep(.44,.79,up)*smoothstep(1.,2.3,above);
+    vec3 wc=brick*(.88+.23*m.b)*(1.-joint*.39);
+    if(rain>.01){
+      float puddle=smoothstep(.42,.68,fnoise(wp.xz*.28)+joint*.22)*rain;
+      float gx=abs(fract(wp.x/16.+.5)-.5)*16.;
+      float gz=abs(fract(wp.z/16.+.5)-.5)*16.;
+      wc=wetPave(wc,wp,norm,d,puddle,gx,gz);
+    }
+    color=mix(bank,wc,wharfMask);
    #endif
    #ifdef BEACH
     float dune=fnoise(wp.xz*.141);
@@ -237,7 +287,14 @@ function siteSurface(U,type){
     float shore=smoothstep(.55,3.52,above+1.74*(speck-.5)+1.16*(mottling-.5));
     vec3 shingle=mix(vec3(.433,.443,.425),vec3(.698,.635,.521),mottling);
     color=mix(shingle*(.31+.86*rock+.48*m.b+.102*m.a),color,shore);
-    color=mix(color,escarpment(wp,norm),smoothstep(105.,205.,d)*smoothstep(.37,4.6,above));
+    #ifdef PHOTO_PEAKS
+      color=mix(color,mix(escarpment(wp,norm),hue*(.66+.56*rock.g),.66),smoothstep(105.,220.,d)*smoothstep(.37,4.6,above));
+    #else
+      color=mix(color,escarpment(wp,norm),smoothstep(105.,205.,d)*smoothstep(.37,4.6,above));
+    #endif
+   #endif
+   #ifdef OUTER_RELIEF
+    color=mix(color,mix(escarpment(wp,norm),color,.42),smoothstep(145.,260.,d)*smoothstep(2.,18.,above));
    #endif
    #if !defined(BEACH)
     color*=mix(vec3(.49,.571,.584),vec3(1.),smoothstep(.03,.95,above+speck*.29));
@@ -280,6 +337,15 @@ function siteSurface(U,type){
       color=mix(color*(1.-shadow*.44*presence),chip,stoneMask*presence);
       color*=.87+.13*direct;
     #endif
+    if(rain>.01){
+      #if defined(BEACH) || defined(PAVED)
+        float puddle=smoothstep(.44,.70,fnoise(wp.xz*.29))*rain;
+      #else
+        float puddle=smoothstep(.44,.72,fnoise(wp.xz*.31)-wear*.08)*rain;
+      #endif
+      float gz=abs(fract(coord.y/18.+.5)-.5)*18.;
+      color=wetPave(color,wp,norm,d,puddle,abs(coord.x)*1.4,gz);
+    }
     color*=1.-.16*haze;
     color=mix(color,vec3(.881,.902,.925),ice*(.56+.33*wear));
   #endif

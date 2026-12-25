@@ -198,7 +198,21 @@ function plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,wat
       conifer(x,y,z,h,quality,m)
     });
     if(glacier){
-      for(let j=0;j<7600;j++){
+      const rawBase=typeof location!=='undefined'&&location.search.includes('base=1');
+      if(has('panorama')){
+        if(!rawBase){
+          for(let j=0;j<2800;j++){
+            const x=r(-3400,1400),z=r(250,5600),y=ground(x,z);
+            if(!Number.isFinite(y)||y<=waterY+2||y>1790)continue;
+            conifer(x,y-2.5,z,r(18,36),0,60)
+          }
+          for(let j=0;j<1700;j++){
+            const x=r(-1400,1200),z=r(250,1600),y=ground(x,z);
+            if(!Number.isFinite(y)||y<=waterY+2||y>1785)continue;
+            conifer(x,y-2.2,z,r(16,32),0,55)
+          }
+        }
+      }else if(!has('wedge'))for(let j=0;j<7600;j++){
         const x=r(-656,656),z=r(-658,658),y=ground(x,z);
         if(max(abs(x),abs(z))<192||!treeOK(x,z,y)||y>waterY+238+32*noise(x*.02,z*.016))continue;
         if(noise(x*.029,z*.029)<.24)continue;

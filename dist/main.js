@@ -18,6 +18,7 @@ camera:'<path d="M3 7h4l1.6-3h6.8L17 7h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 
 play:'<path d="M6.4 4.7a.85.85 0 0 1 1.34-.75L20 11.22a.93.93 0 0 1 0 1.56L7.74 20.05a.85.85 0 0 1-1.34-.75Z"/>',
 pause:'<rect x="5.3" y="4" width="4.1" height="16" rx="1"/><rect x="14.5" y="4" width="4.1" height="16" rx="1"/>',
 walk:'<circle cx="14" cy="3.5" r="1.5"/><path d="m5 13 2-4 5-2 3.2 4L19 12M12 7l-1.6 7 4.1 3.1.8 4.4M10.4 14 8 19l-4 2"/>',
+bike:'<circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M5.5 17.5 9 10h6l3.5 7.5M9 10l3 7.5 4-6.5M14 8h3M8 7h3"/>',
 up:'<path d="m6 15 6-6 6 6"/>',
 mouse:'<rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 2v8M5 10h14"/>',
 wheel:'<rect x="6" y="2" width="12" height="20" rx="6"/><path d="M12 6v4" stroke-width="2.3"/>',
@@ -40,8 +41,10 @@ function size(){
 let length=160,site=0,loading=false;
 const here=()=>places[site];
 const thumbs=window.VIEW_THUMBS||[];
-Object.assign(st,{night:0,weather:0,season:1,hr:14,clockSpeed:0,free:null,special:false,eventTime:0});
-const selector=$('#travel'),experience=$('#experience'),roam=$('#free');
+Object.assign(st,{night:0,weather:0,season:1,hr:14,clockSpeed:0,free:null,special:false,eventTime:0,bike:false});
+const selector=$('#travel'),experience=$('#experience'),roam=$('#free'),bikeBtn=$('#bike');
+const bikeChain={0:6,6:7,7:0};
+const isBikeSite=()=>['stanley','bay','market'].includes(here().id);
 const ppt=$('#precip'),ctx=ppt.getContext('2d');
 // Interface language is independent of all simulation and camera state.
 const languageKey='vancouver-trails.language';
@@ -141,7 +144,13 @@ const englishPlaces={
  bay:['Beach and Inukshuk','Spot a seaplane','Vancouver'],
  market:['Public Market docks','Ride the ferry','Vancouver'],
  joffre:['Lower Lake trail','Explore the shore','East of Pemberton'],
- lake:['Battleship Islands','Stargaze','Garibaldi Park']
+ lake:['Battleship Islands','Stargaze','Garibaldi Park'],
+ panorama:['Ridge summit','Lake view','Garibaldi Park'],
+ porteau:['Seaside campsite','Camp by the sea','Howe Sound'],
+ brandywine:['Basalt gorge lookout','Watch the falls','South of Whistler'],
+ chief:['First Peak granite summit','Look over Howe Sound','Squamish'],
+ wedge:['Glacier alpine camp','Alpine camp','Garibaldi North'],
+ wreck:['Cheakamus forest boxcars','Explore the boxcars','Whistler']
 };
 function placeLabel(d){return tr(d.zh,d.id==='stanley'?'Lions Gate Bridge':d.en)}
 function placeArea(d){return tr(d.id==='stanley'?'斯坦利公园':d.area,englishPlaces[d.id][2])}
@@ -224,6 +233,22 @@ function weather(){
  }
  if(snow)ctx.fill();else ctx.stroke()
 }
+function campNext(){
+ const id=here().id;if((id!=='porteau'&&id!=='wedge')||!st.special)return '';
+ const c=viewer.area?.camp?.();if(!c||!c.max)return '';
+ const n=c.stage()+1;if(n>c.max)return '';
+ if(id==='wedge')return [null,tr('搭高山帐篷','Pitch alpine tent'),tr('点高山炉','Light camp stove'),tr('存食物进木屋','Store food cache'),tr('睡到日照金山','Sleep till alpenglow')][n]||'';
+ return [null,tr('搭帐篷','Pitch tent'),tr('生营火','Light campfire'),tr('挂熊袋','Hang food bag'),tr('睡到日出','Sleep till sunrise')][n]||''
+}
+function campStep(){
+ const c=viewer.area?.camp?.();if(!c)return;
+ const n=c.stage()+1;if(n>c.max)return;
+ const wedge=here().id==='wedge';
+ const m=wedge
+  ?[null,[19.7,'高山帐篷已扎稳，冰川风渐起','Alpine tent pitched against glacier wind'],[21.1,'高山炉点燃热茶；高山禁明火','Stove lit for tea—no open alpine fires'],[22.0,'食物已锁进木屋，防鼠防熊','Food cached safely inside the hut'],[5.65,'日照金山，楔山峰亮起来了','Alpenglow lights up Wedge Mountain']][n]
+  :[null,[19.6,'帐篷搭好了，今晚有个温暖的小窝','Tent pitched. A cozy home tonight!'],[21.3,'营火点起来了，记得遵守 BC 省禁火令','Campfire lit. Always check BC fire bans'],[22.2,'食物挂高了，远离黑熊','Food hung high, away from bears'],[5.5,'一夜好眠，豪湾的日出来了','Good morning. Sunrise over Howe Sound']][n];
+ st.hr=m[0];st.clockSpeed=n===4?300:0;c.set(n,st.t);tell(tr(m[1],m[2]))
+}
 function leaveExtra(){
  if(st.special){
   if(st.prior){Object.assign(st,st.prior);st.prior=null}
@@ -234,9 +259,13 @@ function leaveExtra(){
 function syncActions(){
  const m=st.mode==='map',d=here(),back=tr('返回步道','Back to trail');
  canvas.setAttribute('aria-label',placeLabel(d)+tr('，拖动环视，W 和 S 移动，空格自动行走',', drag to look around, W and S to move, Space for auto walk'));
- $('#idx').textContent=String(site+1).padStart(2,'0')+' / 10';
+ $('#idx').textContent=String(site+1).padStart(2,'0')+' / '+places.length;
  experience.hidden=roam.hidden=m;
- experience.querySelector('span').textContent=st.special?back:placeAction(d);
+ bikeBtn.hidden=m||!isBikeSite();
+ bikeBtn.setAttribute('aria-pressed',String(!!st.bike));
+ bikeBtn.querySelector('span').textContent=st.bike?tr('下车步行','Walk'):tr('骑 Mobi','Ride Mobi');
+ bikeBtn.title=(st.bike?tr('下车步行','Walk'):tr('骑 Mobi','Ride Mobi'))+' · B';
+ experience.querySelector('span').textContent=st.special?(campNext()||back):placeAction(d);
  roam.setAttribute('aria-pressed',String(!!st.free));
  roam.title=(st.free?back:tr('自由移动','Free walk'))+' · F';
  roam.setAttribute('aria-label',roam.title);
@@ -343,7 +372,7 @@ function picker(saved){
   const rowsL=[4,5,0,6],rowsR=[3,1,2,7];
   let center=proj(-123.105,49.33),stack=k<Math.max(w/32,12),occupied=[];
   const anchors=[];
-  const pickOrder=[mark,site,8,9,4,3,5,2,1,6,7,0].filter((v,i,l)=>l.indexOf(v)===i);
+  const pickOrder=[mark,site,8,9,10,11,12,13,14,15,4,3,5,2,1,6,7,0].filter((v,i,l)=>l.indexOf(v)===i);
   for(const i of pickOrder){
     const [x,y]=points[i],el=pins[i],lit=i===mark;
     const off=x< -3||y< -3||x>w+3||y>h+3;
@@ -351,7 +380,7 @@ function picker(saved){
     if(off)continue;
     let L=rowsL.includes(i),sign=L?-1:1;
     el.classList.toggle('west',L);
-    const isSmall=(w<460&&k>12&&i<8&&!lit&&k<23)||(h<315||w<325)&&i<8&&!lit;
+    const isSmall=(w<460&&k>10&&!lit&&k<23)||(h<315||w<325)&&!lit;
     el.classList.toggle('tiny',isSmall);
     const pw=el.offsetWidth,ph=el.offsetHeight;
     const bx=a=>clamp(a,7,w-pw-7),by=b=>clamp(b,7,h-ph-7);
@@ -442,7 +471,7 @@ async function travel(i){
  const p=places[i];$('#loading span').textContent=tr('正在前往','Traveling to ')+placeLabel(p)+'…';$('#loading').hidden=false;
  try{
   await raf();await raf();await viewer.switchTo(i);
-  leaveExtra();site=i;length=p.len;
+  leaveExtra();site=i;length=p.len;st.bike=false;
   Object.assign(st,pose(),terrainPose(),{t:0,eventTime:0,mode:'b'});
   path.step='any';path.max=String(length);$('.readout small').textContent=' / '+Math.round(length)+' m';
   setMode('b');progress();weather();viewer.render(st);
@@ -466,6 +495,12 @@ function environment(){
  $('#clock').oninput=e=>adjust('hr',+e.target.value);
  $('#resume').onclick=()=>panel.close()
 }
+bikeBtn.onclick=()=>{
+ if(!isBikeSite()||st.mode==='map')return;
+ if(st.special)leaveExtra();
+ st.bike=!st.bike;updateMapUI();
+ tell(st.bike?tr('已骑上 Mobi · 3.3× 骑行速度，B 切换','Mobi unlocked · 3.3× speed, press B to toggle'):tr('已停车步行','Parked bike — walking'))
+};
 roam.onclick=()=>{
  setWalking(false);const on=!!st.free;leaveExtra();
  if(!on){viewer.movePlayer(st,0,0);tell(matchMedia('(pointer:coarse),(max-width:740px)').matches?tr('自由走 · 拖动转向，按方向键移动','Drag to turn · Tap arrows to move'):tr('自由走 · 拖动转向，W A S D 移动','Drag to turn · W A S D to move'))}
@@ -474,6 +509,7 @@ roam.onclick=()=>{
 };
 experience.onclick=()=>{
  setWalking(false);
+ if(st.special&&campNext()){campStep();updateMapUI();progress();return}
  if(st.special){leaveExtra();updateMapUI();progress();return}
  leaveExtra();st.prior={s:st.s,t:st.t,side:st.side,yaw:st.yaw,pitch:st.pitch,zoom:st.zoom,hr:st.hr,clockSpeed:st.clockSpeed,weather:st.weather};
  st.yaw=0;st.pitch=.041;st.zoom=1;st.side=0;st.special=true;st.eventTime=0;st.clockSpeed=0;
@@ -486,6 +522,12 @@ experience.onclick=()=>{
  if(site===6){st.s=length*.71;st.hr=17.65}
  if(site===7)st.s=length;
  if(site===9){st.hr=23.5;st.weather=0;st.s=length*.83}
+ if(here().id==='panorama'){st.s=length;st.hr=14.6;st.weather=0;tell(tr('全景岭 2,133 m · 脚下是加里波第湖','Panorama Ridge 2,133 m · Garibaldi Lake below'))}
+ if(here().id==='porteau'){st.s=length*.8;st.hr=19.4;st.weather=0;viewer.area?.camp()?.set?.(0,st.t);tell(tr('营地已到，太阳快落山了','You reached camp. Sunset is close'))}
+ if(here().id==='brandywine'){st.s=length;st.hr=14.2;st.weather=0;tell(tr('白兰地瀑布 · 70 米玄武岩悬崖','Brandywine Falls · 70 m basalt gorge'))}
+ if(here().id==='chief'){st.s=length;st.hr=15.1;st.weather=0;tell(tr('酋长岩第一峰 · 俯瞰斯阔米什与豪湾','Stawamus Chief First Peak · Howe Sound below'))}
+ if(here().id==='wedge'){st.s=length*.82;st.hr=19.2;st.weather=0;viewer.area?.camp()?.set?.(0,st.t);tell(tr('楔山湖冰川营地 · 日落渐冷','Wedgemount Lake camp · Dusk is falling'))}
+ if(here().id==='wreck'){st.s=length*.48;st.hr=13.8;st.weather=0;tell(tr('惠斯勒火车残骸 · 森林彩绘车厢','Whistler Train Wreck · Forest mural boxcars'))}
  updateMapUI();progress()
 };
 all('[data-dir]').forEach(b=>{
@@ -565,6 +607,12 @@ function progress(){
 function updateTravel(s){
  st.s=clamp(s,0,length);
  if(st.s>=length&&walking){
+  if(st.bike&&bikeChain[site]!==undefined){
+   const next=bikeChain[site],keepW=st.weather,keepHr=st.hr;
+   setWalking(false);
+   travel(next).then(()=>{st.bike=true;st.weather=keepW;st.hr=keepHr;timeStep(0);weather();updateMapUI();tell(tr('已沿水岸骑至下一站','Rode along the waterfront to the next stop'))});
+   return;
+  }
   setWalking(false);tell(tr('已到本段终点 · 再次播放可从头出发','End of trail · Play to restart'))
  }
  progress()
@@ -618,7 +666,7 @@ document.addEventListener('keydown',e=>{
  keys.add(e.code);
  if(e.code==='Space')setWalking(!walking);
  if(['KeyW','KeyS','ArrowUp','ArrowDown'].includes(e.code))setWalking(false);
- if(e.code==='KeyM')picker();if(e.code==='KeyF'&&st.mode==='b')roam.click();if(e.code==='KeyR')$('#reset').click();
+ if(e.code==='KeyM')picker();if(e.code==='KeyF'&&st.mode==='b')roam.click();if(e.code==='KeyB'&&st.mode==='b')bikeBtn.click();if(e.code==='KeyR')$('#reset').click();
  if(e.code==='KeyP')$('#shot').click();
  if(e.code==='Escape')rateList(false);
  if(e.code==='Digit2')setMode('b');if(e.code==='Digit4')setMode('map')
@@ -632,10 +680,11 @@ function tick(ts){
   let f=Number(keys.has('KeyW')||keys.has('ArrowUp')||walking)-Number(keys.has('KeyS')||keys.has('ArrowDown'));
   let side=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
   const prev=st.free,oldS=st.s,oldSide=st.side;
-  if(st.free){if(f||side){let k=1.4*dt*rate/Math.max(1,Math.hypot(f,side));viewer.movePlayer(st,k*f,k*side);heightUI()}}else if(!st.special){if(f)updateTravel(st.s+1.4*dt*rate*f);st.side=clamp(st.side+side*dt*1.6,-.65,.65)}
+  const mul=st.bike&&isBikeSite()?3.3:1;
+  if(st.free){if(f||side){let k=1.4*mul*dt*rate/Math.max(1,Math.hypot(f,side));viewer.movePlayer(st,k*f,k*side);heightUI()}}else if(!st.special){if(f)updateTravel(st.s+1.4*mul*dt*rate*f);st.side=clamp(st.side+side*dt*1.6,-.65,.65)}
   st[st.mode==='map'?'orbit':'yaw']+=dt*1.18*(Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')));
   const motion=st.free?Number(prev!==st.free):Number(oldS!==st.s||oldSide!==st.side);
-  movetime+=dt;st.pace=(motion?Math.sin(movetime*9.3)*.011:0);
+  movetime+=dt;st.pace=(motion?Math.sin(movetime*(st.bike?6.8:9.3))*(st.bike?.019:.011):0);
   st.t+=dt;st.eventTime+=dt;timeStep(dt);weather();
   viewer.render(st);frames++;if(soundOn)soundTick(motion);
   if(ts-moment>=710){$('#fps').textContent=Math.round(frames*1000/(ts-moment));frames=0;moment=ts}
