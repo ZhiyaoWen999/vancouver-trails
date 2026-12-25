@@ -23,7 +23,7 @@ await modal('travel');assert.equal(await p.locator('.choice img').count(),10);aw
     assert.ok(centers.every(Boolean),'Inaccessible pin '+JSON.stringify(centers))
  };
  await checkMap();await snap('menu2');
- await p.click('[data-extent="1"]');await p.click('#atlasLanguage');
+ assert.equal(await p.getAttribute('html','lang'),'en');assert.equal(await p.title(),'Vancouver Trails');await p.click('[data-extent="1"]');
  assert.equal(await p.getAttribute('html','lang'),'en');assert.equal(await p.getAttribute('[data-extent="1"]','aria-pressed'),'true');
  await snap('atlas-english');await p.click('[data-extent="2"]');await p.click('[data-pin="8"]');await p.waitForSelector('#loading',{state:'hidden'});
  assert.equal(await p.textContent('#sceneTitle'),'Joffre Lakes');await go(.42);const startAt=await p.textContent('#meters');

@@ -45,8 +45,8 @@ const selector=$('#travel'),experience=$('#experience'),roam=$('#free');
 const ppt=$('#precip'),ctx=ppt.getContext('2d');
 // Interface language is independent of all simulation and camera state.
 const languageKey='vancouver-trails.language';
-let language='zh';
-try{if(localStorage.getItem(languageKey)==='en')language='en'}catch{}
+let language='en';
+try{if(localStorage.getItem(languageKey)==='zh')language='zh'}catch{}
 const tr=(zh,en)=>language==='en'?en:zh;
 // Audio unlocks on a purposeful gesture. An explicit mute survives travel, restart
 // and reload. The volume changes the application's output only.
