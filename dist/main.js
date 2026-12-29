@@ -47,9 +47,8 @@ const bikeChain={0:6,6:7,7:0};
 const isBikeSite=()=>['stanley','bay','market'].includes(here().id);
 const ppt=$('#precip'),ctx=ppt.getContext('2d');
 // Interface language is independent of all simulation and camera state.
-const languageKey='vancouver-trails.language';
+// Each new page starts in English. The language toggle applies to this session.
 let language='en';
-try{if(localStorage.getItem(languageKey)==='zh')language='zh'}catch{}
 const tr=(zh,en)=>language==='en'?en:zh;
 // Audio unlocks on a purposeful gesture. An explicit mute survives travel, restart
 // and reload. The volume changes the application's output only.
@@ -152,7 +151,8 @@ const englishPlaces={
  wedge:['Glacier alpine camp','Alpine camp','Garibaldi North'],
  wreck:['Cheakamus forest boxcars','Explore the boxcars','Whistler']
 };
-function placeLabel(d){return tr(d.zh,d.id==='stanley'?'Lions Gate Bridge':d.en)}
+const englishName=d=>d.id==='stanley'?'Lions Gate Bridge':d.en;
+function placeLabel(d){return tr(d.zh,englishName(d))}
 function placeArea(d){return tr(d.id==='stanley'?'斯坦利公园':d.area,englishPlaces[d.id][2])}
 function placeAction(d){return tr(d.action,englishPlaces[d.id][1])}
 function placePart(d){
@@ -169,8 +169,8 @@ function applyLanguage(){
  document.title=tr('温哥华徒步漫游','Vancouver Trails');
  $('.brand div').innerHTML=tr('温哥华<span>徒步漫游</span>','Vancouver<span>TRAILS</span>');
  $('#dialogLabel').textContent=tr(document.title,document.title.toUpperCase());
- $('#loading strong').textContent=document.title;
- $('#loading span').textContent=tr('正在载入实测地形…','Loading terrain…');
+ $('#loading strong').textContent='Vancouver Trails';
+ $('#loading span').textContent='Loading terrain…';
  $('#running span').textContent=tr('正在测试','Testing');
  $('#cancel').textContent=tr('取消','Cancel');
  $('#language').textContent=tr('EN','中文');
@@ -204,7 +204,6 @@ function applyLanguage(){
 $('#language').onclick=()=>{
  if(loading||testing)return;
  language=tr('en','zh');
- try{localStorage.setItem(languageKey,language)}catch{}
  applyLanguage()
 };
 function clockLabel(){
@@ -468,7 +467,7 @@ panel.addEventListener('close',()=>{if(dismissAtlas)dismissAtlas()});
 async function travel(i){
  if(loading||testing)return;
  loading=true;setWalking(false);keys.clear();panel.close();rateList(false);
- const p=places[i];$('#loading span').textContent=tr('正在前往','Traveling to ')+placeLabel(p)+'…';$('#loading').hidden=false;
+ const p=places[i];$('#loading span').textContent='Traveling to '+englishName(p)+'…';$('#loading').hidden=false;
  try{
   await raf();await raf();await viewer.switchTo(i);
   leaveExtra();site=i;length=p.len;st.bike=false;
@@ -741,7 +740,7 @@ function failed(message){$('#loading span').textContent=message}
 async function start(){
  try{
   viewer=makeViewer(canvas);size();window.addEventListener('resize',()=>{if(testing)stopTest=true;size()});
- }catch(e){console.error(e);failed(tr('当前浏览器未启用 WebGL 2。请在支持硬件加速的 Chrome 或 Edge 中打开。','WebGL 2 is unavailable. Open in Chrome or Edge with hardware acceleration enabled.'));return}
+ }catch(e){console.error(e);failed('WebGL 2 is unavailable. Open in Chrome or Edge with hardware acceleration enabled.');return}
  await viewer.create(localAssets);
  setMode('b');viewer.render(st);await raf();
  performance.mark('frameReady');
@@ -750,4 +749,5 @@ async function start(){
 
 }
 applyLanguage();
-start().catch(e=>{console.error(e);failed(tr('场景加载未完成，请刷新页面重试。','The scene failed to load. Refresh to try again.'))})
+start().catch(e=>{console.error(e);failed('The scene failed to load. Refresh to try again.')})
+

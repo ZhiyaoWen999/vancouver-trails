@@ -269,6 +269,7 @@ function plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,wat
     for(let i=0;i<(bay?475:view?540:930);i++){
       const s=r(0,L),side=i%2?1:-1,dx=width(s)+(i%4===1||i%4===2?r(.12,1.8):r(1.84,7.83));
       const [x,,z]=pos(s,side*dx),y=ground(x,z);
+      if(has('brandywine')&&z>1.05)continue;
       if(y<waterY+.27||roadDistance(x,z)<width(s)+.08)continue;
       if(has('lynn')&&y<119||has('light')&&y<4.2||has('grouse')&&abs(x)<13&&z>-7&&z<10)continue;
       if(bay&&(s>L*.73||r()<.55&&dx>3.5))continue;
@@ -373,3 +374,4 @@ function plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,wat
   // atlas alive between sites because its lifetime matches the common grain.
   return {dispose(){}}
 }
+

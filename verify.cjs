@@ -3,7 +3,15 @@ const fs=require('fs'), {chromium}=require('playwright');
 const b=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--no-first-run','--disable-background-timer-throttling']});
 try{
 const pg=await b.newPage({viewport:{width:1320,height:776},deviceScaleFactor:1});
-pg.on('console',m=>{if(m.type()!=='debug') console.log(m.text().slice(0,500))});pg.on('pageerror', err=>console.log('ERROR',err.message, err.stack?.slice(0,145)));const {pathToFileURL}=require('url'),path=require('path');let offline=pathToFileURL(path.resolve(process.argv[2] || 'Vancouver-Explorer.html')).href;let errors=[];pg.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text().slice(0,590))});pg.on('pageerror',err=>errors.push(err.message));pg.on("request",r=>{if(/^https?:/.test(r.url()))errors.push("External request: "+r.url().slice(0,80))});pg.on('requestfailed',rq=>errors.push(rq.url().slice(0,100)));await pg.goto(offline);await pg.waitForSelector('#loading',{state:'hidden',timeout:18000});
+pg.on('console',m=>{if(m.type()!=='debug') console.log(m.text().slice(0,500))});pg.on('pageerror', err=>console.log('ERROR',err.message, err.stack?.slice(0,145)));const {pathToFileURL}=require('url'),path=require('path');let offline=pathToFileURL(path.resolve(process.argv[2] || 'Vancouver-Explorer.html')).href;let errors=[];pg.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text().slice(0,590))});pg.on('pageerror',err=>errors.push(err.message));pg.on("request",r=>{if(/^https?:/.test(r.url()))errors.push("External request: "+r.url().slice(0,80))});pg.on('requestfailed',rq=>errors.push(rq.url().slice(0,100)));await pg.addInitScript(()=>{
+  // Simulate a returning visitor who used Chinese on a previous build.
+  localStorage.setItem('vancouver-trails.language','zh');
+  window.transitions=[];
+  new MutationObserver(records=>{
+    for(const r of records)if(r.target.id==='loading'&&!r.target.hidden)
+      window.transitions.push(r.target.textContent.trim());
+  }).observe(document,{subtree:true,attributes:true,attributeFilter:['hidden']});
+});await pg.goto(offline);await pg.waitForSelector('#loading',{state:'hidden',timeout:18000});
 const p=pg;p.setDefaultTimeout(7000); const wait=ms=>p.waitForTimeout(ms);
 const shot=async id=>{const saving=p.waitForEvent('download');await p.click('#shot');await(await saving).saveAs(id+'.jpg')};
 async function jump(i){await p.click('#travel');await p.click('[data-go="'+i+'"]');await p.waitForSelector('#loading',{state:'hidden'});await wait(130);console.log(i,await p.textContent('#sceneTitle'),await p.textContent('#high'),await p.textContent('#idx'))}
@@ -84,5 +92,9 @@ if(process.env.TRAIL_BENCH==='yes'){
  await modal('perf');await p.click('#launch');await p.waitForSelector('#running',{state:'hidden',timeout:55000});await wait(200);
  assert.equal(await p.locator('#dialogBody th').count(),2);assert.match(await p.innerText('#dialogBody table'),/\d+ FPS/);console.log('bench',await p.textContent('#dialogBody table'));
 }
+const waits=await p.evaluate(()=>window.transitions);
+assert.ok(waits.length>=16&&waits.every(s=>s.startsWith('Vancouver TrailsTraveling to ')&&!/[\u4e00-\u9fff]/.test(s)),JSON.stringify(waits));
+assert.equal(new Set(waits).size,16);
 assert.deepEqual(errors,[]);console.log('PASS');
 console.log("errors",errors.slice(0,4));}finally{await b.close()}})().catch(e=>{console.error(e.message?.slice(0,640));process.exit(1)});
+

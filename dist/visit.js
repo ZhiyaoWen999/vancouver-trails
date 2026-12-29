@@ -70,6 +70,7 @@ function enrichSite({d,decor,U,pos,basePath,width,head,L,ground,waterY,spanStart
    const s=R(.7,L-.65),side=rand()<.5?1:-1,w=width(s),f=R(0,1);
    const off=side*(w+pow(f,1.6)*(ridge?5.6:3.5)+.025);
    let [x,,z]=pos(s,off),y=g(x,z);
+   if(is('brandywine')&&z>1.1)continue;
    if(y<waterY+.09||!Number.isFinite(y)||roadDistance(x,z)<w*.94)continue;
    if(is('wedge')&&Math.hypot(x+44,z-205)<10)continue;
    const h=R(.18,.54)*(.44+.95*noise(x*.37,z*.38));
@@ -143,6 +144,7 @@ function enrichSite({d,decor,U,pos,basePath,width,head,L,ground,waterY,spanStart
  if(is('wreck','joffre','bay','brandywine')){
   for(let i=0;i<17;i++){
    const s=R(2,L-1),w=pick([-1,1])*(width(s)+R(1.27,5.11)),p=pos(s,w),r=R(.047,.16),l=R(.62,1.89),end=pos(min(L,s+l),w+R(-.59,.59));
+   if(is('brandywine')&&Math.max(p[2],end[2])>1)continue;
    p[1]=g(p[0],p[2])+r*.43;end[1]=g(end[0],end[2])+r*.41;
    if(min(p[1],end[1])<waterY+.1)continue;
    cedar.rod(p,end,r,is('bay','joffre')?0xa3876b:0x513d2c,r*.83,9,true);
@@ -185,9 +187,21 @@ async function visit(d,U,gl){
   }
   return w>.025?d.offset+sum/(d.quant*w):NaN
  }
+ // Grade the two lanes on a common longitudinal profile. Only the display
+ // mesh changes here. Raw survey samples remain available via at().
+ const avenue=has('bay')?Array.from({length:89},(_,i)=>{
+   const z=i*3-192;
+   const level=q=>{const h=at(50,q);return Number.isFinite(h)?h:waterY;};
+   return (level(z-4)+2*level(z)+level(z+4))*.25-.13;
+ }):null;
  const ground=(x,z)=>{
   const h=at(x,z);
   if(Number.isFinite(h)){
+    if(avenue&&x>41&&x<60&&z>-186&&z<64){
+      const t=(z+192)/3,j=Math.floor(t),y=mix(avenue[j],avenue[j+1],t-j);
+      const blend=ease(41,45,x)*(1-ease(56,60,x))*ease(-186,-171,z)*(1-ease(49,64,z));
+      return mix(h,y,blend);
+    }
     if(has('wedge')){
      const distToPad=Math.hypot((x+45)/1.42,z-206);
      if(distToPad<11)return mix(at(-45,206),h,ease(5.38,11,distToPad));
@@ -468,7 +482,7 @@ async function visit(d,U,gl){
   if(has('lake')&&x> -87&&z<48&&z> -66)return false;
   if(has('panorama')&&y>1880)return false;
   if(has('porteau')&&(roadDistance(x,z)<11||x<14&&z> -40&&z<30))return false;
-  if(has('brandywine')&&z>3&&z<134&&(Math.hypot(x-6,z-72)<56||(z<72&&Math.abs(x-6)<48)))return false;
+  if(has('brandywine')&&z>2&&z<155&&Math.hypot(x-5,Math.max(0,z-64))<84)return false;
   if(has('chief')&&(x<10&&Math.abs(z)<30||y<450))return false;
   if(has('wedge')&&(y>1910||Math.hypot(x+44,z-205)<24))return false;
   if(has('wreck')&&(roadDistance(x,z)<7.5))return false;
@@ -491,6 +505,8 @@ async function visit(d,U,gl){
   for(let i=0;i<187;i++){
    const x=cx+R(-w,w),z=cz+R(-.38,.38)*w;
    const h=R(11,85)*scale,b=R(8,26)*scale,color=pick([0x6e8899,0x536d78,0x7c9289,0xb1afa4,0x94aab0,0x788388]);
+   // Leave the west-facing frontage clear for the detailed street block.
+   if(has('bay')&&cx===315&&x-b*.5<129)continue;
    towers.push({x,z,h,b,scale,y0,color});hold(x,y0+h*.5,z,b,h,b*.8,color);
    for(let a=2;a<h/scale;a+=5)hold(x,y0+a*scale,z,b+.15*scale,scale*.94,b*.8+.1*scale,0xbcd4d2)
   }
@@ -770,7 +786,7 @@ async function visit(d,U,gl){
   if(has('joffre'))steer(2.98,.49+.49*ease(.42,.97,u));
   if(has('panorama'))steer(-2.46,.42+.56*ease(.25,.92,u));
   if(has('porteau'))steer(-1.57,.3+.6*ease(.55,1,u));
-  if(has('brandywine'))steer(3.02,.35+.6*ease(.35,.95,u));
+  if(has('brandywine'))steer(3.22,.35+.65*ease(.35,.95,u));
   if(has('chief'))steer(-2.1,.4+.58*ease(.3,.95,u));
   if(has('wedge'))steer(2.77,.12+.82*ease(.57,.98,u));
   if(has('wreck'))steer(1.1,.25+.4*ease(.2,.8,u));
@@ -785,6 +801,7 @@ async function visit(d,U,gl){
   if(has('bay'))pitch+=.138*ease(.69,.99,u);
   if(has('grouse'))pitch-=.14*ease(.7,1,u);
   if(has('lynn')&&s>spanStart&&s<spanEnd)eye.x+=.046*sin(st.t*2.18);
+  if(has('brandywine')&&!st.free){const approach=ease(.88,1,u);eye.z+=2.93*approach;eye.y+=.28*approach;pitch-=.297*approach}
   const look=(a,b,c)=>{let dx=a-eye.x,dz=c-eye.z;yaw=atan2(dx,-dz);pitch=atan2(b-eye.y,Math.hypot(dx,dz))};
   if(st.special){
    if(has('lynn')){eye.set(...pos(L*.5,-1.03,1.93));look(-20,96,-22);pitch+=.068+.086*sin(t*.4)}
@@ -826,3 +843,5 @@ async function visit(d,U,gl){
    for(let g of [scene,basicMap?.mscene])g?.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
  }}
 }
+
+
