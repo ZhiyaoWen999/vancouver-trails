@@ -35,7 +35,13 @@ const keys=new Set(),pointers=new Map(),tasks={};
 const raf=()=>new Promise(ok=>requestAnimationFrame(ok));
 function tell(s){clearTimeout(toastTimer);toast.textContent=s;toast.hidden=false;toastTimer=setTimeout(()=>toast.hidden=true,2250)}
 function size(){
- const w=innerWidth,h=innerHeight,px=Math.min(1.85,devicePixelRatio,Math.sqrt(2380000/(w*h)));
+ // Supersample low-DPI screens. Bound the HDR and multisample allocations
+ // separately on low-memory devices, including when rotating a phone.
+ const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight);
+ const small=navigator.deviceMemory<=4;
+ const budget=small?2600000:4200000;
+ const px=Math.min(2.5,Math.max(small?1.1:1.35,devicePixelRatio),Math.sqrt(budget/(w*h)),
+   viewer.gl.capabilities.maxTextureSize/Math.max(w,h));
  viewer.resize(w,h,px)
 }
 let length=160,site=0,loading=false;
@@ -149,6 +155,9 @@ const englishPlaces={
  brandywine:['Basalt gorge lookout','Watch the falls','South of Whistler'],
  chief:['First Peak granite summit','Look over Howe Sound','Squamish'],
  wedge:['Glacier alpine camp','Alpine camp','Garibaldi North'],
+ whiterock:['Semiahmoo Bay','Lift crab trap','White Rock'],
+ golden:['North Beach · Alouette Lake','Lakeside camp','Maple Ridge'],
+ steveston:['Village & fish market','Harbour view','Richmond'],
  wreck:['Cheakamus forest boxcars','Explore the boxcars','Whistler']
 };
 const englishName=d=>d.id==='stanley'?'Lions Gate Bridge':d.en;
@@ -233,9 +242,10 @@ function weather(){
  if(snow)ctx.fill();else ctx.stroke()
 }
 function campNext(){
- const id=here().id;if((id!=='porteau'&&id!=='wedge')||!st.special)return '';
+ const id=here().id;if(!st.special||!['porteau','wedge','golden'].includes(id))return '';
  const c=viewer.area?.camp?.();if(!c||!c.max)return '';
  const n=c.stage()+1;if(n>c.max)return '';
+ if(id==='golden')return [null,tr('搭帐篷','Pitch tent'),tr('点亮营灯','Light lantern'),tr('收好食物','Secure food'),tr('去湖边看日出','Dawn at the lake')][n]||'';
  if(id==='wedge')return [null,tr('搭高山帐篷','Pitch alpine tent'),tr('点高山炉','Light camp stove'),tr('存食物进木屋','Store food cache'),tr('睡到日照金山','Sleep till alpenglow')][n]||'';
  return [null,tr('搭帐篷','Pitch tent'),tr('生营火','Light campfire'),tr('挂熊袋','Hang food bag'),tr('睡到日出','Sleep till sunrise')][n]||''
 }
@@ -243,9 +253,14 @@ function campStep(){
  const c=viewer.area?.camp?.();if(!c)return;
  const n=c.stage()+1;if(n>c.max)return;
  const wedge=here().id==='wedge';
- const m=wedge
+ const m=here().id==='golden'?[null,
+  [18.74,'帐篷搭好了，林间天色渐暗','Tent pitched under the firs'],
+  [19.62,'营灯亮了，桌上还有一杯热茶','The lantern is lit. Tea is ready'],
+  [20.62,'食物和有气味的物品已收好','Food and scented items secured'],
+  [5.81,'天亮了，沿着小径来到阿卢埃特湖','First light on Alouette Lake']][n]:wedge
   ?[null,[19.7,'高山帐篷已扎稳，冰川风渐起','Alpine tent pitched against glacier wind'],[21.1,'高山炉点燃热茶；高山禁明火','Stove lit for tea—no open alpine fires'],[22.0,'食物已锁进木屋，防鼠防熊','Food cached safely inside the hut'],[5.65,'日照金山，楔山峰亮起来了','Alpenglow lights up Wedge Mountain']][n]
   :[null,[19.6,'帐篷搭好了，今晚有个温暖的小窝','Tent pitched. A cozy home tonight!'],[21.3,'营火点起来了，记得遵守 BC 省禁火令','Campfire lit. Always check BC fire bans'],[22.2,'食物挂高了，远离黑熊','Food hung high, away from bears'],[5.5,'一夜好眠，豪湾的日出来了','Good morning. Sunrise over Howe Sound']][n];
+ if(here().id==='golden'&&n===4)st.s=length;
  st.hr=m[0];st.clockSpeed=n===4?300:0;c.set(n,st.t);tell(tr(m[1],m[2]))
 }
 function leaveExtra(){
@@ -303,7 +318,8 @@ function picker(saved){
  const langBtn=document.createElement('button');langBtn.id='atlasLanguage';langBtn.textContent=tr('EN','中文');
  langBtn.setAttribute('aria-label',tr('切换到英文','Switch to Chinese'));
  $('#close').before(langBtn);
- const pin=i=>'<button type="button" data-pin="'+i+'" aria-label="'+tr('前往','Travel to ')+name(i)+'" aria-current="'+(i===site?'location':'false')+'"><b>'+id(i)+'</b><span>'+name(i)+'</span></button>';
+ const pinName=i=>places[i].id==='steveston'?tr('渔人码头','Steveston'):name(i);
+ const pin=i=>'<button type="button" data-pin="'+i+'" aria-label="'+tr('前往','Travel to ')+name(i)+'" aria-current="'+(i===site?'location':'false')+'"><b>'+id(i)+'</b><span>'+pinName(i)+'</span></button>';
  const row=(d,i)=>'<button type="button" class="choice" data-go="'+i+'" aria-current="'+(i===site?'location':'false')+'"><span class="spot"><img src="'+thumbs[i]+'" alt=""><b>'+id(i)+'</b></span><span class="desc"><strong>'+name(i)+'</strong><em>'+Math.round(d.len)+' m · '+placeAction(d)+'</em></span><span class="apart">'+dist(i)+'</span></button>';
  show('<div class="atlasShell"><div id="mapCard" aria-label="'+tr('区域地形与地点','Regional relief and locations')+'"><canvas id="travelMap"></canvas><div id="pins">'+places.map((p,i)=>pin(i)).join('')+'</div><nav id="extent">'+[tr('全境','All'),tr('温哥华','Vancouver'),tr('湖区','Lakes')].map((name,i)=>'<button data-extent="'+i+'">'+name+'</button>').join('')+'</nav><div id="mapZoom">'+btn('plus','+',tr('放大','Zoom in'))+btn('minus','−',tr('缩小','Zoom out'))+btn('where','◎',tr('回到当前地点','Center on your location'))+'</div><div id="northRose" aria-hidden="true">N<svg viewBox="0 0 22 24"><path d="M11 0 21 23 11 18 1 23Z" fill="#153e3a"/><path d="M11 0V18L1 23Z" fill="#f1a754"/></svg></div><div id="mapFoot"><span id="mapScale"></span><span>Copernicus DEM · GLO-30</span></div></div><article id="directory"><div class="mapHeading"><b>'+tr('温哥华与周边','Vancouver & beyond')+'</b><small>'+hints+'</small></div><div class="choices">'+places.map(row).join('')+'</div></article></div>');
  const node=$('#mapCard'),cv=$('#travelMap'),g=cv.getContext('2d'),pins=all('[data-pin]'),rows=all('[data-go]'),controls=all('[data-extent]');
@@ -319,8 +335,8 @@ function picker(saved){
  function goPreset(n){
    preset=n;
    const set=(lon,lat,zoom)=>{cx=toX(lon);cy=toY(lat);k=zoom};
-   if(n===0)set(-123.0,49.813,Math.max(fit,Math.min(h/158,w/86)));
-   if(n===1)set(-123.10,49.329,Math.min(w/34,h/21));
+   if(n===0)set(-123.0,49.698,Math.max(fit,Math.min(h/159,w/86)));
+   if(n===1)set(-123.04,49.221,Math.min(w/48,h/52));
    if(n===2)set(-122.78,50.154,Math.min(w/68,h/78));
    if(n===3)set(here().lon,here().lat,Math.max(k,Math.min(w,h)/13));
    clampCenter();draw()
@@ -358,7 +374,6 @@ function picker(saved){
   }
   const points=places.map(d=>proj(d.lon,d.lat)),compact=w<438||h<423;
   const mark=hi<0?site:hi;
-  const nudge=compact?35:38;
   const labels=[[-123.122,49.7,'斯阔米什','Squamish'],[-122.96,50.116,'惠斯勒','Whistler'],[-122.807,50.319,'彭伯顿','Pemberton'],[-123.115,49.245,'温哥华','Vancouver'],[-123.315,49.384,'豪湾','Howe Sound'],[-123.023,49.454,'北岸山脉','North Shore Mountains'],[-123.256,49.281,'英吉利湾','English Bay'],[-122.966,49.235,'本拿比','Burnaby'],[-123.45,49.43,'鲍恩岛','Bowen Island']];
   for(let j=0;j<labels.length;j++){
    if(k<11&&j>=3||k>=11&&j===6)continue;
@@ -368,52 +383,75 @@ function picker(saved){
   if(hi!==site&&hi>=0){
    g.save();g.setLineDash([5,6]);line(...points[site],...points[hi],'#9a421a',2,true);g.restore()
   }
-  const rowsL=[4,5,0,6],rowsR=[3,1,2,7];
-  let center=proj(-123.105,49.33),stack=k<Math.max(w/32,12),occupied=[];
+  // Keep the dense Vancouver cluster in fixed rows. Reserve its labels
+  // and the actual toolbar bounds before placing the outlying destinations.
+  // Hovering should highlight a pin without moving a target under the pointer.
+  const left=[4,5,0,6,16],right=[3,1,2,7,17];
+  const stack=k<Math.max(w/32,12),center=proj(-123.105,49.33);
+  const numbered=h<394||w<330;
+  const gap=numbered?31:compact?32:38;
+  const first=clamp(center[1]-gap*2.12,52,h-gap*5-30);
+  const shift=Math.min(w*.29,Math.max(w*.11,10.7*k+6));
+  const rect=node.getBoundingClientRect();
+  const occupied=['#extent','#northRose','#mapZoom','#mapFoot'].map(selector=>{
+   const r=$(selector).getBoundingClientRect();
+   const inset=selector==='#mapFoot'?16:0;
+   return [r.left-rect.left,r.top-rect.top+inset,r.width,r.height-inset]
+  });
   const anchors=[];
-  const pickOrder=[mark,site,8,9,10,11,12,13,14,15,4,3,5,2,1,6,7,0].filter((v,i,l)=>l.indexOf(v)===i);
-  for(const i of pickOrder){
-    const [x,y]=points[i],el=pins[i],lit=i===mark;
-    const off=x< -3||y< -3||x>w+3||y>h+3;
-    el.hidden=off;el.classList.toggle('hot',lit);rows[i].classList.toggle('hot',lit);
-    if(off)continue;
-    let L=rowsL.includes(i),sign=L?-1:1;
-    el.classList.toggle('west',L);
-    const isSmall=(w<460&&k>10&&!lit&&k<23)||(h<315||w<325)&&!lit;
-    el.classList.toggle('tiny',isSmall);
+  const cluster=stack?[...left,...right]:[];
+  const order=cluster.concat(places.map((_,i)=>i).filter(i=>!cluster.includes(i))
+   .sort((a,b)=>points[b][0]-points[a][0]));
+  const intersects=([x,y,u,v],[a,b,c,d])=>x<a+c+4&&x+u+4>a&&y<b+d+4&&y+v+4>b;
+  for(const i of order){
+   const [x,y]=points[i],el=pins[i],lit=i===mark;
+   const off=x< -3||y< -3||x>w+3||y>h+3;
+   el.hidden=off;el.classList.toggle('hot',lit);rows[i].classList.toggle('hot',lit);
+   if(off)continue;
+   const row=cluster.includes(i),west=row?left.includes(i):x<w/2;
+   el.classList.toggle('west',west);
+   const place=tiny=>{
+    el.classList.toggle('tiny',tiny);
     const pw=el.offsetWidth,ph=el.offsetHeight;
-    const bx=a=>clamp(a,7,w-pw-7),by=b=>clamp(b,7,h-ph-7);
-    const pos=(a,b)=>[bx(a),by(b),pw,ph];
-    let box;
-    if(i<8&&stack){
-     const j=(L?rowsL:rowsR).indexOf(i);
-     const gap=Math.min(nudge,(h-96)/4);
-     const yy=clamp(center[1]-gap*1.66,55,h-4*gap-34);
-     const span=Math.min(w*.29,Math.max(w*.135,11.8*k+8));
-     box=pos(center[0]+sign*span-(L?pw:0),yy+j*gap);
-    }else{
-     const preferX=x>w/2?-1:1;
-     const candidates=[];
-     for(const dx of [preferX,-preferX])for(const dy of [0,-35,35,-65,65,-93,93]){
-       candidates.push(pos(x+dx*12-(dx<0?pw:0),y-ph/2+dy))
-     }
-     const score=([a,b,c,d])=>{
-       let value=Math.hypot(a+c/2-x,b+d/2-y);
-       if(b<57&&a<270||a+c>w-55&&b>h-160||b+d>h-33||a+c>w-54&&b<64)value+=300;
-       for(let [p,q,u,v] of occupied)if(a<p+u+3&&a+c+3>p&&b<q+v+4&&b+d+4>q)value+=650;
-       for(let [m,n] of points)if(m>=a-3&&m<=a+c+3&&n>=b-3&&n<=b+d+3)value+=130;
-       return value
-     };
-     box=candidates.sort((a,b)=>score(a)-score(b))[0]
+    const pos=(a,b)=>[clamp(a,7,w-pw-7),clamp(b,7,h-ph-7),pw,ph];
+    let best=null,min=Infinity;
+    const choose=(a,b,penalty=0)=>{
+     const box=pos(a,b);
+     if(occupied.some(r=>intersects(r,box)))return;
+     const [u,v]=box;
+     let score=penalty+Math.abs(u-a)*.1+Math.abs(v-b)*.1;
+     for(const [mx,my] of points)if(mx>=u-3&&mx<=u+pw+3&&my>=v-3&&my<=v+ph+3)score+=60;
+     if(score<min){min=score;best=box}
+    };
+    if(row){
+     const a=center[0]+(west?-shift-pw:shift),b=first+(west?left:right).indexOf(i)*gap;
+     for(let j=0;j<=76;j+=4)choose(a+(west?j:-j),b,j);
+     if(best)return best
     }
-    occupied.push(box);
-    let [a,b]=box;
-    if(b+ph>h-150&&a+pw>w-43&&a>w*.5)a=w-45-pw;
-    if(b<56&&a+pw>w-52)a=w-53-pw;
-    el.style.left=a+'px';el.style.top=b+'px';
-    el.style.zIndex=lit?3:1;
-    const X=clamp(x,a+10,a+pw-10),Y=b+ph*.5;
-    line(x,y,X,Y,lit?'#9a4a1b':'#194841',lit?2:1.2,true);anchors.push([x,y,i])
+    if(stack&&places[i].id==='golden')choose(w-pw-9,first-gap,12);
+    if(stack&&places[i].id==='porteau')choose(w*.5-pw*.47,first-gap,12);
+    for(const sign of [west?-1:1,west?1:-1]){
+     for(let j=0;j<=6;j++){
+      const dy=(j%2?1:-1)*Math.ceil(j/2)*(ph+6);
+      choose(x+sign*12-(sign<0?pw:0),y-ph/2+dy,Math.abs(dy)+((sign<0)===west?0:9))
+     }
+    }
+    if(!best&&!tiny){
+     for(let dy=-3;dy<=3;dy++)for(let dx=-2;dx<=2;dx++){
+      choose(x-pw/2+dx*25,y-ph/2+dy*(ph+6),Math.hypot(dx*25,dy*ph))
+     }
+    }
+    if(!best&&tiny){
+     for(let b=7;b<h-ph;b+=8)for(let a=7;a<w-pw;a+=8)choose(a,b,Math.hypot(a+pw/2-x,b+ph/2-y))
+    }
+    return best
+   };
+   const box=(!numbered&&place(false))||place(true)||[7,7,26,26];
+   occupied.push(box);
+   const [a,b,pw,ph]=box;
+   el.style.left=a+'px';el.style.top=b+'px';el.style.zIndex=lit?3:1;
+   line(x,y,clamp(x,a+10,a+pw-10),b+ph*.5,lit?'#9a4a1b':'#194841',lit?2:1.2,true);
+   anchors.push([x,y,i])
   }
   for(let [x,y,i] of anchors.reverse()){
    if(i===site)dot(x,y,9,'rgba(255,186,47,.45)');
@@ -464,6 +502,14 @@ function picker(saved){
 }
 selector.onclick=()=>picker();
 panel.addEventListener('close',()=>{if(dismissAtlas)dismissAtlas()});
+// A link such as #golden names a place, never a camera or an external asset.
+function linkedSite(){
+ return location.hash?places.findIndex(p=>p.id===location.hash.slice(1)):0
+}
+window.addEventListener('hashchange',()=>{
+ const next=linkedSite();
+ if(started&&next>=0&&next!==site)travel(next)
+});
 async function travel(i){
  if(loading||testing)return;
  loading=true;setWalking(false);keys.clear();panel.close();rateList(false);
@@ -474,6 +520,10 @@ async function travel(i){
   Object.assign(st,pose(),terrainPose(),{t:0,eventTime:0,mode:'b'});
   path.step='any';path.max=String(length);$('.readout small').textContent=' / '+Math.round(length)+' m';
   setMode('b');progress();weather();viewer.render(st);
+  if(started&&/^https?:$/.test(location.protocol)){
+   // Let a copied address reopen this stop without creating a history entry per hop.
+   try{history.replaceState(history.state,'',location.href.split('#')[0]+(i?'#'+p.id:''))}catch{}
+  }
   last=moment=performance.now();frames=0;
  }catch(e){console.error(e);tell(tr('地点加载失败，请检查浏览器是否支持 WebGL 2 和流式解压','Loading failed. Check WebGL 2 and decompression support.'))}
  finally{loading=false;$('#loading').hidden=true}
@@ -522,10 +572,17 @@ experience.onclick=()=>{
  if(site===7)st.s=length;
  if(site===9){st.hr=23.5;st.weather=0;st.s=length*.83}
  if(here().id==='panorama'){st.s=length;st.hr=14.6;st.weather=0;tell(tr('全景岭 2,133 m · 脚下是加里波第湖','Panorama Ridge 2,133 m · Garibaldi Lake below'))}
+ if(here().id==='golden'){
+  st.s=0;st.hr=17.38;st.weather=0;
+  viewer.area?.camp()?.set?.(0,st.t);
+  tell(tr('北滩营地 · 在林间空地搭帐篷','North Beach · Pitch your tent in the clearing'))
+ }
  if(here().id==='porteau'){st.s=length*.8;st.hr=19.4;st.weather=0;viewer.area?.camp()?.set?.(0,st.t);tell(tr('营地已到，太阳快落山了','You reached camp. Sunset is close'))}
  if(here().id==='brandywine'){st.s=length;st.hr=14.2;st.weather=0;tell(tr('白兰地瀑布 · 70 米玄武岩悬崖','Brandywine Falls · 70 m basalt gorge'))}
  if(here().id==='chief'){st.s=length;st.hr=15.1;st.weather=0;tell(tr('酋长岩第一峰 · 俯瞰斯阔米什与豪湾','Stawamus Chief First Peak · Howe Sound below'))}
  if(here().id==='wedge'){st.s=length*.82;st.hr=19.2;st.weather=0;viewer.area?.camp()?.set?.(0,st.t);tell(tr('楔山湖冰川营地 · 日落渐冷','Wedgemount Lake camp · Dusk is falling'))}
+ if(here().id==='whiterock'){st.s=length-3;st.weather=0;tell(tr('珍宝蟹 · 模拟提笼后放回海中','Dungeness crab · Simulated catch and release'))}
+ if(here().id==='steveston'){st.s=length*.74;st.hr=17;st.weather=0}
  if(here().id==='wreck'){st.s=length*.48;st.hr=13.8;st.weather=0;tell(tr('惠斯勒火车残骸 · 森林彩绘车厢','Whistler Train Wreck · Forest mural boxcars'))}
  updateMapUI();progress()
 };
@@ -557,7 +614,7 @@ function moreInfo(){
  '<p>LidarBC · 2025-08-26 · 092G035_1_2_1 / 092G035_1_2_3 · DEM + DSM · NAD83(CSRS) / UTM 10N · CGVD2013</p>'+`<p><a href="https://lidar.gov.bc.ca/" target="_blank" rel="noopener">LidarBC</a>　<a href="https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services/LiDAR_BC_S3_Public/FeatureServer/5" target="_blank" rel="noopener">${tr("DEM 索引","DEM index")}</a>　<a href="https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services/LiDAR_BC_S3_Public/FeatureServer/1" target="_blank" rel="noopener">${tr("DSM 索引","DSM index")}</a>　<a href="https://cscehistory.ca/national/lions-gate-bridge-vancouver-british-columbia/" target="_blank" rel="noopener">${tr("桥梁资料","Bridge history")}</a></p>
 `;
  const note=tr('路线由测绘地形拟合或手工选点。远山与材质部分使用生成图像。吊桥、栈道、地标、动植物、船只和活动为模拟。空白区以水面及局部模拟岸线表现。仅供体验，请勿用于导航。','Routes are fitted to the terrain or sketched by hand. Some distant scenery and textures use generated imagery. Bridges, docks, landmarks, wildlife, vegetation, boats and activities are simulated. Water and modelled shorelines fill data gaps. For exploration only. Do not use for navigation.');
- show('<h2>'+label+'</h2><p>'+route+'</p><table><tbody>'+keys.map(([a,b])=>'<tr><td>'+a+'</td><td>'+b+'</td></tr>').join('')+'</tbody></table><p>'+instructions+'</p><p>'+mapHelp+'</p>'+seawall+'<p>'+origin+'</p><p>'+details+'</p>'+(d.file?'<small>'+d.file+'</small>':'')+'<p>'+note+'</p><details><summary>'+tr('数据来源与许可','Sources and licences')+'</summary><p><a href="https://lidar.gov.bc.ca/" target="_blank" rel="noopener">LidarBC</a>　<a href="https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM" target="_blank" rel="noopener">Copernicus</a></p><small>Contains information licensed under the Open Government License – British Columbia.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.</small><p><a href="./vendor/LICENSE" target="_blank" rel="noopener">Three.js</a></p></details>')
+ show('<h2>'+label+'</h2><p>'+route+'</p><table><tbody>'+keys.map(([a,b])=>'<tr><td>'+a+'</td><td>'+b+'</td></tr>').join('')+'</tbody></table><p>'+instructions+'</p><p>'+mapHelp+'</p>'+seawall+'<p>'+origin+'</p><p>'+details+'</p>'+(d.file?'<small>'+d.file+'</small>':'')+'<p>'+note+'</p><details><summary>'+tr('数据来源与许可','Sources and licences')+'</summary><p><a href="https://lidar.gov.bc.ca/" target="_blank" rel="noopener">LidarBC</a>　<a href="https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM" target="_blank" rel="noopener">Copernicus</a></p><small>Contains information licensed under the Open Government License – British Columbia.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.<br>Contains modified Copernicus Sentinel data (2024).<br>Poly Haven · CC0 textures and rock scans.</small><p><a href="./vendor/LICENSE" target="_blank" rel="noopener">Three.js</a></p></details>')
 }
 
 function setMode(m){
@@ -578,7 +635,7 @@ function refreshPlayLabel(){
 }
 function heightUI(){
  if(st.special){$('#high').textContent=placeAction(here());$('#inland').textContent=tr('模拟体验','Simulation');return}
- if(site){const d=here(),H=st.free?st.free[1]:viewer.area?.height(st.s);$('#high').textContent=(d.coarse?tr('地表约 ','Surface ≈ '):st.free?tr('地面约 ','Ground ≈ '):d.id==="lynn"||d.id==="market"?tr('模拟路面 ','Deck ≈ '):tr('步道约 ','Trail ≈ '))+(Number.isFinite(H)?H.toFixed(d.coarse?0:1):'—')+' m';$('#inland').textContent=tr('源网格 '+d.res,placeResolution(d)+' grid');return}
+ if(site){const d=here(),H=st.free?st.free[1]:viewer.area?.height(st.s);$('#high').textContent=(d.coarse?tr('地表约 ','Surface ≈ '):st.free?tr('地面约 ','Ground ≈ '):d.id==="lynn"||d.id==="market"||d.id==="steveston"||d.id==="whiterock"?tr('模拟路面 ','Deck ≈ '):tr('步道约 ','Trail ≈ '))+(Number.isFinite(H)?H.toFixed(d.coarse?0:1):'—')+' m';$('#inland').textContent=tr('源网格 '+d.res,placeResolution(d)+' grid');return}
  if(st.free){$('#high').textContent=tr('地面约 ','Ground ≈ ')+(st.free[1]+3).toFixed(1)+' m';$('#inland').textContent=tr('源网格 1 m','1 m grid');return}
 
  const {z,h30}=surveyAt(st.s);
@@ -742,7 +799,10 @@ async function start(){
   viewer=makeViewer(canvas);size();window.addEventListener('resize',()=>{if(testing)stopTest=true;size()});
  }catch(e){console.error(e);failed('WebGL 2 is unavailable. Open in Chrome or Edge with hardware acceleration enabled.');return}
  await viewer.create(localAssets);
- setMode('b');viewer.render(st);await raf();
+ const destination=linkedSite();
+ if(destination>0)await travel(destination);
+ if(!site){setMode('b');viewer.render(st)}
+ await raf();
  performance.mark('frameReady');
  $('#loading').hidden=true;last=moment=performance.now();started=true;
  requestAnimationFrame(tick);

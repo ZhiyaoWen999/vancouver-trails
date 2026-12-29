@@ -65,33 +65,73 @@ async function upgradeJoffre(ctx) {
   const savedSeed = getSeed();
   try {
     setSeed(73009);
-    // 5 sculpted bleached-cedar driftwood photo logs along the turquoise shoreline.
-    for (let i = 0; i < 5; i++) {
-      const dx = 10, dz = 4 + i * 1.7;
-      const mx = -12 + i * 6, my = 1212.42, mz = -115 + i * 1.55;
-      const ry = Math.atan2(-dz, dx);
-      const sx = Math.hypot(dx, dz) / 10.5;
-      const sy = 0.92 + (i % 3) * 0.08, sz = 0.94 + (i % 2) * 0.10;
-      logs.addGeometry(alp.driftwood_log, mx, my, mz, ry, sx, sy, sz);
+    // A fallen cedar reaches from the rocky margin into the shallows.
+    for(const [x,z,yaw,len] of [[8,-126,-1.25,1.2],[-10,-131,-.31,.63],[-12,-129,.68,.63]]){
+      logs.addGeometry(alp.driftwood_log,x,Math.max(1212.31,ground(x,z)+.06),z,yaw,len,.76,.81);
     }
-    // Split-log cedar shoreline puncheon walkway boards just behind the driftwood edge.
-    for (let k = 0; k < 18; k++) {
-      const x = -21 + k * 2.15;
-      const z = -122.4 + Math.sin(k * 0.31) * 1.3 + k * 0.14;
-      const y = Math.max(1212.46, ground(x, z) + 0.06);
-      logs.box(x, y, z, 1.92, 0.10, 0.78, k % 2 ? 0x866547 : 0x7a5a3f, 0.08 + R(-0.04, 0.04));
-      logs.rod([x - 0.72, y - 0.09, z - 0.30], [x - 0.72, y - 0.09, z + 0.30], 0.075, 0x523b28, 0.075, 4);
-      logs.rod([x + 0.72, y - 0.09, z - 0.30], [x + 0.72, y - 0.09, z + 0.30], 0.075, 0x523b28, 0.075, 4);
+    // Low split cedar boardwalk. The same local frame drives the free walk.
+    const { waterY, decor, U, Batch, mat, leaves } = ctx;
+    const boards=new Batch(),angle=.29,cs=Math.cos(angle),sn=Math.sin(angle);
+    const x0=2.5,z0=-141.5,pitch=.32,count=55,length=pitch*count;
+    const deck=Math.max(ground(x0,z0)+.09,waterY+.43);
+    const pt=(u,s,h)=>[x0+u*cs-s*sn,deck+h,z0+u*sn+s*cs];
+    for(const side of [-1,1]){
+      const u=side*.67;
+      logs.box(...pt(u,length/2,-.18),.16,.21,length,0x705038,angle);
+      for(let i=0;i<=8;i++){
+        const s=.18+i*(length-.36)/8,[x,,z]=pt(u,s,0);
+        const bottom=Math.min(ground(x,z)-.42,waterY-.27);
+        logs.rod([x,bottom,z],pt(u,s,-.18),.119,0x47392a,.113,8);
+        logs.rod([x,bottom,z],[x,waterY+.12,z],.123,0x33372a,.122,8);
+        if(side===1)logs.box(...pt(0,s,-.285),1.58,.15,.15,0x584331,angle);
+      }
     }
-    // Glacial granite edge boulders seated along the lakeshore.
-    for (let b = 0; b < 24; b++) {
-      const bx = -24 + b * 2.0 + R(-0.7, 0.7);
-      const bz = -119.8 + (b % 3) * 2.2 + R(-1.0, 1.0);
-      const gy = Math.max(1212.10, ground(bx, bz));
-      const bw = R(0.45, 1.18), bh = R(0.28, 0.68), bl = R(0.42, 1.05);
-      solids.box(bx, gy + bh * 0.22, bz, bw, bh, bl, b % 3 ? 0x8c8d87 : 0x727470, R(0, TAU));
+    for(let j=0;j<count;j++){
+      const s=(j+.5)*pitch,w=R(.868,.904),t=R(-.005,.005);
+      const tint=shade(0xb0926f,R(.75,1.09));
+      logs.box(...pt(0,s,t-.049),w*2,.09,pitch-.014,0x75543b,angle);
+      const top=(u,k)=>pt(u*w,s+k*(pitch-.014)/2,t);
+      boards.quad(top(-1,1),top(1,1),top(1,-1),top(-1,-1),tint,shade(tint,.92));
     }
-    // Hanging-glacier serac blocks omitted at 700 m range so the natural Matier snowpack reads cleanly.
+    // Keep the view over the low deck open. Short mooring piles sit
+    // outside the walking surface. Their wet ends stop at the waterline.
+    for(const side of [-1,1]){
+      for(const s of [6.45,11.17,15.2,17.3]){
+        const u=side*.969,[x,,z]=pt(u,s,0);
+        const h=R(.22,.32),r=R(.084,.108),foot=Math.min(waterY-.38,ground(x,z)-.38);
+        logs.rod([x,foot,z],pt(u,s,h),r,0x877460,r*.91,12,true);
+        logs.rod([x,foot,z],[x,waterY+.073,z],r*1.019,0x373d2f,r*1.01,12);
+        const band=0x454540;
+        solids.rod(pt(u,s,h-.096),pt(u,s,h-.058),r*.961,band,r*.956,12);
+        solids.rod(pt(u,s,h),pt(u,s,h+.004),r*.89,0xbca389,r*.879,12,true);
+        logs.box(...pt(0,s,-.196),2.015,.142,.147,0x645042,angle);
+        solids.rod(pt(u*.94,s,-.18),pt(u*1.127,s,-.18),.026,band,.026,8,true);
+      }
+    }
+    // Shore sedges fringe the shallows in small irregular colonies.
+    for(const [u,s,size] of [[-6,8,1.2],[-3.2,12.8,.76],[4.1,7,1.35],[5.,14.4,1.12],[7.5,12.9,.87],[10.,9.7,.9]]){
+      for(let j=0;j<66;j++){
+        const [x,,z]=pt(u+R(-1.78,1.78)*size,s+R(-1.47,1.47)*size,0);
+        const y=ground(x,z);
+        if(y>waterY+.455||y<waterY-.18)continue;
+        const scale=R(.55,1.27)*size;
+        const tint=shade(R(0,1)<.32?0x938543:0x697633,R(.76,1.26));
+        for(let k=0;k<11;k++){
+          const a=R(0,TAU),dx=Math.cos(a),dz=Math.sin(a),h=R(.12,.46)*scale;
+          const p=R(.015,.057),b=R(.047,.251)*scale,w=R(.0045,.012);
+          const root=[x+dx*p,y-.065,z+dz*p];
+          const left=[root[0]-w*dz,y+.013,root[2]+w*dx],right=[root[0]+w*dz,y+.013,root[2]-w*dx];
+          const tip=[x+b*dx,y+h,z+b*dz];
+          leaves.tri(left,right,tip,shade(tint,.49),tint,shade(tint,1.4));
+          leaves.tri(left,root,right,tint);
+        }
+      }
+    }
+    boards.bake(decor,mat(U,'PLANKS',true));
+    return (x,z)=>{
+      const u=(x-x0)*cs+(z-z0)*sn,s=(z-z0)*cs-(x-x0)*sn;
+      return Math.abs(u)<.87&&s>=0&&s<=length?deck+.09:null;
+    };
   } finally {
     setSeed(savedSeed);
   }

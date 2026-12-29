@@ -1,4 +1,4 @@
-"""Check source heights and the ten route samples offline. Uses NumPy + Pillow."""
+"""Check source heights and the nineteen route samples offline. Uses NumPy + Pillow."""
 from pathlib import Path
 import base64, json, zlib
 import numpy as np
@@ -11,9 +11,9 @@ def load_js(name):
 
 places=load_js('places.js')
 survey=load_js('survey.js')
-assert len(places)==10
-assert sum(not p.get('coarse') for p in places)==7
-assert sum(bool(p.get('top')) for p in places)==5
+assert len(places)==len(json.loads(Path('places.json').read_text(encoding='utf8')))==19
+assert sum(not p.get('coarse') for p in places)==10
+assert sum(bool(p.get('top')) for p in places)==7
 r=survey['road']
 a=np.arange(len(r['side']))+r['start']
 s=np.array(r['station'])
@@ -37,7 +37,8 @@ for p in places[1:]:
     for entry,obj in [('dem',de),('top',ds)]:
         if obj is None:continue
         raw=np.frombuffer(zlib.decompress(base64.b64decode(p[entry])),dtype='<i2').reshape(width,width)
-        src=obj['z'][80:361,80:361] if coarse else obj['z'][225:626,225:626]
+        margin=(len(obj['z'])-width)//2 if coarse else 225
+        src=obj['z'][margin:margin+width,margin:margin+width]
         ok=raw!=-32768
         assert np.array_equal(ok,np.isfinite(src)), (key,entry)
         delta=abs(raw[ok]/p['quant']+p['offset']-src[ok])
@@ -47,9 +48,20 @@ for p in places[1:]:
     assert abs(arc[-1]-p['len'])<.001
     m=np.linspace(0,arc[-1],int(arc[-1]*2)+1)
     xx,nn=[np.interp(m,arc,a) for a in points.T]
-    zz,_=terrain.raster(key,xx,nn)
+    zz,surface=terrain.raster(key,xx,nn)
     print(key,round(arc[-1],1),"m, valid source samples",np.isfinite(zz).sum(),"/",len(zz))
-    if key not in ('market','lynn'):assert np.isfinite(zz).all(),key
+    if key=='whiterock':
+        # The pier is above the sea. Use the measured deck surface.
+        assert np.isfinite(surface).all(),key
+    elif key=='steveston':
+        # The floating market has no ground returns on the water.
+        assert np.isfinite(zz[(m>=11)&(m<=78)]).all(),key
+    else:
+        assert np.isfinite(zz).all(),key
+    if key=='golden':
+        assert p['date']=='2016' and p['quant']==100
+        assert (zz>p['water']).all() and 36<zz[0]-zz[-1]<40
+        assert np.allclose([p['E'],p['N']],terrain.proj(p['lon'],p['lat']),rtol=0,atol=.02)
     if key=='grouse':
         t=np.linspace(0,1,400)
         q,_=terrain.raster(key,-19-108*t,-5-109*t)

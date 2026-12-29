@@ -56,7 +56,7 @@ async function upgradeBrandywine(ctx){
    const channel=atLip(s)*ease(53,70,h);
    y+=(1-channel)*sin(clamp(h/70)*PI)*(2.75*sin(.09*s+.035*h)+3.3*val(s*.057,h*.023)+2.18*val(.25*s,h*.16)+.6*val(.94*s,.46*h));
    const drift=4.6*sin(.052*s+.2)+2.5*sin(.155*s)+5.6*val(.057*s,1)+2.85*val(s*.21,h*.062);
-   const flutes=1.85*val(s*.57+h*.023,.083*h)+.83*val(s*1.83,h*.18)+.57*val(2.93*s,1.77*h);
+   const flutes=1.37*val(s*.41+.067*h,.134*h)+.54*val(s*1.37-h*.25,h*.36)+.39*val(2.93*s,1.71*h);
    let r=r0+mix(d0,d1,u)*(1+.24*sin(.115*s))+(drift+flutes)*(1-channel);
    r+=atLip(s)*(1-ease(58,70,h))*6.7;
    const close=1-ease(-.1,.85,sin(A+s/r0));
@@ -64,9 +64,9 @@ async function upgradeBrandywine(ctx){
    r+=2.65*val(s*.141,19)*ease(25,40,h)*(1-ease(48,57,h));
    return polar(s,r+offset,y);
  };
- const rock=new Batch(),green=new Batch(),bark=new Batch(),fir=new Batch(),rubble=new Batch();
- const layers=profile.flatMap(([h],k)=>{if(!k)return [h];const a=profile[k-1][0],n=Math.ceil((h-a)/1.32);return Array.from({length:n},(_,i)=>mix(a,h,(i+1)/n))});
- const left=-146,right=97;
+ const rock=new Batch(),green=new Batch(),rubble=new Batch();
+ const layers=profile.flatMap(([h],k)=>{if(!k)return [h];const a=profile[k-1][0],n=Math.ceil((h-a)/.75);return Array.from({length:n},(_,i)=>mix(a,h,(i+1)/n))});
+ const left=-146,right=123;
  const addCell=(b,a,c,d,e,color)=>{b.tri(a,c,d,color);b.tri(a,d,e,color)};
  const rim=(s,t)=>{
   const p=wallPoint(s,70),rr=radial(p[0],p[2]),r=mix(rr,85,t);
@@ -76,8 +76,8 @@ async function upgradeBrandywine(ctx){
   return q;
  };
  let prev;
- for(let i=0;i<=432;i++){
-  const s=mix(left,right,i/432),row=layers.map((h,j)=>wallPoint(s+(j===layers.length-1?0:val(i,j)*.23),h));
+ for(let i=0;i<=568;i++){
+  const s=mix(left,right,i/568),row=layers.map((h,j)=>wallPoint(s+(j===layers.length-1?0:val(i,j)*.23),h));
   for(let k=1;k<=12;k++)row.push(rim(s,k/12));
   if(i)for(let j=1;j<row.length;j++){
     const base=j>=layers.length?0x3a4e26:0x888079;
@@ -99,42 +99,55 @@ async function upgradeBrandywine(ctx){
      if(k>0&&l>0){b.tri(e[0],e[k],e[l],shade(c,1.2));b.tri(a[0],a[k],a[l],shade(c,.58))}
    }
  }
- for(let i=0;i<2250;i++){
-  const s=rand(left,right),h=[11,20,30,36,45,50,58,64,66][i%9]+rand(-3.8,3.6);
-  if(abs(s)<8&&h>56)continue;
-  block(rock,wallPoint(s,h,-.15),rand(.32,1.42),rand(.58,2.75),rand(.24,1.55),shade(0x827b70,rand(.76,1.18)),A+s/r0+1.57);
+ // Flows vary from ledge to ledge. Fracture the edges with fragments
+ // sampled from individual boulders instead of a wall of repeated prisms.
+ const scans=await scannedRocks();
+ for(let j=0;j<97;j++){
+   const center=rand(left,right),h0=[15,28,37.9,49.5,51.64,61,65,69.8][j%8];
+   for(let k=0;k<8;k++){
+     const s=center+rand(-4,4),h=h0+rand(-1.48,1.14);
+     if(abs(s)<8&&h>56)continue;
+     const w=rand(.58,3.15),point=wallPoint(s,h,.057);
+     const hRock=w*rand(.54,1.6);
+     rock.addGeometry(scans[[1,3,5,7,9,13,17,17][Math.floor(rnd()*8)]],...point,-A-s/r0+1.57+rand(-.36,.36),w,hRock,w*rand(.48,1.22),shade(0x858585,rand(.78,1.08)))
+   }
  }
- const rockMat=shader(`
+ const rockMat=shader(rangeStone+`
   void main(){
    vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));
    if(dot(n,cameraPosition-wp)<0.)n=-n;
    float h=wp.y-pool;
-   vec2 q=vec2(wp.x*.79+wp.z*.53,wp.y+.14*wp.x)+wp.xz*.16;
-   float coarse=fnoise(q*.34),v=fnoise(wp.xz*.88+wp.y*.46);
-   vec2 uv=vec2(wp.x*.69+wp.z*.71,wp.y-.087*wp.x);
-   float f=fnoise(uv*vec2(3.8,.65)+coarse*.74);
-   float grit=N(uv*16.3+wp.z*.7);
-   float crack=abs(fract(uv.x*1.064+.44*coarse+.14*f+wp.y*.054)-.5);
-   float fissure=smoothstep(.005,.065+.23*fwidth(uv.x),crack);
-   float beds=fnoise(vec2(uv.x*.35,uv.y*1.9+coarse*4.6));
+   float d=length(cameraPosition-wp);
+   vec3 axis=rockAxis(n);
+   vec2 q=vec2(wp.x+wp.z*.77,wp.y+.071*wp.x);
+   float weather=fnoise(wp.xz*.19+wp.y*.095);
+   float pits=fnoise(q*vec2(1.06,.38)+weather);
+   vec3 shifted=wp+vec3(.92,.47,.78)*(pits-.5)+.91*(weather-.5);
+   vec3 coarse=rockSample(shifted*vec3(.076,.11,.089),axis,vec2(1,1));
+   vec3 fine=rockSample(shifted*vec3(.32,.19,.236),axis,vec2(0,1));
+   float tone=brightness(coarse),detail=brightness(fine);
+   float bed=fnoise(q*vec2(.18,.97)+2.*tone+1.61*weather);
+   float lichen=fnoise(shifted.xz*.84+wp.y*.53+1.6*detail);
+   float crack=smoothstep(.23,.43,.47*detail+.25*tone+.28*pits);
    float sun=max(0.,dot(n,normalize(vec3(.56,.78,-.45))));
-   float shadeTop=smoothstep(16.,73.,h+wp.x*.24+8.*v);
-   float ledges=smoothstep(.1,.65,n.y);
-   float turf=fnoise(wp.xz*1.74+coarse);
-   float wet=(1.-smoothstep(8.,40.,h+14.*coarse))*.81;
-   vec3 ash=mix(vec3(.215,.216,.237),vec3(.746,.694,.624),smoothstep(.18,.87,coarse*.71+v*.29));
-   ash*=.52+.47*f+.24*grit+.26*beds;
-   ash*=.63+.37*fissure;
-   ash*=hue.r*1.87;
-   float moss=smoothstep(.585,.84,v*.43+coarse*.35+ledges*.22+grit*.16+turf*.19);
-   vec3 c=mix(ash,vec3(.251,.346,.11)*(.12+.76*turf+.47*grit),moss);
-   if(hue.g>hue.r)c=hue*(.42+.95*v+.27*grit);
-   float occlusion=.24+.76*smoothstep(-.7,.31,n.y+.15*v);
-   c*=mix(vec3(.33,.41,.55),vec3(.98,.96,.92),shadeTop)*occlusion;
-   c+=vec3(.97,.887,.682)*ash*sun*shadeTop*.58*(1.-haze);
-   c=mix(c,c*vec3(.36,.49,.61),wet);
-   c+=vec3(.034,.046,.053)*(1.-shadeTop);
-   gl_FragColor=vec4(grade(c,length(cameraPosition-wp),wp.y),1.);
+   float heightShade=smoothstep(17.,74.,h+wp.x*.13+9.*weather);
+   float wet=1.-smoothstep(4.,36.,h+10.*pits);
+   float ledge=smoothstep(-.21,.71,n.y);
+   float pale=smoothstep(54.,76.,h+8.*weather-6.*bed);
+   vec3 ash=mix(vec3(.249,.259,.292),vec3(.573,.559,.526),.31*tone+.44*pale+.45*detail);
+   ash*=.29+.54*tone+.72*detail+.47*bed+.21*pits;
+   ash*=.68+.32*crack;
+   ash*=hue.r*1.91;
+   float moss=smoothstep(.51,.74,.41*lichen+.22*weather+.29*ledge+.14*pits-.21*detail);
+   vec3 foliage=mix(vec3(.078,.119,.048),vec3(.398,.444,.216),lichen*bed+tone*.42);
+   vec3 c=mix(ash,foliage,moss*.9);
+   if(hue.g>hue.r)c=hue*(.48+1.14*lichen+.37*detail);
+   float ao=.52+.48*smoothstep(-.56,.44,n.y+.22*weather);
+   c*=mix(vec3(.34,.418,.528),vec3(1.07,1.045,.986),heightShade)*ao;
+   c+=vec3(.91,.841,.752)*ash*sun*heightShade*.338*(1.-haze);
+   c=mix(c,c*vec3(.34,.43,.5),wet);
+   c+=vec3(.036,.057,.067)*(1.-heightShade);
+   gl_FragColor=vec4(grade(c,d,wp.y),1.);
   }`);
  rock.bake(decor,rockMat);
  // Greenery grows in pockets on the shelves rather than in a uniform rim.
@@ -149,33 +162,26 @@ async function upgradeBrandywine(ctx){
    }
  }
  function pine([x,y,z],h){
-   const color=shade(rnd()<.37?0x425f32:0x1f3b2f,rand(.7,1.25)),r=h*rand(.117,.188);
-   const lean=rand(-.045,.045)*h;
-   bark.rod([x,y-1,z],[x+lean,y+.96*h,z],h*.011,0x4b4135,.027,4);
-   const count=h>12?82:41;
-   for(let i=0;i<count;i++){
-     const u=i/count,a=i*2.4+rand(-.16,.16),dx=cos(a),dz=sin(a);
-     const len=r*(.98-u*.91)*rand(.52,1.43),width=len*rand(.19,.43);
-     const X=x+lean*u,Y0=y+h*(.09+.91*u),drop=(.14+.36*(1-u))*len;
-     const end=[X+len*dx,Y0-drop,z+len*dz],top=[X,Y0+h*.075,z];
-     const c=shade(color,(.66+.48*u)*(.92+.32*dx)*rand(.73,1.28));
-     for(let sign of [-1,1]){
-       const side=[X+.51*len*dx+sign*width*dz,Y0-drop*.73,z+.51*len*dz-sign*width*dx];
-       fir.tri(top,side,end,shade(c,.79),c,shade(c,1.34));
-       fir.tri([X,Y0-h*.044,z],side,end,shade(c,.42),c,shade(c,.83));
-       if(i%2===0)fir.tri(side,end,[end[0]+sign*.42*width*dz,Y0-drop-.05*h,end[2]-sign*.42*width*dx],c,shade(c,1.26),shade(c,.7));
-     }
-   }
+   // The common atlas supplies actual branch, trunk and tip geometry
+   // in the two shadow passes as well as in the colour pass.
+   const d=Math.hypot(x-lx,z-lz);
+   if(d>36)ctx.firTree(x,y,z,h,'rim');
+   else if(d>21)ctx.firTree(x,y-.3,z,Math.min(5,h*.42),'rim')
  }
- for(let j=0;j<492;j++){
+ for(let j=0;j<628;j++){
    const s=rand(left,right),t=rand(.07,.74);if(abs(s)<8&&t<.25)continue;
-   const p=rim(s,t);p[1]-=.54;pine(p,rand(7,24)*(t<.23?.67:1));
+   const p=rim(s,t);p[1]-=.46;pine(p,rand(9.5,28)*(t<.23?.75:1));
+ }
+ // Smaller saplings where the lookout is closest to the west wall.
+ for(let i=0;i<201;i++){
+   const p=rim(rand(93,123),rand(.019,.58));
+   if(Math.hypot(p[0]-lx,p[2]-lz)>16)ctx.firTree(p[0],p[1]-.19,p[2],rand(1.06,3.8),'rim')
  }
  for(let i=0;i<1510;i++){
    const s=rand(left,right),h=[39.1,53.4,61.02,69.86,69.86,38.95][i%6]+rand(-.55,.42);
    if(abs(s)<9&&h>57||val(s*.15,h*.32)<-.11)continue;
    const p=wallPoint(s,h,-.75);
-   bush(p,rand(.32,1.53));
+   if(Math.hypot(p[0]-lx,p[2]-lz)>28)bush(p,rand(.32,1.35));
    if(i%19===0&&abs(s)>14)pine(p,rand(3,8));
  }
  const plantMat=shader(`
@@ -188,7 +194,7 @@ async function upgradeBrandywine(ctx){
      c=mix(c,vec3(.9,.945,.969),ice*.5*cover);
      gl_FragColor=vec4(grade(c,length(cameraPosition-wp),wp.y),1.);
    }`);
- fir.bake(decor,plantMat);bark.bake(decor,plantMat);green.bake(decor,plantMat);
+ green.bake(decor,plantMat);
  // Uneven banks with a hollow under the jet, then an outlet toward the lookout.
  const foot=polar(0,43,0);
  function bank(s,t){

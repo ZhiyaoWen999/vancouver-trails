@@ -1,0 +1,238 @@
+// Film the playable build. Usage after node build.cjs index.html
+// node film-all.cjs path/to/work [--stills | --encode-only | --resume]
+// Requires Playwright, sharp, FFmpeg and a CJK font for the captions.
+// TRAIL_CHROME selects a Chromium executable. TRAIL_SOFTWARE=1 uses Mesa EGL.
+const fs=require('node:fs'),path=require('node:path'),{spawn}=require('node:child_process');
+const {chromium}=require('playwright'),sharp=require('sharp');
+const args=process.argv.slice(2);
+const work=args.find(x=>!x.startsWith('--'));
+if(!work)throw Error('Supply a work directory for frames, sound and intermediate clips.');
+const dir=path.resolve(work).replaceAll('\\','/')+'/',fps=20;
+const stills=args.includes('--stills'),resume=args.includes('--resume');
+const executablePath=process.env.TRAIL_CHROME||undefined;
+const software=process.env.TRAIL_SOFTWARE==='1';
+const launch=software?{
+ executablePath,env:{...process.env,EGL_PLATFORM:'surfaceless',LIBGL_ALWAYS_SOFTWARE:'1',LP_NUM_THREADS:'3'},
+ args:['--no-first-run','--use-gl=angle','--use-angle=gl-egl','--ozone-platform=headless','--enable-gpu','--ignore-gpu-blocklist','--disable-dev-shm-usage']
+}:{executablePath};
+sharp.concurrency(1);
+const names=JSON.parse(fs.readFileSync('places.json','utf8')).map(p=>[p[2],p[1]]);
+names[0]=['Lions Gate Bridge','狮门大桥'];names[16]=['Steveston Fisherman’s Wharf','史蒂夫斯顿渔人码头'];
+const pad=n=>String(n).padStart(2,'0');
+const label=i=>Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#051618" stop-opacity="0"/><stop offset="100%" stop-color="#041716" stop-opacity=".84"/></linearGradient></defs><rect y="534" width="1280" height="186" fill="url(#g)"/><rect x="48" y="625" height="57" width="4" fill="#f4c274" /><text x="68" y="635" fill="#ffda9f" font-family="DejaVu Sans" font-size="15" letter-spacing="2.6" font-weight="bold">VANCOUVER TRAILS　·　${pad(i+1)} / ${names.length}</text><text x="66" y="678" fill="#fff7e8" font-size="38" font-family="Liberation Serif" font-weight="bold">${names[i][0]}</text><text x="1232" y="677" text-anchor="end" fill="#fff7e8" font-size="25" font-family="Noto Sans CJK SC">${names[i][1]}</text></svg>`);
+
+const ff=(args)=>new Promise((done,fail)=>{
+ const p=spawn('ffmpeg',['-nostdin','-loglevel','error','-y',...args],{stdio:'inherit'});
+ p.once('error',fail);
+ p.once('exit',code=>code===0?done():fail(Error("encoder "+code)));
+});
+const sum=xs=>xs.reduce((a,b)=>a+b,0);
+const seconds=names.map((_,i)=>({4:3.5,6:4.5,14:5,16:11.5,17:7,18:9}[i]||3));
+const clips=names.map((name,i)=>{
+ const key='tour'+pad(i)+(seconds[i]===3?'':seconds[i]);
+ const root=dir+'frames/';
+ return {key,root,i,name,frames:seconds[i]*fps,at:sum(seconds.slice(0,i)),clip:dir+'share/cut'+pad(i)+'.mp4',overlay:dir+'share/label'+pad(i)+'.png'}
+});
+fs.mkdirSync(dir+'share',{recursive:true});
+
+// Inject only into the in-memory capture copy. Its timeline runs in fixed steps,
+// independent of the computer's display speed or rendering performance.
+async function direct(key,elapsed,width){
+ const dst=Number(key.slice(4,6));
+ // Change the sequence at North Beach to paddling, camp, lantern and sunrise.
+ const f=Math.round(elapsed*20);
+ const t=dst===18&&f<123?(f<25?f+98:f-25)/20:elapsed;
+ if(site!==dst){await travel(dst);if(site!==dst)throw Error('failed to load '+dst)}
+ if(st.special)leaveExtra();
+ Object.assign(st,pose(),{weather:0,season:1,hr:14,clockSpeed:0,eventTime:t,sun:0,night:0,t,free:null,special:false});
+ const cam=(x,z,ax,az,h,zoom)=>{const y=site===16?1.55:viewer.area.height(84+z); st.free=[x,y,z];st.face=Math.atan2(ax-x,z-az);st.pitch=Math.atan2(h-y-1.67,Math.hypot(az-z,ax-x))+.096;st.zoom=zoom;st.yaw=0};
+ const shopcam=(x,z,X,Z,h,k)=>{cam(x,z,X,Z,h-2.63,k);st.free[1]=4.18};
+ {
+   const i=site,sec=+(key.slice(6)||3),u=Math.min(1,t/sec),ease=u*u*(3-2*u);
+   const feature=[3,4,10,12,15].includes(i)||i===14&&t>=2.85;
+   if(feature)experience.click();
+   const route=(s,yaw,pitch,hr=14,zoom=1)=>Object.assign(st,{s,yaw,pitch,hr,zoom});
+   st.t=4+t;st.eventTime=2.1+t;
+   if(i===0){route(1.15+4.33*t,.023+.07*ease,.028,15.2);st.bike=true;st.pace=.007*Math.sin(6.8*t)}
+   if(i===1){route(.2+1.44*t,-.06+.119*ease,.042-.028*ease);st.pace=.006*Math.sin(9.3*t)}
+   if(i===2)route(length-2.2+2*ease,-.055+.145*ease,.057-.024*ease,14.4,1.014+.044*ease);
+   if(i===3)route(length,.049-.135*ease,.057-.045*ease,14.45);
+   if(i===4)route(length*.76,.06-.104*ease,.037,19.34+.85*ease,1.012+.047*ease);
+   if(i===5)route(length-1.97+1.79*ease,-.088+.162*ease,.047+.024*ease,16.8);
+   if(i===6){route(55,.127-.099*ease,.171+.016*ease,22.8);st.t=5.09+t}
+   if(i===7)route(length-3.6+3.53*ease,-.097+.23*ease,.059,14.53);
+   if(i===8)route(length-1.55+1.49*ease,-.067+.16*ease,.051-.059*ease,13.06);
+   if(i===9)route(length-1.91+1.78*ease,-.115+.232*ease,.061-.012*ease,15.97,1+.052*ease);
+   if(i===10)route(length,.011+.227*ease,.061-.033*ease,14.6,1.132+.062*ease);
+   if(i===11)route(length-2.44+2.34*ease,.112-.218*ease,.037,16.64);
+   if(i===12)route(length,.061-.146*ease,.03+.018*ease,14.2,1+.074*ease);
+   if(i===13)route(length,-.071+.188*ease,.065-.024*ease,15.1);
+   if(i===14){
+     if(t<2.85)route(1.04*t,.059-.045*t,.046-.012*ease,15.9);
+     else{route(length*.82,.018-.068*(t-2.85)/2.15,.0,17.8+.43*(t-2.85),1+.042*(t-2.85));st.t=3.12+t}
+   }
+   if(i===15)route(length*.48,-.09+.213*ease,.043+.019*ease,14.8);
+   if(i===16){
+     if(t<1.65){shopcam(10.7+.76*t,8.62-.18*t,12,.34,6.1,1.07+.046*t);st.t=2+t}
+     else if(t<3.85){
+       let dt=t-1.65;
+       cam(18.3-.18*dt,37.94+.85*dt,15.65-.2*dt,46.7+.42*dt,2.74,1.011+.025*dt);
+       st.t=2.78+dt
+     }else if(t<5.45){
+       const dt=t-3.85;
+       cam(15.76-.062*dt,47.79+.065*dt,14.71,47.96,2.541,1.63+.18*dt);st.season=0;st.t=1.09+dt
+     }else if(t<7.95){
+       const dt=t-5.45;
+       cam(15.961-.075*dt,41.04+.11*dt,13.55,40.81,2.913+.057*dt,1.73+.056*dt);st.t=.27+dt
+     }else if(t<9.35){cam(17.38,50.12-.21*(t-7.95),20.89,49.2,2.82,2.41);st.t=5.98+t-7.95}
+     else{cam(15.715,44.47,13.76,44.43,.819,2.55);st.t=.78+t-9.35}
+   }
+   if(i===18){
+     if(t<2.45){
+       route(.18+.411*t,.065-.06*t,.076,16.2+t*.69,1.03+.054*t);
+     }else if(t<4.9){
+       const s=t-2.45,k=Math.min(1,s/1.5);
+       experience.click();experience.click();experience.click();
+       st.t=8+s;st.eventTime=3+s;
+       viewer.area.camp().set(2,8.08);
+       route(0,.04-.049*s,.032,18.74+1.23*k,1.05+.038*s);
+     }else if(t<6.15){
+       const s=t-4.9;
+       route(.958*length+2.24*s,.17-.093*s,.091-.041*s,15.34,1+.026*s);
+     }else{
+       const s=t-6.15,k=s/2.85;
+       for(let n=0;n<5;n++)experience.click();
+       st.t=4.5+s;st.eventTime=9+s;
+       route(length,.106-.154*k,-.011+.062*k,5.81+.92*k,1.023+.055*k);
+     }
+   }
+   if(i===17){
+     if(t<1.25){route(84+1.6*t,-.031+.101*t,.045,14.6);st.t=5+t}
+     else if(t<3.5){cam(-1.23-.089*(t-1.25),-71.02,-2.12,-69.01,5.206,1.71);st.t=3.116+t-1.25}
+     else{experience.click();st.eventTime=3.56+(t-3.5)*1.185;st.t=t;st.zoom=1+.14*Math.min(1,(t-3.5)/3.5)}
+   }
+ }
+
+ timeStep(0);
+ if(canvas.width!==width)viewer.resize(width,Math.round(width*9/16),1);
+ const faces=viewer.render(st),mem=viewer.gl.info.memory,gl=viewer.gl.getContext();
+ const report=[key,elapsed,site,st.s,faces,mem.textures,mem.geometries,gl.getError(),viewer.gl.info.render.calls,{site,s:st.s,length,night:st.night,season:st.season,weather:st.weather,hr:st.hr,pace:st.bike?3.3:1,special:st.special,bike:st.bike,yaw:st.yaw,t:st.t,eventTime:st.eventTime}];
+ return [canvas.toDataURL('image/jpeg',.963).split(',')[1],report];
+}
+async function capture(){
+ const root=clips[0].root;
+ fs.mkdirSync(root,{recursive:true});
+ const log=root+'sounddata.ndjson';
+ const marker='requestAnimationFrame(tick);\n\n}';
+ const source=fs.readFileSync('index.html','utf8');
+ if(!source.includes(marker))throw Error('Capture entry point missing. Rebuild index.html.');
+ const html=source.replace(marker,()=> 'window.frameForFilm='+direct.toString()+';\n}');
+ const b=await chromium.launch(launch);
+ try{
+  const page=await b.newPage({viewport:{width:640,height:360}});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+  await page.route('http://localhost/',route=>route.fulfill({contentType:'text/html',body:html}));
+  await page.goto('http://localhost/',{timeout:120000});
+  await page.waitForFunction(()=>Boolean(window.frameForFilm),null,{timeout:210000});
+  const done=new Set();
+  if(!stills){
+   if(resume&&fs.existsSync(log)){
+    for(const row of fs.readFileSync(log,'utf8').trim().split('\n').filter(Boolean)){
+     const r=JSON.parse(row);
+     if(!r[7])done.add(r[0]+'-'+Math.round(r[1]*fps));
+    }
+   }else fs.writeFileSync(log,'');
+  }
+  for(const c of clips){
+   const folder=root+c.key+'/';
+   if(!stills)fs.mkdirSync(folder,{recursive:true});
+   const cover=[1.35,1.1,2,1.44,3,1.25,1.65,1.5,2,1.5,1.7,2.2,1.6,1.8,1.35,1.7,2.7,.9,7.5];
+   for(let k=0;k<(stills?1:c.frames);k++){
+    const file=stills?root+pad(c.i+1)+'.jpg':folder+String(k).padStart(4,'0')+'.jpg';
+    if(!stills&&done.has(c.key+'-'+k)&&fs.existsSync(file))continue;
+    if(k%fps===0)console.log(c.name[0],k,'/',c.frames);
+    const [image,report]=await page.evaluate(x=>window.frameForFilm(...x),[c.key,stills?cover[c.i]:k/fps,stills?1600:1280]);
+    if(report[7]||errors.length)throw Error((errors[0]||'WebGL error '+report[7]).slice(0,600));
+    fs.writeFileSync(file,Buffer.from(image,'base64'));
+    if(!stills)fs.appendFileSync(log,JSON.stringify(report)+'\n');
+   }
+  }
+ }finally{await b.close()}
+}
+
+async function encode(c,force=false){
+ const folder=c.root+c.key,images=Array.from({length:c.frames},(_,i)=>folder+'/'+String(i).padStart(4,'0')+'.jpg');
+ if(!images.every(file=>fs.existsSync(file)))return false;
+ if(!force&&fs.existsSync(c.clip)&&Math.max(...images.map(f=>+fs.statSync(f).mtime))<+fs.statSync(c.clip).mtime)return true;
+ console.log('Encode',c.key,'at',c.at,'length',c.frames);
+ await sharp(label(c.i)).png().toFile(c.overlay);
+ const tmp=c.clip+'.new.mp4';
+ await ff(['-filter_complex_threads','2','-framerate','20','-threads','1','-i',folder+'/%04d.jpg','-i',c.overlay,
+  '-filter_complex','[0:v]scale=1280:720:in_range=full:out_range=full,format=rgba[bg];[bg][1:v]overlay=format=rgb,scale=out_range=tv:out_color_matrix=bt709,format=yuv420p[v]',
+  '-map','[v]','-frames:v',String(c.frames),'-an','-c:v','libx264','-threads','2','-preset','medium','-crf','18','-maxrate','8900k','-bufsize','7600k','-g','60','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-movflags','+faststart',tmp]);
+ fs.renameSync(tmp,c.clip);
+ return true;
+}
+async function audio(selected){
+ const data=new Map();
+ for(const root of new Set(selected.map(c=>c.root))){
+  for(const line of fs.readFileSync(root+'sounddata.ndjson','utf8').trim().split('\n')){
+   let row=JSON.parse(line);
+   if(row[7]||!row[9])throw Error('frame failed '+row[0]);
+   data.set(row[0]+'-'+Math.round(row[1]*fps),row[9]);
+  }
+ }
+ const states=selected.flatMap(c=>Array.from({length:c.frames},(_,i)=>{
+  const s=data.get(c.key+'-'+i);
+  if(!s||s.site!==c.i)throw Error('missing state '+c.key+' '+i);
+  return {...s,motion:!s.special&&([0,1,2,5,7,8,9,11,14,18].includes(c.i)||c.i===17&&i<25)};
+ }));
+ const b=await chromium.launch({executablePath,args:['--disable-gpu','--disable-dev-shm-usage']});
+ try{
+ const pg=await b.newPage();
+ await pg.addScriptTag({content:fs.readFileSync('dist/soundscape.js','utf8').replace('export function ','function ')});
+ await pg.addScriptTag({content:require('./render-sound.cjs').toString()});
+ const sound=await pg.evaluate(async(states)=>{
+    const sr=48000,sec=states.length/20;
+    const ac=new OfflineAudioContext(2,sr*sec,sr),sound=createSoundscape(ac,ac.destination);
+    const buf=await renderSound(ac,states.length,20,(n,now)=>{
+      sound.update({...states[n],active:true,volume:.81*Math.min(1,now*6,(sec-now)*2.4)},now);
+    });
+    const left=buf.getChannelData(0),right=buf.getChannelData(1);
+    const pcm=new Int16Array(buf.length*2);
+    let peak=0;
+    for(let i=0;i<left.length;i++){
+      peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));
+      const fade=Math.min(1,(left.length-i-1)/5600);
+      pcm[i*2]=Math.round(Math.max(-1,Math.min(1,left[i]*fade))*32767);
+      pcm[i*2+1]=Math.round(Math.max(-1,Math.min(1,right[i]*fade))*32767);
+    }
+    let u8=new Uint8Array(pcm.buffer),s=[];
+    for(let p=0;p<u8.length;p+=16384)s.push(String.fromCharCode(...u8.subarray(p,p+16384)));
+    return {peak,stats:sound.stats,data:btoa(s.join(''))};
+ },states);
+ console.log('audio',states.length,'frames',sound.peak,sound.stats);
+ if(!Number.isFinite(sound.peak)||sound.peak<.001||sound.peak>1)throw Error('invalid audio peak');
+ fs.writeFileSync(dir+'share/native.pcm',Buffer.from(sound.data,'base64'));
+ }finally{await b.close()}
+}
+
+(async()=>{
+ if(!args.includes('--encode-only'))await capture();
+ if(stills)return;
+ const selected=clips;
+ for(const c of clips)if(!await encode(c,!resume))throw Error('Missing game frames for '+c.name[0]);
+  await audio(selected);
+  const project=dir+'share/';
+  let at=0;
+  fs.writeFileSync(project+'join.txt',selected.map(c=>"file '"+path.basename(c.clip)+"'").join('\n')+'\n');
+  fs.writeFileSync(project+'chapters.ff',';FFMETADATA1\ntitle=Vancouver Trails   /   British Columbia\nartist=Vancouver Trails\n'+selected.map(c=>{
+    const start=at; at+=1000*c.frames/20;
+    return `[CHAPTER]\nTIMEBASE=1/1000\nSTART=${start}\nEND=${at}\ntitle=${c.name.join("   ·   ")}\n`
+  }).join(''));
+  await ff(['-f','concat','-safe','0','-i',project+'join.txt','-f','s16le','-ar','48000','-ac','2','-i',project+'native.pcm','-i',project+'chapters.ff',
+    '-map','0:v:0','-map','1:a:0','-map_metadata','2','-map_chapters','2','-c:v','copy','-af','volume=4dB,alimiter=limit=0.87:level=false:latency=1','-c:a','aac','-b:a','160k','-movflags','+faststart',
+    'Vancouver-Trails.mp4']);
+})().catch(e=>{console.error(e);process.exitCode=1});

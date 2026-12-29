@@ -10,7 +10,8 @@ export function stanleyForest(world,U,{T,Batch,GLSL,worldVert,tex,survey,outer,s
 
   // A high-resolution cutout atlas shared by the entire stand. Draw each
   // spray from the stalk to the tip. Green channel stores leaf highlights.
-  const atlas=tex(1024,c=>{
+  const atlas=tex(2048,c=>{
+    c.scale(2,2);
     c.lineCap='round';
     const tone=n=>'rgb('+Math.floor(n)+','+Math.floor(n)+','+Math.floor(n)+')';
     function stroke(x,y,X,Y,w,n){
@@ -66,7 +67,7 @@ export function stanleyForest(world,U,{T,Batch,GLSL,worldVert,tex,survey,outer,s
       c.restore();
     }
   });
-  atlas.anisotropy=2;
+  atlas.anisotropy=8;
 
   // Along-branch strips support both the downward bow and raised new growth.
   // A second, tilted spray breaks the silhouette when seen from below.
@@ -188,7 +189,7 @@ export function stanleyForest(world,U,{T,Batch,GLSL,worldVert,tex,survey,outer,s
     const vertexShader=kind==='SPRAY'?worldVert.replace('void main()', 'uniform float timeWind; void main()')
       .replace('hue=tint;', 'wp.xz+=vec2(.023,.014)*uv.y*uv.y*sin(1.61*timeWind+wp.x*.64+wp.z*.49+wp.y*.32); hue=tint;'):worldVert;
     return new T.ShaderMaterial({
-      side:T.DoubleSide,uniforms:{...U,forestAtlas:{value:atlas}},defines:{[kind]:1},vertexShader,
+      side:T.DoubleSide,alphaToCoverage:kind==='SPRAY',uniforms:{...U,forestAtlas:{value:atlas}},defines:{[kind]:1},vertexShader,
       fragmentShader:GLSL+`
         varying vec3 wp,hue;
         varying vec2 coord;
@@ -196,12 +197,16 @@ export function stanleyForest(world,U,{T,Batch,GLSL,worldVert,tex,survey,outer,s
         uniform sampler2D sheet;
         void main(){
           vec3 c=hue;
+          float coverage=1.;
           float d=length(wp-cameraPosition);
           #ifdef SPRAY
             float tile=floor(coord.x);
             vec2 co=.5*vec2(mod(tile,2.),floor(tile*.5))+.5*vec2(fract(coord.x),.016+.968*coord.y);
             vec4 cut=texture2D(forestAtlas,co,-.45);
-            if(cut.a<mix(.34,.18,smoothstep(9.,84.,d)))discard;
+            float cutoff=mix(.34,.18,smoothstep(9.,84.,d));
+            float edge=clamp(fwidth(cut.a)*.45,.025,.15);
+            coverage=smoothstep(cutoff-edge,cutoff+edge,cut.a);
+            if(coverage<.12)discard;
           #endif
           vec2 w=wp.xz+wp.y*vec2(-.94,.518);
           float g=N(w*.44)*.50+N(w*1.92)*.28+N(w*6.1)*.16+N(w*15.)*.06;
@@ -235,7 +240,7 @@ export function stanleyForest(world,U,{T,Batch,GLSL,worldVert,tex,survey,outer,s
             c*=ambient;
             c=mix(c,vec3(.66,.71,.62),ice*.74);
           #endif
-          gl_FragColor=vec4(grade(c,d,wp.y),1.);
+          gl_FragColor=vec4(grade(c,d,wp.y),coverage);
         }`
     });
   }

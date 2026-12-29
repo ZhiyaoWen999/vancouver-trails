@@ -279,8 +279,20 @@ async function upgradeUrbanBay(ctx) {
       float rr=dot(vQ,vQ),core=exp(-rr*28.)+.58*exp(-rr*4.2);
       gl_FragColor=vec4(vC*1.9,core*(.18+.62*lightMix+.95*night)*(1.-.65*haze));}`
   });
+  // Anchor lights follow the original hull's roll. Each cabin has a
+  // warm window at the companionway and a single small masthead light.
+  const cabins=[];
+  for(const sb of decor.children.filter(n=>n.userData.sailingLight)){
+    const glow=new Batch();
+    addGlow(glow,[0,11.26,0],.62,0xdff4ff);
+    for(let s of [-1,1])addGlow(glow,[s*.927,1.42,1.11],.71,0xffbd60);
+    addGlow(glow,[0,1.13,-3.72],.36,0xffebce);
+    const lit=glow.bake(sb,lampMat);
+    lit.userData.noBake=true;lit.renderOrder=22;cabins.push(lit)
+  }
+  animations.push(()=>{for(const light of cabins)light.visible=U.night.value>.095||U.lightMix.value>.73});
   let updateTraffic;
-  const items = [], LAUNCH = 0.72, PERIOD = 3.6, fwRoot = new T.Group();
+  const items = [], LAUNCH = 0.72, PERIOD = 9.6, fwRoot = new T.Group();
   fwRoot.userData.noBake = true;
   let barge = null;
   try {
@@ -348,13 +360,25 @@ async function upgradeUrbanBay(ctx) {
     const bMesh = bg.bake(barge, objMat); if (bMesh) bMesh.userData.noBake = true;
     const bBeacon = bl.bake(barge, lampMat); if (bBeacon) { bBeacon.userData.noBake = true; bBeacon.renderOrder = 20; }
     decor.add(barge);
-    // 3-shell HDR fireworks (Gold Willow, Magenta-Cyan Chrysanthemum, Emerald-Coral Peony)
-    const PTS = 220;
-    const shells = [
-      { off: 0.0, ox: 0, oz: -20, y: 66, grav: 8.8, drag: 0.58, spd: 32, trail: 0.36, discR: 54, cA: [5.2, 3.35, 1.05], cB: [4.0, 1.75, 0.36], disc: [1.35, 0.90, 0.30], inner: false },
-      { off: 1.2, ox: 0, oz: 2, y: 80, grav: 4.4, drag: 0.55, spd: 33, trail: 0.24, discR: 58, cA: [4.2, 0.55, 3.1], cB: [0.52, 3.45, 4.25], disc: [0.95, 0.42, 1.25], inner: true },
-      { off: 2.4, ox: 0, oz: 22, y: 72, grav: 5.2, drag: 0.62, spd: 30, trail: 0.23, discR: 48, cA: [0.68, 5.1, 2.05], cB: [5.2, 1.72, 1.08], disc: [0.48, 1.35, 0.78], inner: true },
-    ];
+    // Fan from the barge, then paired rings and a cascading finale.
+    const PTS=192;
+    const gold=[4.6,2.7,.64],jade=[.38,3.8,2.35],rose=[4.5,.5,1.35],
+          sky=[.54,2.32,4.9],violet=[2.15,.84,4.2],pearl=[3.9,3.6,2.8];
+    const shells=[
+      // cue, lateral spread, altitude, speed, primary, heart, shape
+      [0,0,77,33,gold,pearl,'willow'],
+      [.67,64,58,22,sky,pearl,'ring'],[1.04,-61,59,22,rose,gold,'ring'],
+      [1.93,17,92,31,violet,sky],[2.55,93,52,18,jade,gold],
+      [3.05,-48,64,27,sky,pearl,'willow'],[3.42,60,71,26,rose,gold],
+      [4.06,6,94,30,gold,pearl,'ring'],[4.92,94,51,19,sky,rose],
+      [5.52,-60,49,19,jade,gold],[6.08,6,84,35,rose,sky,'willow'],
+      [6.64,100,61,21,violet,pearl],[6.81,-68,65,24,rose,pearl],
+      [7.18,51,81,27,gold,pearl,'willow'],[7.52,-13,92,30,sky,gold,'ring'],
+      [8.31,25,54,18,jade,pearl]
+    ].map(([cue,oz,y,spd,cA,cB,shape])=>({
+      cue,oz,y,spd,cA,cB,shape,inner:shape!=='ring',grav:shape==='willow'?9.4:5.2,
+      drag:.56,trail:shape==='willow'?.56:.28,discR:spd*1.48,disc:cA.map(v=>v*.24)
+    }));
     const starVS = `attribute vec3 aCol;attribute vec2 aSeed;uniform float uAge,uLaunch,uGrav,uDrag,uTrail,uVis;
       varying vec3 vC;varying float vA;void main(){
       float b=uAge-uLaunch;if(b<0.||b>2.88||uVis<=0.){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;vA=0.;return;}
@@ -362,16 +386,16 @@ async function upgradeUrbanBay(ctx) {
       vec3 disp=position*((1.-exp(-uDrag*bs))/uDrag)+vec3(0.,-.5*uGrav*bs*bs,0.);
       vec4 mv=modelViewMatrix*vec4(disp,1.);gl_Position=projectionMatrix*mv;
       float tw=.74+.26*sin(uAge*22.+aSeed.x*62.83);
-      float fade=smoothstep(2.88,.85,b)*(1.-.94*aSeed.y)*tw*uVis;
-      gl_PointSize=clamp((3.1+2.1*aSeed.x)*(1.-.32*b/2.88)*720./max(12.,-mv.z),2.2,38.);
+      float fade=(1.-smoothstep(.85,2.88,b))*(1.-.94*aSeed.y)*tw*uVis;
+      gl_PointSize=clamp((2.4+1.6*aSeed.x)*(1.-.32*b/2.88)*720./max(12.,-mv.z),2.2,38.);
       vC=mix(aCol,aCol*vec3(1.12,.72,.46),smoothstep(.75,2.45,b));vA=fade;}`;
     const starFS = `varying vec3 vC;varying float vA;void main(){
       if(vA<=.002)discard;vec2 q=gl_PointCoord*2.-1.;float r2=dot(q,q);if(r2>1.)discard;
       float core=exp(-r2*14.)+.55*exp(-r2*3.4);gl_FragColor=vec4(vC*core*vA,core*vA);}`;
-    const cometVS = `attribute vec2 aIdx;uniform float uAge,uLaunch,uH,uVis;varying float vA;void main(){
+    const cometVS = `attribute vec2 aIdx;uniform float uAge,uLaunch,uH,uVis,uOffset;varying float vA;void main(){
       float t=aIdx.x,lag=t*0.036,u=(uAge-lag)/uLaunch;
       if(u<0.||u>1.||uAge>uLaunch+.08||uVis<=0.){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=0.;vA=0.;return;}
-      float e=1.-pow(1.-u,1.65);vec3 p=vec3(sin(u*5.5)*1.1*u,e*uH,cos(u*4.1)*.6*u);
+      float e=1.-pow(1.-u,1.65);vec3 p=vec3(sin(u*5.5)*1.1*u,e*uH,cos(u*4.1)*.6*u+uOffset*u);
       vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;
       gl_PointSize=clamp((t<.05?4.6:2.6*(1.-t*.65))*680./max(12.,-mv.z),2.,28.);
       vA=(t<.05?1.4:(1.-t)*.82)*uVis;}`;
@@ -394,15 +418,19 @@ async function upgradeUrbanBay(ctx) {
       vec3 c=uCol*rad*glints*uGlow*1.85;gl_FragColor=vec4(c,rad*uGlow);}`;
     const ga = PI * (3 - Math.sqrt(5));
     for (let sIdx = 0; sIdx < shells.length; sIdx++) {
-      const sh = shells[sIdx], baseX = -190 + sh.ox, baseZ = 38 + sh.oz, burstY = sh.y;
+      const sh = shells[sIdx], baseX = -190, baseZ = 38 + sh.oz, burstY = sh.y;
       const sPos = new Float32Array(PTS * 3), sCol = new Float32Array(PTS * 3), sSeed = new Float32Array(PTS * 2);
       const lPos = new Float32Array(PTS * 6), lCol = new Float32Array(PTS * 6), lSeed = new Float32Array(PTS * 4);
       for (let i = 0; i < PTS; i++) {
         const y0 = 1 - (i / (PTS - 1)) * 2, rr = Math.sqrt(Math.max(0, 1 - y0 * y0));
         const th = ga * i + fh(i, sIdx * 17) * 0.25, inner = sh.inner && i % 3 === 0;
         const vMag = sh.spd * (inner ? 0.56 : 0.88 + fh(i, sIdx * 31) * 0.24);
-        const vx = Math.cos(th) * rr * vMag, vy = y0 * vMag, vz = Math.sin(th) * rr * vMag;
-        const col = inner ? sh.cB : (sIdx === 0 && i % 4 === 0 ? sh.cB : sh.cA);
+        let vx = Math.cos(th) * rr * vMag, vy = y0 * vMag, vz = Math.sin(th) * rr * vMag;
+        if(sh.shape==='ring'){
+          const radius=sh.spd*(i%3===0?.64:1)*(.96+.08*fh(i,7));
+          vx=.18*radius*Math.sin(th);vy=radius*Math.cos(th);vz=radius*Math.sin(th);
+        }
+        const col = inner ? sh.cB : (i % 5 === 0 ? sh.cB : sh.cA);
         const sd = fh(i, sIdx * 53 + 7);
         sPos[i * 3] = vx; sPos[i * 3 + 1] = vy; sPos[i * 3 + 2] = vz;
         sCol[i * 3] = col[0]; sCol[i * 3 + 1] = col[1]; sCol[i * 3 + 2] = col[2];
@@ -436,9 +464,9 @@ async function upgradeUrbanBay(ctx) {
       const cGeo = new T.BufferGeometry();
       cGeo.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(28 * 3), 3));
       cGeo.setAttribute('aIdx', new T.Float32BufferAttribute(cIdx, 2));
-      const cu = { uAge: { value: 0 }, uLaunch: { value: LAUNCH }, uH: { value: burstY - (waterY + 2.6) }, uVis: { value: 0 } };
+      const cu = { uOffset:{value:sh.oz}, uAge: { value: 0 }, uLaunch: { value: LAUNCH }, uH: { value: burstY - (waterY + 2.6) }, uVis: { value: 0 } };
       const comet = new T.Points(cGeo, new T.ShaderMaterial({ ...blendAdd, uniforms: cu, vertexShader: cometVS, fragmentShader: cometFS }));
-      comet.position.set(baseX, waterY + 2.6, baseZ); comet.frustumCulled = false; comet.renderOrder = 24; comet.userData.noBake = true;
+      comet.position.set(baseX, waterY + 2.6, 38); comet.frustumCulled = false; comet.renderOrder = 24; comet.userData.noBake = true;
       const fGeo = new T.BufferGeometry();
       fGeo.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0], 3));
       const fu = { uAge: { value: 0 }, uLaunch: { value: LAUNCH }, uVis: { value: 0 }, uCol: { value: new T.Color(...sh.cA.map(v => v * 0.45)) } };
@@ -448,7 +476,7 @@ async function upgradeUrbanBay(ctx) {
       const disc = new T.Mesh(new T.CircleGeometry(sh.discR, 36), new T.ShaderMaterial({ ...blendAdd, side: T.DoubleSide, uniforms: du, vertexShader: discVS, fragmentShader: discFS }));
       disc.rotation.x = -PI * 0.5; disc.position.set(baseX, waterY + 0.08, baseZ); disc.renderOrder = 15; disc.userData.noBake = true;
       fwRoot.add(disc, comet, lines, stars, flash);
-      items.push({ sh, su, cu, fu, du });
+      items.push({ sh, su, cu, fu, du, stars, lines, comet, flash, disc });
     }
     decor.add(fwRoot);
   } finally {
@@ -462,15 +490,28 @@ async function upgradeUrbanBay(ctx) {
     }
     const nv = U.night.value, vis = nv > 0.22;
     fwRoot.visible = vis;
+    const glow=U.bayGlow.value;
+    glow.forEach(v=>v.set(0,0,0,0));
     if (!vis) return;
+    let slot=0;
     const uVis = clamp((nv - 0.22) / 0.33, 0, 1);
     for (const it of items) {
-      const age = ((t + it.sh.off) % PERIOD + PERIOD) % PERIOD;
+      const age = ((t - it.sh.cue) % PERIOD + PERIOD) % PERIOD;
       const b = age - LAUNCH;
+      it.comet.visible=b<.08;
+      it.flash.visible=b>=0&&b<=.45;
+      it.lines.visible=it.stars.visible=b>=0&&b<2.88;
+      it.disc.visible=b<2.88;
+      if(b>=2.88)continue;
       it.su.uAge.value = age; it.su.uVis.value = uVis;
       it.cu.uAge.value = age; it.cu.uVis.value = uVis;
       it.fu.uAge.value = age; it.fu.uVis.value = uVis;
       const bGlow = b >= 0 && b < 2.88 ? Math.exp(-b * 0.56) * Math.min(1, b / 0.12) : (age < LAUNCH ? 0.22 * (age / LAUNCH) : 0);
+      if(b>=0&&b<2.2&&slot<glow.length){
+        const strength=.17*bGlow*uVis;
+        const [r,g,b0]=it.sh.cA;
+        glow[slot++].set(r*strength,g*strength,b0*strength,38+it.sh.oz);
+      }
       it.du.uTime.value = t; it.du.uGlow.value = bGlow * uVis;
     }
   });

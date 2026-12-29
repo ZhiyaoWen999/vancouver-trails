@@ -100,6 +100,7 @@ async function upgradeBay(ctx) {
     const sx = R(-318, -86), sz = R(-214, 174), sr = R(-2.5, 2.5);
     const sb = new T.Mesh(mkt.sailboat, boatMat);
     sb.userData.noBake = true;
+    sb.userData.sailingLight=true;
     sb.position.set(sx, waterY + 0.04, sz);
     sb.rotation.y = sr;
     decor.add(sb);
@@ -112,7 +113,6 @@ async function upgradeBay(ctx) {
   const drift = [];
   for (let i = 0; i < 34; i++) {
     const z = R(-176, -18), x = R(12, 29), y = ground(x, z), len = R(2, 5);
-    logs.rod([x, y + 0.29, z], [x + 0.33, y + 0.21, z + len], 0.24, 0xb39975, 0.33, 9, true);
     drift.push([x, y, z, len]);
   }
   for (let i = 0; i < 15; i++) {
@@ -144,14 +144,7 @@ async function upgradeBay(ctx) {
     for (let k = 0; k < 4; k++) solids.box(bx - 0.19 + k * 0.125, by + 0.49, bz, 0.10, 0.06, 2.05, 0x9b6639);
     for (let k = 0; k < 3; k++) solids.box(bx + 0.21, by + 0.64 + k * 0.125, bz, 0.055, 0.10, 2.05, 0xac7946);
   }
-  // Driftwood root flares on select foreground logs
-  for (let i = 0; i < drift.length; i += 2) {
-    const [x, y, z, len] = drift[i];
-    const bx = x + 0.33, by = y + 0.21, bz = z + len;
-    logs.rod([bx, by, bz], [bx + 0.48, by + 0.36, bz + 0.32], 0.13, 0xa38b6b, 0.04, 6, true);
-    logs.rod([bx, by, bz], [bx - 0.42, by + 0.16, bz + 0.44], 0.14, 0x9a8263, 0.04, 6, true);
-    logs.rod([x, y + 0.29, z], [x - 0.38, y + 0.08, z - 0.36], 0.11, 0xb8a17f, 0.035, 6, true);
-  }
+  bayCedar(drift,ground,decor,U);
   archBatch.bake(decor, mat(U, 'OBJECT', true));
   if (setSeed && savedSeed !== null) setSeed(savedSeed);
   // 5) Blender 3.6 DHC-2 Beaver floatplane on exact original flight/landing trajectory
@@ -178,15 +171,18 @@ async function upgradeCove(ctx) {
   // 1) Exact 11 sailboat PRNG calls matching original visit.js cove block
   for (let j = 0; j < 11; j++) {
     const sx = R(-223, 248), sz = R(175, 349), sr = R(-2.5, 2.5);
+    if (j===1 || j===4 || j===6 || j===8) continue;
     const sb = new T.Mesh(mkt.sailboat, boatMat);
+    sb.scale.setScalar(.61+.34*hash(sx,sz));
     sb.userData.noBake = true;
-    sb.position.set(sx, waterY + 0.04, sz);
+    sb.userData.sailingLight=true;
+    sb.position.set(sx+44*sin(j*4.37), waterY + 0.04, sz+30*hash(sx+3,sz));
     sb.rotation.y = sr;
     decor.add(sb);
     animations.push(t => sb.rotation.z = 0.05 * sin(t + sr));
   }
-  // 2) Run original hills + forest + shoreline hut loop preserving 100% PRNG alignment
-  if (buildHills) buildHills();
+  // The shoreline across Indian Arm is on a separate survey and random seed.
+  if (buildHills) await buildHills();
   // 3) Save PRNG seed: add mooring dolphin clusters & cedar kayak launch float near shoreline
   const savedSeed = getSeed ? getSeed() : null;
   const archBatch = new Batch();
@@ -263,4 +259,77 @@ async function upgradeCove(ctx) {
     }
     drops.attributes.position.needsUpdate = true;
   });
+}
+
+// Weathered western red cedar on the sand, with fractured end-grain and
+// contact shadows following the same measured beach surface as the log.
+function bayCedar(drift,ground,decor,U){
+ const wood=new Batch(),chips=new Batch(),r=habitatRandom(260259);
+ const shadows=[];
+ for(let j=0;j<drift.length;j++){
+   let [x,y,z,len]=drift[j];
+   const phase=r(0,TAU),tilt=r(-.26,.28),rad=r(.169,.33);
+   const bark=blend(0x78624b,0xc0ae8d,r(.08,.87));
+   const C=t=>{
+     const u=x+tilt*len*t+.08*sin(PI*t),w=z+len*t;
+     return [u,mix(y,ground(x+tilt*len,z+len),t)+.76*rad+.048*sin(PI*t),w]
+   };
+   const rib=(a,t,f=1)=>{
+     const [x,y,z]=C(t);
+     const edge=1.+.067*cos(3*a+phase)+.1*sin(5*a+.9*t+phase)+.065*cos(11*a+phase);
+     const b=f*rad*edge*(1-.19*t+.19*(1.-ease(0,.129,t)));
+     const split=(.027+.056*sin(4*a+phase)+.028*cos(a*8.))*(ease(.88,1,t)-1+ease(0,.15,t));
+     return [x+b*cos(a),y+b*sin(a),z+split-tilt*b*cos(a)]
+   };
+   const n=27;
+   for(let i=0;i<n;i++){
+     const a=TAU*i/n,b=TAU*(i+1)/n;
+     const c=shade(bark,r(.65,1.13));
+     for(let k=0;k<11;k++){
+       const t=k/11,v=(k+1)/11;
+       const col=shade(c,.84+.12*cos(a)+.18*sin(a)+r(-.05,.05));
+       wood.quad(rib(a,t),rib(b,t),rib(b,v),rib(a,v),col,shade(col,r(.914,1.09)))
+     }
+     for(const f of [0,1]){
+       const u=rib(a,f),v=rib(b,f),o=C(f);
+       const cut=shade(0xac8157,r(.8,1.12));
+       const E=(p,h)=>p.map((s,e)=>mix(o[e],s,h));
+       for(let k=0;k<5;k++){
+         const radius=1-k*.195;
+         wood.quad(E(u,radius),E(v,radius),E(v,radius-.195),E(u,radius-.195),shade(cut,k===0?.63:.87),cut)
+       }
+       if(i%7===0)wood.tri(u,E(v,.86),o,0x422d20)
+     }
+   }
+   for(let k=0;k<(j%3===0?5:2);k++){
+     const a=r(.25,2.79),t=r(.08,.91),p=rib(a,t),v=r(.075,.29);
+     wood.rod(p,[p[0]+cos(a)*v,p[1]+sin(a)*v,p[2]-v*.48],rad*r(.139,.31),shade(bark,.74),.025,5,true)
+   }
+   shadows.push([x,z,tilt*len,len]);
+   for(let k=0;k<25;k++){
+     const s=r(-.25,1.32),u=x+s*tilt*len+r(-1.35,1.4),v=z+s*len,w=r(.015,.105);
+     const c=blend(0x52483e,0xaf9c74,r()),h=ground(u,v);
+     chips.rod([u,h+.003,v],[u+w,h+.006,v+w*r(-.75,.32)],w*.19,c,.003,4)
+   }
+ }
+ // Store a small world-space shadow and footprint field. It remains fixed
+ // while walking and is released with this visit.
+ const size=1024,c=document.createElement('canvas');c.width=c.height=size;
+ const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,size,size);
+ g.setTransform(size/52,0,0,-size/184,0,0);
+ g.lineCap='round';
+ for(const [x,z,w,d] of shadows)for(const [line,alpha,shift] of [[1.87,.115,.32],[1.09,.18,.14],[.66,.42,0],[.44,.42,0]]){
+   g.beginPath();g.moveTo(x-shift,z);g.lineTo(x+w-shift,z+d);
+   g.lineWidth=line;g.strokeStyle='rgba(0,0,0,'+alpha+')';g.stroke()
+ }
+ for(let j=0;j<10;j++){
+   let x=r(11,29),z=r(-94,-10),a=r(-.63,.59);
+   for(let i=0;i<27;i++){
+     a+=r(-.084,.084);x+=sin(a)*.63;z+=cos(a)*.63;
+     g.fillStyle='rgba(0,0,0,.25)';g.beginPath();g.ellipse(x+(i%2?.096:-.096),z,.063,.138,-a,0,TAU);g.fill()
+   }
+ }
+ const map=new T.CanvasTexture(c);map.flipY=false;
+ U.shorePrints=uniform(map);
+ wood.bake(decor,mat(U,'BARK',true));chips.bake(decor,mat(U,'OBJECT',true));
 }

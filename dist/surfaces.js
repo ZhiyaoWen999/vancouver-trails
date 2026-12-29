@@ -1,16 +1,17 @@
 // Shadow-space coordinates are fitted to the route, not the DEM tile.
-// All nine sites share the same two passes. No shadow pass runs per frame.
+// All sites share the same two passes. No shadow pass runs per frame.
 function siteSetup(U,d,waterY,knots,y){
  const X=knots.map(p=>p[0]),Z=knots.map(p=>p[1]);
  const cx=(max(...X)+min(...X))*.5,cz=(max(...Z)+min(...Z))*.5;
  const pad=d.id==='market'?136:d.id==='cove'?104:82;
  const sizeX=max(...X)-min(...X)+pad,sizeZ=max(...Z)-min(...Z)+pad;
- const slopes={lynn:[-.34,.31],light:[.75,.48],cove:[-.48,-.56],market:[.48,-.58],bay:[-.83,.46],grouse:[-.45,-.39],lake:[.69,.39],joffre:[-.47,-.51],cypress:[-.16,.68],panorama:[.69,.39],porteau:[.75,.48],brandywine:[.56,.44],chief:[.68,-.36],wedge:[-.54,.48],wreck:[.42,-.52]};
+ const slopes={golden:[.64,-.48],whiterock:[.62,-.37],steveston:[.65,-.42],lynn:[-.34,.31],light:[.75,.48],cove:[-.48,-.56],market:[.48,-.58],bay:[-.83,.46],grouse:[-.45,-.39],lake:[.69,.39],joffre:[-.47,-.51],cypress:[-.16,.68],panorama:[.69,.39],porteau:[.75,.48],brandywine:[.56,.44],chief:[.68,-.36],wedge:[-.54,.48],wreck:[.42,-.52]};
  U.siteId=uniform(d.id);
  U.siteMid=uniform(v(cx,y,cz));
  U.siteSize=uniform(new T.Vector2(sizeX,sizeZ));
  U.siteBeam=uniform(new T.Vector2(...slopes[d.id]));
  U.siteDirect=uniform(null);U.siteContact=uniform(null);U.siteLevel=uniform(waterY);
+ if(d.id==='golden')U.campLight=uniform(new T.Vector4());
  U.sunAlt=uniform(d.id==='cypress'||d.id==='lynn'?.10:.255);
 }
 function siteBake(gl,scene,U){
@@ -108,9 +109,17 @@ vec3 siteShade(vec3 p,float d,vec3 c){
 function siteSurface(U,type){
  const id=U.siteId.value;
  const defines={[type]:1};
+ if(type==='POT')defines.HARDWARE=1;
  if(id==='wreck')defines.BOXCARS=1;
+ if(id==='steveston'||id==='whiterock')defines.STEVESTON=1;
+ if(id==='cove')defines.QUARRY=1;
+ if(id==='golden'){defines.GOLDEN=1;defines.GORGE=1;}
+ if(id==='chief'||id==='porteau')defines.FJORD=1;
+ if(id==='wedge')defines.MORAINE=1;
+ if(id==='panorama')defines.RIDGE=1;
  if(id==='brandywine')defines.BASALT=1;
  if(['chief','panorama','wedge'].includes(id))defines.SUMMIT=1;
+ if(id==='joffre')defines.JOFFRE=1;
  if(id==='joffre'||id==='lake'||id==='panorama'||id==='wedge')defines.GLACIAL=1;
  if(id==='grouse'||id==='cypress')defines.OVERLOOK=1;
  if(id==='market')defines.WHARF=1;
@@ -128,8 +137,24 @@ function siteSurface(U,type){
  const vertexShader=worldVert;
  const fragmentShader=GLSL+siteLight+`
  varying vec3 hue,wp,vNormal;
+ #ifdef POT
+   varying vec3 trapP;
+   uniform vec3 crabCentre;
+   uniform vec3 contacts[8];
+ #endif
  varying vec2 coord;
- uniform sampler2D sheet,mineral;
+ uniform sampler2D sheet,mineral,rangeAtlas;
+ #ifdef GOLDEN
+   uniform vec4 campLight;
+   uniform sampler2D trailPrint;
+ #endif
+ #ifdef UPLAND
+   uniform sampler2D highlands;
+ #endif
+ #ifdef BEACH
+   uniform vec4 bayGlow[6];
+   uniform sampler2D shorePrints;
+ #endif
  vec3 atlas(vec2 q,vec2 tile){vec2 w=q+.58*vec2(fnoise(q*.41+3.7),fnoise(q*.41+19.1));return texture2D(sheet,tile+vec2(.006)+.488*abs(fract(.5*w)*2.-1.)).rgb;}
  float seams(float v,float thickness){
    float edge=abs(fract(v+.5)-.5);
@@ -152,6 +177,15 @@ function siteSurface(U,type){
    float treeline=smoothstep(59.,253.,p.y-siteLevel+198.*(crag-.5)+121.*(broken-.5));
    float altitude=p.y-siteLevel+285.*(face-.72)+314.*(broken-.5)+124.*(crag-.5)+ice*139.;
    float snow=smoothstep(341.,486.,altitude)*smoothstep(.28,.61,face+.52*(broken-.5));
+   #ifdef FJORD
+     // Coastal conifers reach well above the water. Snow belongs on summits.
+     treeline=smoothstep(720.,1240.,altitude);
+     snow=smoothstep(1420.,1820.,altitude)*smoothstep(.32,.8,face);
+   #endif
+   #ifdef MORAINE
+     treeline=1.;
+     snow=smoothstep(335.,545.,altitude)*smoothstep(.62,.93,face+.32*(broken-.5));
+   #endif
    vec3 bedrock=mix(vec3(.204,.231,.261),vec3(.574,.563,.527),smoothstep(.14,.85,broken));
    float valley=smoothstep(.57,.79,face+(broken-.5)*.29);
    float forestMask=smoothstep(.25,.75,crag*.4+broken*.6);
@@ -219,6 +253,15 @@ function siteSurface(U,type){
     `+ripple+`
   #endif
   #ifdef EARTH
+   // At kilometre ranges the 20 cm gap between DEM lake flats and
+   // water is below depth-buffer precision. Omit only submerged fragments.
+   #ifdef RIDGE
+     if(above<-.02 && wp.z>=200. && wp.z<=6400. && wp.x>=-3850. && wp.x<=3800.
+        && !(wp.x< -2900. && wp.z>3900.))discard;
+   #endif
+   #ifdef FJORD
+     if(above<-.02 && d>220.)discard;
+   #endif
    vec3 terrainNormal=dot(vNormal,vNormal)>.01?normalize(vNormal):faceN;
    norm=normalize(mix(faceN,terrainNormal,.63+.34*smoothstep(11.,125.,d)));
    direct=max(0.,dot(norm,light));
@@ -239,6 +282,11 @@ function siteSurface(U,type){
    turf*=.63+.39*speck+.27*mottling;
    vec3 bank=mix(hue,vec3(.394,.372,.34),.31)*(.39+1.44*rock)*(.77+.4*m.b);
    color=mix(bank,turf,fertile*smoothstep(.31,.77,up+.27*(speck-.5)+.24*(m.a-.5)));
+   #ifdef QUARRY
+     float litterMask=smoothstep(.34,.76,mottling*.44+speck*.19+fnoise(q*.23)*.37);
+     vec3 litter=vec3(.32,.238,.156)*(.48+.84*rock.g+.44*m.b);
+     color=mix(color*vec3(.76,.82,.88),litter,litterMask*fertile*.75);
+   #endif
    #ifdef WHARF
     vec2 blocks=wp.xz*vec2(.843,1.72);
     blocks.x+=.5*mod(floor(blocks.y),2.);
@@ -256,13 +304,16 @@ function siteSurface(U,type){
    #endif
    #ifdef BEACH
     float dune=fnoise(wp.xz*.141);
-    float ripples=sin(dot(wp.xz,vec2(8.2,24.3))+7.*speck+29.*dune);
+    vec2 strand=wp.xz*.182+vec2(.091,-.036)*dune;
+    vec3 pebble=texture2D(rangeAtlas,vec2(.506,.006)+.488*abs(fract(strand*.5)*2.-1.)).rgb;
     float swash=above+.33*(dune-.5)+.14*(speck-.5)+.046*(m.a-.5);
     float wet=1.-smoothstep(.13,.88,swash);
     float wrack=1.-smoothstep(.012,.164,abs(swash-.73));
     float grit=N(wp.xz*82.);
     vec3 sand=mix(vec3(.658,.534,.411),vec3(.935,.819,.646),dune);
-    sand*=.70+.257*m.b+.027*ripples*detail*smoothstep(.23,.57,mottling)+.15*grit+.154*speck;
+    sand*=.47+.78*pebble+.136*grit+.20*speck;
+    sand*=1.-.28*wrack;
+    sand*=texture2D(shorePrints,clamp(wp.xz*vec2(1./52.,-1./184.),.001,.999)).r;
     sand*=1.-.34*wrack*smoothstep(.37,.72,m.a+.31*(speck-.5));
     sand+=vec3(.17,.16,.137)*smoothstep(.77,.94,grit)*detail;
     vec3 perturbed=normalize(norm+vec3(m.r-.5,0.,m.g-.5)*.22);
@@ -279,6 +330,24 @@ function siteSurface(U,type){
     float moss=smoothstep(.43,.71,.22*up+.31*m.a+.38*speck+.23*mottling)*smoothstep(2.,9.,above);
     cliff=mix(cliff,vec3(.132,.188,.071)+plants*vec3(.28,.29,.15),moss);
     color=mix(cliff,mix(color,turf,moss),smoothstep(.35,.83,up+.19*moss));
+   #endif
+   #ifdef GOLDEN
+    float terrace=length((wp.xz-vec2(-63.,-52.))*vec2(.156,.192));
+    float gravelMask=1.-smoothstep(.84,1.17,terrace+.12*(speck-.5));
+    float beach=(1.-smoothstep(5.8,8.83,above+1.94*(mottling-.5)+.56*(speck-.5)))*(1.-smoothstep(4.7,6.9,above)*(1.-smoothstep(111.,144.,wp.x)));
+    vec2 shingleUV=wp.xz*.36+vec2(.034,-.045)*mottling;
+    vec3 shingle=texture2D(rangeAtlas,vec2(.006,.006)+.488*abs(fract(shingleUV*.5)*2.-1.)).rgb;
+    float sandG=dot(shingle,vec3(.33,.55,.12));
+    vec3 pebbles=mix(vec3(.27,.252,.231),vec3(.791,.767,.679),smoothstep(.072,.719,sandG));
+    pebbles*=.38+.71*rock+.55*m.b+.18*speck;
+    pebbles*=mix(vec3(.62,.668,.72),vec3(1.),smoothstep(.04,.78,above+.69*(speck-.5)));
+    float worn=texture2D(trailPrint,(wp.xz+vec2(88.,82.))/vec2(256.,176.)).r;
+    worn=smoothstep(.15,.82,worn+.46*(speck-.5)+.22*(mottling-.5)+.29*(sandG-.38));
+    pebbles*=mix(vec3(.78,.67,.59),vec3(.79,.81,.841),beach);
+    vec3 earth=mix(pebbles,pebbles*vec3(.95,.89,.79),worn);
+    color=mix(color*vec3(.887,.898,.891),earth,max(worn,max(gravelMask,beach)));
+    float padShade=1.-smoothstep(.87,1.37,length((wp.xz-vec2(-64.97,-53.4))/vec2(1.63,1.83)));
+    color*=1.-padShade*.36;
    #endif
    #ifdef HEADLAND
     float seam=stoneNoise(pt*vec3(.48,.83,.15)+.16*speck,axis)+.026*(m.a-.5);
@@ -298,6 +367,31 @@ function siteSurface(U,type){
    #endif
    #ifdef OUTER_RELIEF
     color=mix(color,mix(escarpment(wp,norm),color,.42),smoothstep(145.,260.,d)*smoothstep(2.,18.,above));
+   #endif
+   #if defined(RIDGE)||defined(MORAINE)||defined(FJORD)
+     // Break up broad DEM faces with directional gullies and exposed strata.
+     float gully=fnoise(vec2(wp.x+.43*wp.z,wp.y*.56)*.021+2.8*speck);
+     float layer=stoneNoise(wp*vec3(.026,.104,.019)+gully,axis);
+     float alpine=smoothstep(120.,390.,d);
+     #ifdef FJORD
+       color=mix(color,escarpment(wp,norm),alpine*.78);
+     #else
+       color=mix(color,escarpment(wp,norm),alpine*.52);
+     #endif
+     color*=mix(1.,.54+.57*gully+.32*layer,alpine);
+     #ifdef MORAINE
+       // Snow and blue ice follow the surveyed valley surface. A ragged
+       // margin and cross-flow crevasses replace the isolated ice blocks.
+       float drift=wp.x+74.-.24*(wp.z-460.)+22.*sin(wp.z*.018);
+       float creases=fnoise(vec2(wp.x*.045,wp.z*.118)+vec2(gully,layer)*.84);
+       float widthIce=35.+.127*(wp.z-460.)+61.*(gully-.5)+32.*(creases-.5);
+       float tongue=smoothstep(454.,491.,wp.z+26.*(layer-.5))*
+                    (1.-smoothstep(widthIce-21.,widthIce+9.,abs(drift)));
+       float crack=abs(creases+.25*layer-.48);
+       float brokenIce=smoothstep(.0,.19+fwidth(crack),crack);
+       vec3 blueIce=mix(vec3(.18,.36,.48),vec3(.82,.91,.97),.32*brokenIce+.42*layer+.26*gully);
+       color=mix(color,blueIce*(.64+.38*direct),tongue*smoothstep(1.,6.,above));
+     #endif
    #endif
    #if !defined(BEACH)
     color*=mix(vec3(.49,.571,.584),vec3(1.),smoothstep(.03,.95,above+speck*.29));
@@ -357,14 +451,72 @@ function siteSurface(U,type){
     float leafy=fnoise(xy*1.37);
     float mixed=fnoise(vec2(wp.x*.094+wp.z*.132,wp.y*.078));
     vec3 land=mix(vec3(.078,.188,.138),vec3(.283,.348,.182),smoothstep(.21,.81,.63*leafy+.37*mixed));
-    color=land*(.57+.52*direct+.33*leafy);
+    color=land*(.49+.51*direct+.33*leafy);
     vec2 crown=vec2((wp.x*.76+wp.z*.68)*.78,wp.y*.26);
     float needle=N(crown+.91*leafy);
     color*=.67+.28*N(xy*3.73)+.33*needle;
+    // Keep the LiDAR relief, colour forest and residential clearings from
+    // the September Sentinel-2 tile in world space, including in reflections.
+    vec2 bankUV=vec2(.5)+(vec2(wp.x,1350.-wp.z)+vec2(mixed-.5,leafy-.5)*12.)/17840.;
+    vec2 margin=min(bankUV,1.-bankUV);
+    float mapWeight=smoothstep(.001,.05,min(margin.x,margin.y));
+    vec3 tc=texture2D(highlands,bankUV,-.31).rgb;
+    vec3 bankRGB=mapWeight>0.?max(tc,vec3(.001)):vec3(.001);
+    float lum=dot(bankRGB,vec3(.24,.64,.12));
+    float landMask=smoothstep(.012,.076,lum)*(1.-smoothstep(.035,.12,bankRGB.b-bankRGB.r));
+    vec3 shadeTree=vec3(.018,.045,.041)+pow(mix(bankRGB,vec3(lum),.16),vec3(.86))*vec3(.84,.93,.84);
+    shadeTree*=.52+.27*leafy+.28*direct+.24*needle+.18*N(crown*2.15);
+    color=mix(color,shadeTree, .84*mapWeight*landMask*smoothstep(8.,45.,above));
+    // Tree bands on the far side of Indian Arm.
+    float canopy=fnoise(vec2(wp.x*.31+wp.z*.17,wp.y*.073));
+    color*=mix(1.,.42+.85*canopy,smoothstep(710.,1050.,length(wp.xz)));
     color=mix(color,vec3(.69,.762,.773)*(.7+.27*direct+.2*needle),ice*smoothstep(.27,.68,leafy));
     color=mix(color,vec3(.224,.254,.231),1.-smoothstep(-.22,3.2,above));
   #endif
-  #ifdef PLANKS
+  #if defined(STEVESTON) && defined(PLANKS)
+    // Plank coordinates run across each board. Filter seams and nail heads
+    // with the pixel footprint, especially at grazing angles along the dock.
+    vec2 uvD=coord*vec2(3.65,.25);
+    float boardSeed=floor(wp.z*4.)*.53;
+    float warpD=fnoise(vec2(wp.x*.6,boardSeed));
+    vec2 fibresD=vec2(wp.x,wp.z+warpD*.016);
+    float cutD=fnoise(fibresD*vec2(2.1,98.));
+    float broadD=fnoise(fibresD*vec2(.59,22.));
+    color=hue*(.61+.53*cutD+.37*broadD);
+    color=mix(color,vec3(.52,.5,.45),smoothstep(.45,.81,fnoise(wp.xz*.77))*.62);
+    vec2 borderD=min(coord,1.-coord)*vec2(3.65,.25);
+    float gapD=min(borderD.x,borderD.y);
+    float pxD=length(fwidth(wp.xz));
+    color*=.34+.66*smoothstep(.002,.008+pxD*.12,gapD+pxD*.09);
+    float screwD=length(borderD-vec2(.065,.049));
+    color*=.31+.69*smoothstep(.007,.013+pxD*.19,screwD+pxD*.16);
+    color*=.81+.19*smoothstep(.0,.028,borderD.x);
+    color*=1.-.18*smoothstep(.54,.79,fnoise(wp.xz*1.5));
+  #elif defined(JOFFRE) && defined(PLANKS)
+    // Weathered cedar. The shader follows the board rather than world Z.
+    vec2 uvC=coord*vec2(1.78,.306);
+    float index=floor(dot(wp.xz-vec2(2.5,-141.5),vec2(-.285952,.958244))/.32);
+    float phaseC=N(vec2(index,.7));
+    float knotC=step(.414,fract(phaseC*21.78))+length((uvC-vec2(1.41*phaseC+.17,.065+.176*fract(phaseC*14.)))*vec2(.44,1.));
+    vec2 warped=vec2(uvC.x,uvC.y+phaseC*6.+.013*fnoise(uvC*4.)+.044*(1.-smoothstep(.0,.12,knotC)));
+    float sharp=1.-smoothstep(.006,.041,length(fwidth(uvC)));
+    float fibres=mix(.53,N(warped*vec2(3.1,244.)),sharp);
+    float whorl=fnoise(warped*vec2(1.63,31.));
+    vec2 edge=min(uvC,vec2(1.78,.306)-uvC);
+    float screw=length(edge-vec2(.221,.071));
+    float edgeAA=length(fwidth(uvC));
+    float nail=1.-smoothstep(.004,.011+edgeAA*.39,screw+edgeAA*.15);
+    float endgrain=smoothstep(.0,.12,edge.x);
+    float crack=1.-smoothstep(.003,.017+edgeAA,abs(whorl-.41));
+    vec3 cedar=mix(hue,vec3(.544,.495,.441),.49+.22*phaseC);
+    color=cedar*(.51+.31*whorl+.43*fibres+.154*phaseC-.18*crack*sharp*(1.-endgrain));
+    color*=.77+.23*endgrain;
+    color*=.71+.29*smoothstep(.001,.007+edgeAA*.82,edge.y+.31*edgeAA);
+    color*=1.-.334*(1.-smoothstep(.009,.051,knotC));
+    color=mix(color,vec3(.152,.142,.121),nail);
+    color*=1.-rain*.29;
+    color=mix(color,vec3(.795,.869,.904),ice*.63);
+  #elif defined(PLANKS)
     // Remove the existing end-to-end colour gradient to get one seed per board.
     float key=fract(hue.r/(1.-.08*coord.y)*107.7);
     vec2 wood=coord+vec2(67.,34.)*key;
@@ -439,11 +591,10 @@ function siteSurface(U,type){
     #endif
     #ifdef EARTH
       #ifdef BEACH
-        vec2 surf=wp.xz*vec2(.94,1.31);
-        float wav=sin(surf.x*16.+3.4*surf.y+5.*fnoise(surf*.74));
+        float wav=fnoise(wp.xz*2.39+3.2*coarseK)-.5;
         float wetK=1.-smoothstep(.02,1.48,above+.26*coarseK);
         color*=mix(vec3(1.),vec3(.685,.725,.75),wetK);
-        color*=.93+.07*wav*closeK+.28*grainK;
+        color*=.91+.11*wav*closeK+.26*grainK;
       #endif
       #if defined(HEADLAND)||defined(GLACIAL)||defined(GORGE)
         vec3 seedPt=wp*vec3(.82,.72,.62);
@@ -465,13 +616,21 @@ function siteSurface(U,type){
     #endif
   }
   #endif
-  #if defined(PLANKS)||defined(BARK)||defined(CEDAR)
+  #if (defined(PLANKS)&&!defined(STEVESTON)&&!defined(JOFFRE))||defined(BARK)||defined(CEDAR)
   {
     vec2 uvW=vec2(wp.x+wp.z,.74*wp.y+.13*wp.x);
     #ifdef PLANKS
      uvW=vec2(coord.x*4.,coord.y*.43+floor(wp.z*.11)*2.);
      float inset=abs(fract(coord.y*2.)-.5);
      color*=1.-.31*(1.-smoothstep(.002,.008+fwidth(inset),inset))*(1.-smoothstep(7.,20.,d));
+    #endif
+    #if defined(CEDAR) && defined(MORAINE)
+      // Separate timber planks, oriented along their long axis.
+      if(wp.x> -45.28 && wp.x< -40.94 && wp.z>203.72 && wp.z<207.86){
+        float piece=floor((wp.z-203.91)/.18);
+        uvW=vec2(wp.x+piece*13.7,wp.z+piece*.761);
+        color=mix(color,vec3(.433,.376,.321),.32);
+      }else uvW=vec2(wp.y*.72,dot(wp.xz,vec2(-.675,-.738)));
     #endif
     float knotW=N(uvW*vec2(.9,8.));
     float fineW=N(vec2(uvW.x*4.,uvW.y*172.+knotW*5.));
@@ -505,6 +664,19 @@ function siteSurface(U,type){
     float sheen=step(hue.r+.018,hue.b)+.16;
     color+=sheen*(vec3(.18,.213,.23)*edgeG+vec3(.85,.804,.72)*gloss)*.38;
     color*=1.+(.18*(mottled-.48)+.106*(N(coordG*86.)-.5))*(1.-smoothstep(15.,82.,d));
+    #ifdef STEVESTON
+      vec2 siding=vec2(wp.x+wp.z,wp.y+wp.z*abs(norm.y));
+      float worn=fnoise(siding*vec2(8.,1.2));
+      color*=.85+.19*worn+.13*N(siding*57.);
+      color=mix(color,vec3(.21,.135,.072),.37*smoothstep(.64,.78,worn)*(1.-smoothstep(.0,1.7,above)));
+      if(hue.r<.18 && hue.b>.174 && hue.b<.279 && abs(norm.y)<.13 && wp.y>2.32){
+        vec3 ray=reflect(-Vd,norm);
+        float skyline=smoothstep(-.13,.05,ray.y+.062*fnoise(ray.xz*22.));
+        vec3 reflected=mix(vec3(.09,.16,.16),vec3(.5,.68,.78),skyline);
+        color=mix(color,reflected,.26+.43*edgeG);
+        color+=vec3(.21,.19,.14)*smoothstep(.59,.82,fnoise(ray.xz*13.))*skyline;
+      }
+    #endif
     #ifdef BOXCARS
       float rust=smoothstep(.59,.725,.70*mottled+.30*N(coordG*vec2(15.,3.4)));
       color=mix(color,vec3(.365,.19,.095)*(.65+.54*mottled),rust*.83);
@@ -527,15 +699,63 @@ function siteSurface(U,type){
   #endif
 
 
- if(d<175.)color=mix(siteShade(wp,d,color),color,smoothstep(83.,175.,d));
+ #ifdef STEVESTON
+  // Diffuse fill under the shaded stern canopies.
+  float bounce=wp.x>12.8&&wp.x<14.5&&wp.z>38.&&wp.z<58.&&wp.y>2.1&&wp.y<3.61?.53:0.;
+ #else
+  float bounce=0.;
+ #endif
+ if(d<175.)color=mix(siteShade(wp,d,color),color,max(bounce,smoothstep(83.,175.,d)));
+  #ifdef BEACH
+   vec3 albedo=color;
+  #endif
   color=grade(color,d,wp.y);
-  #ifdef PLACE
+  #ifdef GOLDEN
+    // The same warm source reaches the tent, the table and the gravel.
+    vec3 lamp=campLight.xyz-wp;
+    float lambert=.28+.72*max(.0,dot(normalize(lamp),norm));
+    float pool=campLight.w*lambert/(.47+.63*dot(lamp,lamp));
+    color+=pool*vec3(1.,.513,.159)*(.07+.81*hue+.28*color)*.88;
+  #endif
+  #if defined(PAVED)&&defined(EARTH)
+    color=mix(color,color*vec3(.272,.336,.555),night*smoothstep(38.,113.,d));
+  #endif
+  #ifdef BEACH
+   if(night>.0){
+    float lampZ=mod(wp.z+129.,21.)-10.5;
+    vec3 key=vec3(34.1-wp.x,5.-above,lampZ);
+    float spill=exp(-.067*length(key))*(.24+.76*max(0.,dot(norm,normalize(key))));
+    float monument=exp(-.168*length(wp.xz))*(.24+.76*max(0.,dot(norm,normalize(vec3(1.,.38,-.31)))));
+    vec3 flashes=vec3(0.);
+    for(int i=0;i<6;i++)flashes+=bayGlow[i].rgb;
+    float rim=dot(norm,normalize(vec3(-.87,.59,.36)))*.5+.5;
+    float shadeCast=siteAO(wp,d);
+    vec3 tungsten=vec3(.884,.467,.203)*(spill*.58+monument*1.24);
+    vec3 blue=vec3(.102,.15,.219)*(.67+.56*norm.y);
+    vec3 bursts=min(vec3(.173),flashes*.24)*(.24+.68*rim);
+    vec3 glow=clamp(albedo,vec3(0.),vec3(.823))*(tungsten+blue+bursts)*shadeCast;
+    #ifdef EARTH
+      glow*=texture2D(shorePrints,clamp(wp.xz*vec2(1./52.,-1./184.),.001,.999)).r;
+      float wetFlash=1.-smoothstep(.07,1.12,above+.21*speck);
+      glow+=flashes*.35*wetFlash+vec3(.02,.043,.088)*wetFlash;
+    #endif
+    color=mix(color,color*.225+glow+vec3(.008,.015,.034),night*(1.-smoothstep(95.,244.,d)));
+   }
+  #endif
+  #if defined(PLACE) && !defined(BEACH) && !defined(PAVED) && !defined(WHARF)
     if(hue.b>hue.r&&d>75.&&wp.y>7.&&abs(norm.y)<.26){
       vec2 cells=vec2(wp.x+wp.z,wp.y)/(d>950.?9.2:3.2);
       float win=fract(sin(dot(floor(cells),vec2(1.48,32.16)))*1417.34);
       float on=step(.61,win)*step(.44,fract(cells.y))*step(.29,fract(cells.x));
       color+=night*on*.82*mix(vec3(1.,.69,.31),vec3(.81,.94,1.),step(.84,win));
     }
+  #endif
+  #ifdef POT
+   if(trapP.y<.012){
+     float ao=1.-.66*(1.-smoothstep(.065,.173,length(trapP.xz-crabCentre.xz)));
+     for(int i=0;i<8;i++)ao*=1.-.69*exp(-66.*length(trapP-contacts[i]));
+     color*=ao;
+   }
   #endif
   gl_FragColor=vec4(color,1.);
  }`;
@@ -613,6 +833,31 @@ function siteRocks({stone,d,ground,pos,roadDistance,width,waterY,L,glacier,has,o
       if(beach&&z< -16&&i%5)continue;
       group(x,z,R(.14,beach?.54:light?2.17:1.47),R(.37,.85),beach?2.25:1.22,true)
     }
+ }
+ // Broken bands of wet shingle on the shallow benches. Place stones
+ // on rendered triangles and leave the route and camping pads clear.
+ if(one('joffre','lake','porteau','wedge')){
+   const [cx,cz,rx,rz]=has('joffre')?[4,-138,22,11]:has('lake')?[-15,18,13,27]:
+     has('porteau')?[-30,-13,22,17]:[-42,224,44,16];
+   for(let i=0;i<1600;i++){
+     const x=cx+R(-rx,rx),z=cz+R(-rz,rz),y=surfaceAt(x,z);
+     if(y<waterY-.09||y>waterY+2.1||roadDistance(x,z)<1.1)continue;
+     if(has('joffre')&&abs((x-2.5)*.958+(z+141.5)*.286)<1.56)continue;
+     const patch=noise(x*.23,z*.31);
+     if(patch<.37||has('porteau')&&abs(z+10)<2.7)continue;
+     const r=.045+pow(rand(),4)*(.14+.94*patch);
+     if(r>.32)group(x,z,r,.57,1.1,true);
+     else embedded(x,y,z,r,r*.62,r*.74,pick(graniteColors),false);
+   }
+ }
+ if(has('wedge')){
+   // Low scree breaks up the straight edges of the 30 m source grid.
+   for(let j=0;j<1150;j++){
+     const x=R(-118,34),z=R(213,238),y=surfaceAt(x,z);
+     if(y<waterY-.16||y>waterY+1.6)continue;
+     const r=R(.21,1.37);
+     embedded(x,y,z,r,r*.73,r*.72,pick(graniteColors),false);
+   }
  }
  if(lynn){
   for(let j=0;j<260;j++){

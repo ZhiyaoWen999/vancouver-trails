@@ -1,17 +1,55 @@
 // In-place Blender 3.6 + architectural upgrades for Overlook scenes (light, grouse, cypress).
 // Concatenated into 'trail-engine' by build.cjs — plain top-level functions, no import/export.
 
-async function upgradeLight(ctx) {
-  const { decor, U, ground, solids, logs, animations, beacon, hut, hold, capsule, T, mat, Batch, getSeed, setSeed, R } = ctx;
-  const ov = await loadOverlookModels(T);
+function upgradeLight(ctx) {
+  // Point Atkinson, seen from the water and west bluff:
+  // https://commons.wikimedia.org/wiki/File:Point_Atkinson_Lighthouse_in_2022.jpg
+  // https://commons.wikimedia.org/wiki/File:Lighthouse_Lighthouse_Park.JPG
+  const { decor, U, ground, solids, stone, leaves, firTree, animations, beacon, hut, hold, T, mat, Batch, getSeed, setSeed, R } = ctx;
   const archBatch = new Batch();
   const x = -3.6, z = 0.2, base = ground(x, z);
-
-  // Blender 3.6 Point Atkinson hexagonal buttressed lighthouse tower (casts real shadow)
-  archBatch.addGeometry(ov.lighthouse_tower, x, base, z, 0, 1, 1, 1);
-
-  // Exact rotating beam & lantern glow at focal center y = base + 14.7
-  const glow = beacon(x - 2.1, base + 14.7, z, 0.63, 0xffefa9);
+  const savedSeed = getSeed();
+  setSeed(19427);
+  const white = 0xfffdf5, red = 0xb32126, iron = 0x453e39;
+  const radial = (a,r,h) => [x+r*Math.cos(a),base+h,z+r*Math.sin(a)];
+  function band(h,r,top,end,color,n=6) {
+    for(let i=0;i<n;i++){
+      const a=(i-.5)*2*Math.PI/n,b=(i+.5)*2*Math.PI/n;
+      archBatch.quad(radial(a,r,h),radial(a,end,top),radial(b,end,top),radial(b,r,h),color);
+    }
+  }
+  band(-1.5,2.8,.24,2.64,0x99978b);
+  band(.24,2.64,.39,2.31,white);
+  band(.39,2.31,11.76,1.65,white);
+  band(11.76,1.65,12.63,2.56,white);
+  band(12.63,2.56,12.84,2.56,0xeae7de);
+  for(let i=0;i<6;i++){
+    const a=(i+.5)*Math.PI/3;
+    archBatch.rod(radial(a,2.34,.28),radial(a,1.66,11.8),.21,white,.105,4);
+    archBatch.rod(radial(a,1.66,11.74),radial(a,2.56,12.65),.11,white,.15,4);
+    const angle=i*Math.PI/3,h=i%2?10.7:2.25;
+    archBatch.box(...radial(angle,(2.31-(h-.39)*.058)*.866,h),.43,1.12,.105,0x263441,angle-Math.PI/2);
+  }
+  archBatch.box(x+2.03,base+1.45,z,.26,2.2,1.1,iron);
+  // Gallery floor, red watch room and glazed lantern.
+  const drum=(lo,hi,r,c,end=r)=>archBatch.rod(radial(0,0,lo),radial(0,0,hi),r,c,end,24,true);
+  drum(12.83,12.94,2.25,0xe5e0d7);
+  drum(12.94,14.03,1.38,red);
+  drum(14.03,14.17,1.61,0x842128);
+  drum(14.17,15.93,1.23,0x415466);
+  drum(15.93,16.12,1.5,red);
+  drum(16.12,16.72,1.42,red,.94);
+  drum(16.72,17.02,.94,red,.28);
+  drum(17.02,17.39,.28,0x872028,.17);
+  drum(17.39,18.1,.042,iron);
+  for(let i=0;i<16;i++){
+    const a=i*Math.PI/8,b=a+Math.PI/8;
+    for(const [r,lo,hi,c] of [[2.16,12.92,13.9,iron],[1.25,14.15,15.96,0x76232b]]){
+      archBatch.rod(radial(a,r,lo),radial(a,r,hi),.036,c,.036,4);
+      for(const h of [(lo+hi)/2,hi])archBatch.rod(radial(a,r,h),radial(b,r,h),.025,c,.025,4);
+    }
+  }
+  const glow = beacon(x, base + 15.05, z, .37, 0xffefa9);
   const beam = new T.Mesh(
     new T.ConeGeometry(4.8, 103, 32, 1, true),
     new T.ShaderMaterial({
@@ -24,70 +62,83 @@ async function upgradeLight(ctx) {
   beam.rotation.z = -Math.PI / 2;
   beam.position.x = -51.5;
   pivot.add(beam);
-  pivot.position.set(x, base + 14.7, z);
+  pivot.position.set(x, base + 15.05, z);
   decor.add(pivot);
   animations.push((t, s) => {
     pivot.rotation.y = t * 0.72;
     pivot.visible = s.night > 0.02 || s.sun > 0.1;
-    glow.scale.setScalar(0.76 + 0.42 * Math.cos(t * 3));
+    glow.visible = pivot.visible;
+    glow.position.set(-1.3,0,0).applyQuaternion(pivot.quaternion).add(pivot.position);
   });
 
-  // Exact keeper cottages (PRNG untouched)
-  hut(11, -12, 9, 15, 5, 0x9a332b, 0xe3dbca);
-  hut(-13, -11, 6, 9, 4, 0xa83f30, 0xe3dbce);
-
-  const savedSeed = getSeed();
-  // Covered verandas & granite chimneys for both keeper cottages
-  const c1y = ground(11, -12);
-  hold(5.55, c1y + 0.12, -12, 2.0, 0.46, 11.2, 0x7c7468);
-  hold(5.55, c1y + 0.36, -12, 2.06, 0.10, 11.3, 0x8f7a62);
-  solids.quad([4.42, c1y + 2.68, -17.8], [4.42, c1y + 2.68, -6.2], [6.58, c1y + 3.56, -6.2], [6.58, c1y + 3.56, -17.8], 0x983129);
-  for (let k = -2; k <= 2; k++) {
-    const pz = -12 + k * 2.75, py = ground(4.72, pz);
-    capsule(solids, 4.72, Math.min(py, c1y) - 0.3, pz, 0.095, c1y + 2.72 - (Math.min(py, c1y) - 0.3), 0xebe4d4, 6);
-    solids.rod([4.72, c1y + 2.22, pz], [5.15, c1y + 2.86, pz], 0.048, 0xe3dcca, 0.048, 5);
+  hut(11,-12,9,15,5,0x9a332b,0xe3dbca);
+  // Gable faces the west lookout. Piers follow the sloping rock below the deck.
+  const hx=-18,hz=-15,floor=ground(hx,hz)+1.55,eave=floor+3.25;
+  const pier=(px,pz,y)=>{
+    const bottom=ground(px,pz)-.55;
+    if(y>bottom)hold(px,(bottom+y)/2,pz,.36,y-bottom,.36,0x68645b);
+  };
+  for(const dx of [-4,0,4])for(const dz of [-3,0,3])pier(hx+dx,hz+dz,floor);
+  for(const side of [-1,1]){
+    const px=hx-4,pz=hz+3*side;
+    solids.rod([px,ground(px,pz),pz],[px,floor-.28,hz],.11,iron,.11,4);
   }
-  solids.rod([4.72, c1y + 1.22, -17.5], [4.72, c1y + 1.22, -6.5], 0.045, 0xebe4d4, 0.045, 5);
-  solids.rod([4.72, c1y + 0.78, -17.5], [4.72, c1y + 0.78, -6.5], 0.032, 0xe3dcca, 0.032, 4);
-  // Granite stone chimney on north end of cottage 1
-  hold(10.8, c1y + 3.9, -18.6, 1.08, 7.6, 1.02, 0x767268);
-  hold(10.8, c1y + 7.75, -18.6, 1.26, 0.24, 1.20, 0x5c5850);
-
-  const c2y = ground(-13, -11);
-  hold(-13, c2y + 0.12, -5.65, 5.8, 0.44, 1.85, 0x7a7368);
-  solids.quad([-16.05, c2y + 2.46, -4.62], [-9.95, c2y + 2.46, -4.62], [-9.95, c2y + 3.18, -6.52], [-16.05, c2y + 3.18, -6.52], 0xa43b2d);
-  for (const px of [-15.75, -13.9, -12.1, -10.25]) {
-    const py = ground(px, -4.92);
-    capsule(solids, px, Math.min(py, c2y) - 0.3, -4.92, 0.088, c2y + 2.50 - (Math.min(py, c2y) - 0.3), 0xebe4d4, 6);
+  hold(hx,floor-.24,hz,8.9,.5,6.6,0x575451);
+  archBatch.box(hx,floor+1.62,hz,8.6,3.25,6.3,white);
+  for(const side of [-1,1]){
+    const end=hx+side*4.31;
+    archBatch.tri([end,eave,hz-3.15],[end,eave,hz+3.15],[end,eave+1.83,hz],white);
+    const edge=hz+side*3.52;
+    archBatch.quad([hx-4.68,eave-.12,edge],[hx+4.68,eave-.12,edge],[hx+4.68,eave+1.86,hz],[hx-4.68,eave+1.86,hz],0xc4473b);
+    archBatch.box(hx,eave-.16,edge,9.4,.18,.15,white);
+    for(const dz of [-1.47,1.47]){
+      archBatch.box(end,floor+1.78,hz+dz,.07,1.62,1.08,0xd9d5c8);
+      archBatch.box(end,floor+1.78,hz+dz,.1,1.4,.84,0x213849);
+      archBatch.box(end,floor+1.78,hz+dz,.14,.09,.92,white);
+    }
+    for(const dx of [-2.7,0,2.7])archBatch.box(hx+dx,floor+1.78,hz+side*3.17,.84,1.4,.1,0x263d4a);
+    archBatch.box(end,eave+.49,hz,.11,.53,.51,iron);
   }
-  solids.rod([-15.75, c2y + 1.12, -4.92], [-10.25, c2y + 1.12, -4.92], 0.042, 0xebe4d4, 0.042, 5);
-  hold(-13.2, c2y + 3.1, -14.8, 0.96, 6.2, 0.92, 0x767268);
-  hold(-13.2, c2y + 6.25, -14.8, 1.12, 0.22, 1.08, 0x5c5850);
-
-  // White coastal safety pipe-railings along rocky headland rim (south/west arc)
-  const rPts = [];
-  for (let i = 0; i <= 14; i++) {
-    const a = 0.58 + (i / 14) * 2.15;
-    const rx = x + Math.cos(a) * 9.8, rz = z + Math.sin(a) * 9.2;
-    rPts.push([rx, ground(rx, rz), rz]);
-  }
-  for (let i = 0; i < rPts.length; i++) {
-    const [px, py, pz] = rPts[i];
-    capsule(solids, px, py - 0.32, pz, 0.055, 1.38, 0xefeae0, 6);
-    capsule(solids, px, py - 0.04, pz, 0.11, 0.10, 0x746f66, 6);
-    if (i > 0) {
-      const [ax, ay, az] = rPts[i - 1];
-      solids.rod([ax, ay + 1.02, az], [px, py + 1.02, pz], 0.038, 0xf2eee4, 0.038, 6);
-      solids.rod([ax, ay + 0.56, az], [px, py + 0.56, pz], 0.028, 0xe3dfd4, 0.028, 5);
+  // Stepped maintenance access and pipe rails across the exposed ledge.
+  const route=[[-17,-11.7,floor],[-17,-7,16],[-17,-4,18],[-15,1,20.8],[-12,3,20.7],[-6,3,20],[-1,3,base+.5], [0,0,base+.45]];
+  for(let i=1;i<route.length;i++){
+    const [ax,az,ay]=route[i-1],[bx,bz,by]=route[i];
+    const len=Math.hypot(bx-ax,bz-az),angle=Math.atan2(bz-az,bx-ax);
+    const count=Math.ceil(Math.max(len/.42,Math.abs(by-ay)/.18));
+    const pt=(t,d,h)=>[ax+t*(bx-ax)-d*Math.sin(angle),ay+t*(by-ay)+h,az+t*(bz-az)+d*Math.cos(angle)];
+    for(let j=0;j<count;j++){
+      const [px,py,pz]=pt((j+.5)/count,0,-.09);
+      hold(px,py,pz,len/count+.02,.18,1.42,0x944535,angle);
+      if(j%5===0)pier(px,pz,py);
+    }
+    for(const d of [-.65,.65]){
+      for(const h of [.5,1])solids.rod(pt(0,d,h),pt(1,d,h),.038,iron,.038,4);
+      for(let j=0;j<count;j+=4)solids.rod(pt(j/count,d,-.12),pt(j/count,d,1),.04,iron,.04,4);
     }
   }
-
-  // Weathered granite steps linking vestibule (+X) toward keeper cottage path
-  for (let s = 0; s < 10; s++) {
-    const sx = 2.1 + s * 0.58, sz = 0.15 - s * 0.42, sy = ground(sx, sz);
-    hold(sx, sy + 0.02, sz, 1.32, 0.34, 0.62, s % 2 ? 0x878177 : 0x7b756b, 0.62);
+  for(let i=0;i<65;i++){
+    const px=R(21,91),pz=R(-38,12);
+    firTree(px,ground(px,pz)-1,pz,R(14,32));
   }
-
+  for(let i=0;i<155;i++){
+    const px=R(-26,-12),pz=R(-8,22),py=ground(px,pz);
+    if(py<1.4)continue;
+    const size=R(.47,1.48);
+    rock(stone,px,py-.4,pz,size,size*.94,size*.88,pick([0x827d78,0x9b9281,0x66635f]),py>9&&R(0,1)<.32);
+    if(py<9||px>-16||R(0,1)<.46)continue;
+    for(let j=0;j<8;j++){
+      const sx=px+R(-2,2),sz=pz+R(-1,1);
+      const sy=ground(sx,sz),radius=R(.45,1.05);
+      const color=pick([0x475928,0x65732e,0x788737]);
+      // Overlapping sprays break up the silhouette of low salal clumps.
+      for(let k=0;k<24;k++){
+        const a=k*2.4,r=radius*R(.18,1),w=R(.09,.24);
+        const u=sx+r*Math.cos(a),v=sz+r*Math.sin(a),h=sy+radius*R(.6,1.4)-r*.38;
+        const dx=w*Math.sin(a),dz=-w*Math.cos(a);
+        leaves.quad([sx,sy-.25,sz],[u+dx,h-.21,v+dz],[u,h,v],[u-dx,h-.21,v-dz],0x303d1c,color);
+      }
+    }
+  }
   archBatch.bake(decor, mat(U, 'OBJECT', true));
   setSeed(savedSeed);
 }
@@ -162,23 +213,10 @@ async function upgradeCypress(ctx) {
   const ov = await loadOverlookModels(T);
   const archBatch = new Batch();
 
-  // Exact railing, skyline, Lions Gate bridge & foreshore loops (100% PRNG-locked)
-  rail(0, L, -1, 1.68, 0.92);
-  skyline(-35, 2210, 870, 3.08, 13);
-  const pathPts = t => [t * 1940 - 870, 112 - 76 * sin(t * PI), 1740 + 240 * t];
-  for (let j = 0; j < 68; j++) {
-    const P = pathPts(j / 68), Q = pathPts((j + 1) / 68);
-    solids.rod(P, Q, 6, 0x638482);
-    if (j % 17 === 0) solids.rod([P[0], -2, P[2]], [P[0], P[1] + 74, P[2]], 8, 0x55786e);
-  }
-  for (let j = 0; j < 2; j++) {
-    const span = j ? 1580 : 1010, z = j ? 2080 : 1410;
-    hold(-195, -8, z, span * 2, 30, 340, 0x304942);
-    for (let i = 0; i < 74; i++) {
-      const x = R(-span, span), h = R(10, 48);
-      hold(x, h * 0.43, z + R(-145, 145), R(25, 65), h, 40, pick([0x42503e, 0x586953, 0x394e42]));
-    }
-  }
+  rail(0,L,-1,1.68,.92);
+  // Preserve the parking and tree layout while replacing the old city props.
+  skyline(-35,2210,870,3.08,13);
+  for(let i=0;i<2*74*5;i++)R(0,1);
 
   // Blender 3.6 dual-barrel observation scopes facing south over Burrard Inlet (ry = PI)
   for (let s = 10; s < L; s += 22) {
@@ -210,20 +248,6 @@ async function upgradeCypress(ctx) {
     hold(mx, my - 0.38, mz, 0.52, 0.92, seg, 0x6f6c64, ang);
     hold(mx, my + 0.10, mz, 0.64, 0.16, seg + 0.06, 0x918c81, ang);
   }
-  // Subtle distant Burrard Inlet freighter silhouettes (bulk carriers anchored in English Bay)
-  const ships = [[-540, 920, 158, 0.16], [180, 860, 178, -0.10], [640, 980, 146, 0.08]];
-  for (const [sx, sz, sl, ry] of ships) {
-    const c = Math.cos(ry), sn = Math.sin(ry);
-    const shipPt = (lx, ly, lz) => [sx + lx * c + lz * sn, ly, sz - lx * sn + lz * c];
-    hold(...shipPt(0, 6.0, 0), sl, 12, 24, 0x2c363b, -ry);
-    hold(...shipPt(0, 2.2, 0), sl * 0.96, 4.4, 24.4, 0x7b3b30, -ry);
-    hold(...shipPt(-sl * 0.34, 19, 0), 22, 16, 18, 0xd9d4c6, -ry);
-    hold(...shipPt(-sl * 0.36, 29, 0), 10, 8, 8, 0x455861, -ry);
-    for (let h = -1; h <= 2; h++) {
-      hold(...shipPt(h * sl * 0.14 + 14, 14, 0), 18, 4.8, 17, h % 2 ? 0x5c6d73 : 0x8b4d3e, -ry);
-    }
-  }
-
   archBatch.bake(decor, mat(U, 'OBJECT', true));
   setSeed(savedSeed);
 }

@@ -41,7 +41,13 @@ varying vec3 hue;
 varying vec2 coord;
 varying vec3 vNormal;
 attribute vec3 tint;
+#ifdef POT
+ varying vec3 trapP;
+#endif
 void main(){
+ #ifdef POT
+   trapP=position;
+ #endif
  wp=(modelMatrix*vec4(position,1.)).xyz;
  vNormal=mat3(modelMatrix)*normal;
  hue=tint;
@@ -306,8 +312,8 @@ function bough(c,width){
 function sky(uniforms,real){
  return new T.Mesh(new T.SphereGeometry(31000,48,24),new T.ShaderMaterial({uniforms,depthWrite:false,side:T.BackSide,
  vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}`,
- defines: {...(real?{DETAIL:1}:{}),...(uniforms.coastSun?{NARROWS:1}:uniforms.siteId?{HIGHLANDS:1}:{})},fragmentShader:GLSL+`
- uniform sampler2D horizon;uniform float sunAlt;
+ defines: {...(['panorama','chief','brandywine','wedge','porteau','cypress','joffre','lake','cove','golden'].includes(uniforms.siteId?.value)?{PACIFIC:1}:{}),...(uniforms.siteId?.value==='cypress'?{LOOKOUT:1}:{}),...(uniforms.siteId?.value==='bay'?{ENGLISH_BAY:1}:{}),...(real?{DETAIL:1}:{}),...(uniforms.coastSun?{NARROWS:1}:uniforms.siteId?{HIGHLANDS:1}:{})},fragmentShader:GLSL+`
+ uniform sampler2D horizon,cloudDeck;uniform float sunAlt;
  varying vec3 dir;
  uniform float phase;
  void main(){
@@ -348,6 +354,21 @@ function sky(uniforms,real){
     float solar=distance(d,normalize(vec3(solarDir.x,.10,solarDir.y)));
   #endif
   col+=lightMix*vec3(1.,.45,.18)*(.52*exp(-solar*6.)+1.35*(1.-smoothstep(.022,.026,solar)));
+  #ifdef PACIFIC
+    float rot=atan(-d.x,d.z)/6.2831853+.5;
+    float el=asin(clamp(d.y,-1.,1.))*.63661977;
+    vec2 texSky=vec2(rot+.58+phase*.000071,clamp(el,.007,.998));
+    vec2 dx=dFdx(texSky),dy=dFdy(texSky);
+    dx.x-=round(dx.x);dy.x-=round(dy.x);
+    vec3 veil=textureGrad(cloudDeck,texSky,dx,dy).rgb;
+    vec3 blue=veil*vec3(.88,1.043,1.124)+vec3(-.046,.013,.016);
+    float vapour=smoothstep(-.006,.092,el);
+    blue=mix(vec3(.756,.837,.917),blue,.12+.88*vapour);
+    vec3 setting=mix(vec3(.994,.656,.42),blue*vec3(1.02,.83,.88),smoothstep(-.058,.32,el));
+    setting+=.23*max(vec3(0.),veil-vec3(.6))*vec3(1.,.69,.38);
+    col=mix(blue,setting,lightMix);
+    col+=lightMix*vec3(1.,.55,.227)*(.48*exp(-solar*6.)+1.32*(1.-smoothstep(.017,.022,solar)));
+  #endif
   float bank=fnoise(.48*co+vec2(-phase*.007,3.1))-.5;
   float storm=1.-smoothstep(.02,.122,abs(haze-.62));
   vec3 cover=vec3(.7,.772,.797)*(1.-.24*h+bank*.16);
@@ -360,12 +381,37 @@ function sky(uniforms,real){
   star*=.64+.29*sin(phase*1.68+cell.x);
   vec3 nocturne=mix(vec3(.065,.132,.206),vec3(.008,.016,.062),sqrt(h));
   nocturne+=vec3(star)+vec3(.21,.24,.39)*cloud*exp(-pow(abs(h-.57+.24*sin(d.x*3.65))*6.,2.));
-  float moon=distance(d,normalize(vec3(-solarDir.x,.48,solarDir.y)));
+  #ifdef ENGLISH_BAY
+    float moon=distance(d,normalize(vec3(-.206,.481,.852)));
+  #else
+    float moon=distance(d,normalize(vec3(-solarDir.x,.48,solarDir.y)));
+  #endif
   nocturne+=vec3(.94,.93,.78)*(.24*exp(-moon*14.)+1.-smoothstep(.025,.029,moon));
   nocturne=mix(nocturne,vec3(.089,.124,.161)*(.97+bank*.19),haze*.93);
   #ifdef DETAIL
     float ridgeMask=smoothstep(.08,.245+alpineCamera*.023,h);
     nocturne=mix(scenery*vec3(.163,.242,.34)+vec3(.008,.017,.034),nocturne,ridgeMask);
+  #endif
+  #ifdef ENGLISH_BAY
+    float city=exp(-13.*abs(h-.036))*(.51+.49*cloud);
+    float seaMist=fnoise(vec2(16.*d.z+phase*.009,69.*h));
+    vec3 coastal=mix(vec3(.084,.152,.262),vec3(.009,.017,.071),smoothstep(-.032,.51,h));
+    coastal+=vec3(.094,.109,.159)*smoothstep(.52,.92,seaMist)*exp(-max(0.,h)*3.)+star*.42;
+    nocturne=mix(nocturne,coastal,.79*(1.-haze*.87));
+    nocturne+=vec3(.29,.122,.048)*city+vec3(.011,.016,.039)*exp(-h*2.);
+    float windows=N(vec2(floor(angleUV*2600.),floor(h*510.)));
+    nocturne+=vec3(.94,.66,.35)*smoothstep(.81,.99,windows)*smoothstep(.004,.018,h)*(1.-smoothstep(.018,.045,h));
+  #endif
+  #ifdef LOOKOUT
+    float horizonD=abs(d.y+.012);
+    vec3 nightSky=mix(vec3(.062,.087,.153),vec3(.011,.025,.066),smoothstep(.012,.32,h));
+    float band=N(vec2(d.x*5.,d.y*71.+phase*.001))*.31+.69*fnoise(vec2(d.x*7.,d.y*22.)+vec2(77.));
+    nightSky+=vec3(.346,.182,.069)*exp(-horizonD*13.)*(.41+.92*band);
+    nightSky+=vec3(.124,.131,.172)*max(0.,band-.38)+star*.5;
+    nightSky=mix(nightSky,vec3(.133,.168,.2),.65*haze);
+    // Dusk starts at 18:42. Hold the red sunset near the horizon.
+    col=mix(col,nightSky,smoothstep(.015,.69,night));
+    nocturne=nightSky;
   #endif
   gl_FragColor=vec4(mix(col,nocturne,night),1.0);
  }`}))
@@ -901,11 +947,11 @@ export function makeViewer(canvas){
  const cam=new T.PerspectiveCamera(54,1,.08,34000),refl=cam.clone();
  const target=new T.WebGLRenderTarget(640,360,{depthBuffer:true,stencilBuffer:false});
  const ctx=gl.getContext(), postSize=new T.Vector2();
- const supports4=fmt=>{
+ const supportsSamples=(fmt,n)=>{
    const s=ctx.getInternalformatParameter?.(ctx.RENDERBUFFER,fmt,ctx.SAMPLES);
-   return s?Array.from(s).includes(4):false;
+   return s?Array.from(s).includes(n):false;
  };
- const msaa=supports4(ctx.RGBA16F)&&supports4(ctx.DEPTH_COMPONENT24)?4:0;
+ const msaa=[4,2].find(n=>supportsSamples(ctx.RGBA16F,n)&&supportsSamples(ctx.DEPTH_COMPONENT24,n))||0;
  const hdrRT=new T.WebGLRenderTarget(1,1,{
    type:T.HalfFloatType,samples:msaa,depthBuffer:true,stencilBuffer:false
  });
@@ -928,6 +974,8 @@ export function makeViewer(canvas){
  const down=postMat(`
    uniform bool first;
    vec3 bright(vec3 c){
+     // Bound isolated HDR highlights before they spread over five bloom levels.
+     c=clamp(c,0.,6.);
      float m=max(c.r,max(c.g,c.b));
      float k=clamp(m-.80,0.,.40);
      return c*(max(m-1.,k*k/.80)/max(m,.0001));
@@ -983,7 +1031,7 @@ export function makeViewer(canvas){
    const {x:pw,y:ph}=postSize;
    if(!pw||!ph)return;
    hdrRT.setSize(pw,ph);
-   finish.uniforms.grade.value=(['panorama','porteau','brandywine','chief','wedge','wreck'].includes(current?.d?.id)&&!(typeof location!=='undefined'&&location.search.includes('base=1')))?.72:0;
+   finish.uniforms.grade.value=(['panorama','porteau','brandywine','chief','wedge','wreck','joffre','lake'].includes(current?.d?.id)&&!(typeof location!=='undefined'&&location.search.includes('base=1')))?.72:0;
    gl.setRenderTarget(hdrRT);
    gl.render(targetScene,targetCam);
    if(bikeOverlay&&st?.bike&&!st.special&&st.mode!=='map'){bikeOverlay.update(st,ratio);bikeOverlay.render(gl)}
@@ -1006,15 +1054,20 @@ export function makeViewer(canvas){
  const bank={};
  const resize=(w,h,px=1)=>{
    ww=Math.round(w*px);hh=Math.round(h*px);ratio=w/h;
-   gl.setSize(ww,hh,false);target.setSize(Math.max(256,Math.round(ww*.68)),Math.max(160,Math.round(hh*.68)));
+   gl.setSize(ww,hh,false);
+   const mirrorScale=Math.min(.88,Math.sqrt(2400000/(ww*hh)));
+   target.setSize(Math.max(1,Math.round(ww*mirrorScale)),Math.max(1,Math.round(hh*mirrorScale)));
  };
- let terrainScene;
+ let terrainScene,landcover;
  const create=async(urls={})=>{
-   const outside=await Promise.all([loadImage(urls.bg||'./bg.webp'),loadImage(urls.tiles||'./tiles.webp')]);
+   landcover=urls.landcover||{};
+   const outside=await Promise.all([loadImage(urls.bg||'./bg.webp'),loadImage(urls.tiles||'./tiles.webp'),
+     loadImage(urls.atmosphere||'./pacific-sky.webp'),loadImage(urls.outcrop||'./coast-range.webp')]);
+   outside[2].wrapS=T.RepeatWrapping;outside[2].anisotropy=4;outside[3].anisotropy=6;
    seed=12782;
    const U={night:uniform(0),ice:uniform(0),autumn:uniform(0),bloom:uniform(0),arctic:uniform(0),rain:uniform(0),haze:uniform(0),timeWind:uniform(0),solarDir:uniform(new T.Vector2(.8,-.6)),phase:uniform(0),lightMix:uniform(0),mist:uniform(v(.674,.802,.845)),density:uniform(.000795),
     grain:uniform(makeGrain()),branch:uniform(tex(512,bough)),
-    mirrorTex:uniform(target.texture),horizon:uniform(outside[0]||null),sheet:uniform(outside[1]||null)};
+    mirrorTex:uniform(target.texture),horizon:uniform(outside[0]||null),sheet:uniform(outside[1]||null),cloudDeck:uniform(outside[2]),rangeAtlas:uniform(outside[3])};
    const world=new T.Scene();
    U.coastSun=uniform(null);U.coastLocal=uniform(null);U.mineral=uniform(mineralMap());
    const skybox=sky(U,true);skybox.renderOrder=-101;skybox.frustumCulled=false;world.add(skybox);
@@ -1039,13 +1092,20 @@ export function makeViewer(canvas){
    U.night.value=st.night||0;U.ice.value=st.season===3?1:0;U.autumn.value=st.season===2?1:0;U.bloom.value=st.season===0?1:0;
    U.haze.value=[0,.97,.62,.46][st.weather||0];U.arctic.value=['joffre','lake','panorama','wedge'].includes(k)?1:0;
    U.rain.value=(st.weather===2&&!(typeof location!=='undefined'&&location.search.includes('base=1')))?1:0;
-   U.solarDir.value.set(...(k==='bay'?[-.92,.39]:k==='light'?[.71,.70]:k==='cypress'?[-.2,.98]:k==='panorama'?[.78,-.62]:k==='porteau'?[-.86,.42]:k==='brandywine'?[.66,-.74]:k==='chief'?[-.82,-.46]:k==='wedge'?[.72,.58]:k==='wreck'?[.45,-.84]:[.86,-.52]))
+   U.solarDir.value.set(...(k==='golden'?(st.hr<12?[.71,-.704]:[-.86,.51]):k==='bay'?[-.92,.39]:k==='light'?[.71,.70]:k==='cypress'?[-.2,.98]:k==='panorama'?[.78,-.62]:k==='porteau'?[-.86,.42]:k==='brandywine'?[.66,-.74]:k==='chief'?[-.82,-.46]:k==='wedge'?[.72,.58]:k==='wreck'?[.45,-.84]:[.86,-.52]))
  }
  async function switchTo(i){
    if(!i){current?.dispose();current=null;return}
    const B=bank.b.U,U={};for(const [key,o] of Object.entries(B))if(!/^(coast|tide|mineral)/.test(key))U[key]=uniform(o.value);
-   U.density.value=places[i].id==='cypress'?.00024:['panorama','chief','wedge','brandywine'].includes(places[i].id)?.00018:places[i].coarse?.00042:.00082;
+   U.density.value=places[i].id==='golden'?.000131:places[i].id==='cove'?.000144:places[i].id==='cypress'?.00024:['panorama','chief','wedge','brandywine'].includes(places[i].id)?.00018:places[i].coarse?.00042:.00082;
    U.mineral=B.mineral;
+   const id=places[i].id;
+   // Only the currently visited mountain needs a decoded colour survey.
+   if(mountainSites.includes(id)||id==='cove'||id==='golden'){
+     const tile=id==='lake'?'panorama':id;
+     U.highlands=uniform(await loadImage(landcover[tile]||'./terrain-'+tile+'.webp'));
+     U.highlands.value.anisotropy=4;
+   }
    const entry=await visit(places[i],U,gl);
    current?.dispose();current=entry;
  }
@@ -1053,7 +1113,7 @@ export function makeViewer(canvas){
    let g=current;
    if(st.mode==='map'){g.renderMap(gl,st,ratio);return}
    climate(g.U,st,g.d.id);g.animate(st);
-   const [p,a,pitch,k]=g.camera(st);
+   const [p,a,pitch,k]=g.camera(st,ratio);
    cam.fov=(ratio<.8?69:60)/st.zoom/k;cam.aspect=ratio;cam.far=34000;cam.updateProjectionMatrix();cam.position.copy(p);
    cam.rotation.set(pitch,-a,0,'YXZ');cam.updateMatrixWorld();
    gl.setScissorTest(false);

@@ -136,7 +136,10 @@ export function createSoundscape(ctx,destination){
   [.39,.76,0,.63,.61,0,.23], [.56,.41,0,.64,.085,0,-.16],
   [.93,.22,0,.18,0,0,-.42], [.6,.62,.58,.42,0,.03,-.62],
   [.44,.78,0,.22,1.0,0,.08], [.86,.42,.25,.35,0,.08,-.55],
-  [.88,.18,0,.26,.12,0,-.15], [.32,.91,0,.3,.82,0,.28]
+  [.88,.18,0,.26,.12,0,-.15], [.32,.91,0,.3,.82,0,.28],
+  [.5,.08,.19,.86,0,.46,.38],
+  [.6,.04,.13,.95,0,.55,.19],
+  [.41,.97,0,.58,.21,0,.48]
  ];
  let at=-1,prevAction=false,last=-1,nextStep=0,nextCall=0,nextDrop=0,nextLick=0,
   nextClick=0,nextBoom=0,blade=-1,lastPaddle=-1,lastVolume=-1,wasMoving=false,kind='paving',steps=0,strokes=0;
@@ -158,6 +161,11 @@ export function createSoundscape(ctx,destination){
    if(!newScene&&move===wasMoving&&t-last<.039)return;
    last=t;
    let [air,woods,surf,lake,run,city,direction]=mix[loc];
+   if(loc===18){
+     const shore=action?(s.hr<11?1:0):cl((u-.61)*2.61);
+     lake=.045+.91*shore;woods=.94-.63*shore;run=.09+.24*(1-shore);
+     air=.27+.25*shore
+   }
    const storm=windy?1.21:s.weather===3?1.12:s.weather===1?.72:1;
    const exposure=1-cos(PI*u)*.19;
    if(loc===1)run*=action?1.21:.44+.56*sin(u*PI);
@@ -208,7 +216,7 @@ export function createSoundscape(ctx,destination){
        }
        nextStep=t+range(.12,.17)/max(.9,min(1.6,(s.pace||1)**.2))
      }else{
-       kind=cold?'snow':loc===1||loc===7?'wood':loc===6&&(s.free||u>.89)?'sand':loc===0||loc===6||loc===4?'paving':
+       kind=cold?'snow':loc===1||loc===7||loc===16||loc===17?'wood':loc===6&&(s.free||u>.89)?'sand':loc===0||loc===6||loc===4?'paving':
          (loc===2&&u>.42)||loc===5||((loc===8||loc===9)&&u>.81)?'rock':'dirt';
        if(loc===0&&s.inland>4.6&&!cold)kind='dirt';
        step(t+.003,kind,raining);steps++;

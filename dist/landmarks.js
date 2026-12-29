@@ -361,7 +361,7 @@ function siteDetails({d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,f
    // Replaced by Blender 3.6 overlook_scope in upgradeCypress().
  }
  if(has('light')){
-   // Replaced by Blender 3.6 lighthouse_tower in upgradeLight().
+   // Replaced by Point Atkinson model in upgradeLight().
  }
  if(has('grouse')){
    const b=new Batch(),e=new Batch(),slate=0x253c49,ivory=0xd8d5bd;
@@ -476,72 +476,7 @@ function siteDetails({d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,f
    lights(bl,moving,.12)
  }
  if(has('cypress')){
-   const landforms=new Batch();
-   // Extend the hand-modelled foreshore beyond the local survey extent.
-   // Coastline points use the existing causeway coordinates.
-   for(const [j,z] of [[0,1410],[1,2080]]){
-     const baseZ=z-170;
-     const outer=(x,k)=>{
-       const sway=(noise(x*.002,17*j)-.5)*167+36*sin(x*.007+j*10)+13*cos(.014*x);
-       const east=max(0,x-(j?1320:721)),bend=east*(j?.34:.407);
-       const zz=baseZ+bend+sway*.55;
-       const fall=1.-ease(2380,2880,abs(x));
-       return [x,[-2,6,14+noise(x*.0025,z)*24,8,-3][k]-46*(1-fall),zz+[-98,-54,16,282,401][k]]
-     };
-     for(let x=-3000;x<2890;x+=35){
-       for(let k=0;k<4;k++){
-         const A=outer(x,k),B=outer(x+35,k),C=outer(x+35,k+1),D=outer(x,k+1);
-         const c=blend(0x243e37,0x637052,.11+.73*noise(x*.006,z+k));
-         landforms.quad(A,B,C,D,shade(c,k==0?.67:.99),shade(c,1.14))
-       }
-       const [X,Y,Z]=outer(x,2);
-       for(let i=0;i<8;i++){
-          let u=X+i*4.9,w=5+hash(x,i)*6,h=10+hash(i,x)*21,c=blend(0x153934,0x4b6747,hash(i,27+x));
-          landforms.tri([u-w,Y-14,Z],[u+w,Y-14,Z],[u,Y+h,Z],shade(c,.6),shade(c,.7),c);
-       }
-       if(abs(x)<2060&&(x<700||j)){
-         let H=Y-2;
-         for(let i=0;i<3;i++){
-           let u=X+i*11.63,y=H+hash(x,i)*4+5;
-           bulb(lit,u,y,Z-1.2,7+9*hash(i,13+x),hash(i,X)<.74?0xffbb68:0xfff7d5,.77)
-         }
-       }
-     }
-   }
-   // Far coastal ridges seen beyond the city. Keep the forms broad at this range.
-   for(let j=0;j<2;j++){
-     const peak=x=>{
-       const a=x/3500,r=3380+j*660+86*cos(a*13.8);
-       return [r*sin(a),76+j*174+109*noise(x*.002,j*29)+182*noise(x*.00032,j*12)+25*sin(.012*x)+9*cos(.035*x),r*cos(a)]
-     };
-     for(let x=-11000;x<11000;x+=44){
-       let a=peak(x),b=peak(x+44);
-       const col=j?0x526b85:0x354f5c;
-       landforms.quad([a[0],-50,a[2]],[b[0],-50,b[2]],b,a,shade(col,.69),shade(col,.97+.09*noise(x*.01,j)))
-     }
-   }
-   // Keep the unbuilt hills out of the city-window rendering path.
-   mount(landforms,decor);
-   // Deck lighting follows the same curved span as the lookout model.
-   const track=u=>[u*1940-870,112-76*sin(u*PI),1740+240*u];
-   for(let i=0;i<4;i++){
-     const line=k=>{
-       let P=track((i+k)/4);P[1]+=71-66*4*k*(1-k);return P
-     };
-     for(let j=0;j<16;j++){
-       const a=line(j/16),b=line((j+1)/16),base=track((i+j/16)/4);
-       solids.rod(a,b,1.74,0x4e766b,1.74,4);
-       if(j%2===0)solids.rod(a,base,.97,0x516958,.97,4);
-       bulb(lit,base[0],base[1]+8,base[2]-5.5,12.3,0xffc47a,1.02);
-       if(j===0)bulb(lit,a[0],a[1]+6,a[2],18,0xf3452a,.84)
-     }
-   }
-   const [x,y,z]=track(1);solids.rod([x,0,z],[x,y+74,z],8,0x55786e,8,6);
-   for(let i=0;i<125;i++){
-     let x=-1270+i*20,z=1208+16*sin(.007*x);
-     if(x>780)continue;
-     bulb(lit,x,15+6*hash(i,37),z,9.1,hash(92,i)>.25?0xffaf58:0xb7e3fe,.85);
-   }
+   // The backdrop and bridge run in harbourCity. These bulbs belong to the local rail.
    for(let s=0;s<L;s+=6.4){
      const [x,y,z]=pos(s,-1.68,.932);
      capsule(solids,x,y-.057,z,.088,.106,0x5a7068,8);
@@ -551,13 +486,13 @@ function siteDetails({d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,f
  }
  if(has('light')){
    const x=-3.6,z=.2,y=ground(x,z);
-   // Diffuse amber bloom just outside the Blender 3.6 lantern gallery.
+   // Diffuse amber bloom around the Point Atkinson glazing.
    for(let j=0;j<8;j++){
      const a=j*TAU/8;
-     bulb(lit,x+2.1*cos(a),y+14.68,z+2.1*sin(a),4.3,0xffac4f,.71)
+     bulb(lit,x+1.27*cos(a),y+15.05,z+1.27*sin(a),4.3,0xffac4f,.71)
    }
-   bulb(lit,x-2.76,y+14.69,z,6.2,0xffd775,1.32);
-   for(const [X,Z,W,D,H] of [[11,-12,9,15,5],[-13,-11,6,9,4]]){
+   bulb(lit,x-1.31,y+15.05,z,6.2,0xffd775,1.32);
+   for(const [X,Z,W,D,H] of [[11,-12,9,15,5]]){
      let top=ground(X,Z)+H;
      for(const side of [-1,1]){
        const x=X+side*(W*.5+.115);

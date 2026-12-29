@@ -44,25 +44,7 @@ async function upgradeChief(ctx) {
   const saved = getSeed();
   try {
     setSeed(14014);
-    // 18 broad glaciated Squamish granite whaleback slabs along the summit & W/NW cliff brow.
-    const browSlabs = [
-      [-5.5, 4.2, 1.05, 0.72, 1.0, 0.35], [-10.5, 2.5, 1.25, 0.80, 1.12, 0.55],
-      [-14.5, -1.5, 1.35, 0.85, 1.18, 0.62], [-9.2, -6.8, 1.22, 0.78, 1.05, 0.48],
-      [-3.5, -8.5, 1.08, 0.74, 0.98, 0.42], [-18.5, -8.2, 1.45, 0.88, 1.24, 0.58],
-      [-21.0, 4.8, 1.38, 0.82, 1.15, 0.50], [2.5, -12.5, 1.16, 0.76, 1.06, 0.30],
-      [-6.0, 10.5, 1.28, 0.84, 1.10, 0.45],
-    ];
-    for (const [dx, dz, sx, sy, sz, ry] of browSlabs) {
-      const wx = eyeBase[0] + dx, wz = eyeBase[2] + dz, gy = ground(wx, wz);
-      if (Number.isFinite(gy)) addSea2SkyTilted(solids, mdl.granite_whaleback, wx, gy - 0.4 * sy, wz, -0.05, ry, 0.14, sx, sy, sz);
-    }
-    for (let i = 0; i < 9; i++) {
-      const s = L * (0.28 + i * 0.082), side = i % 2 === 0 ? -1 : 1;
-      const off = side * R(5.0, 13.5), [wx, , wz] = pos(s, off), gy = ground(wx, wz);
-      if (!Number.isFinite(gy)) continue;
-      const sx = R(0.95, 1.42), sy = R(0.68, 0.98), sz = R(0.92, 1.28);
-      solids.addGeometry(mdl.granite_whaleback, wx, gy - 0.4 * sy, wz, R(0.25, 0.85), sx, sy, sz);
-    }
+    // Slabs at the trail crest are embedded by the mountain layer.
     // 2 galvanized steel climbing-chain stanchion runs approaching the summit viewpoint.
     for (const [frac, off] of [[0.72, -1.65], [0.88, 1.70]]) {
       const s = L * frac, [cx, , cz] = pos(s, off), gy = ground(cx, cz);
@@ -91,7 +73,7 @@ async function upgradeChief(ctx) {
 }
 
 async function upgradeWreck(ctx) {
-  const { decor, U, ground, pos, L, solids, logs, T, mat, Batch, getSeed, setSeed } = ctx;
+  const { decor, U, ground, pos, L, solids, stone, logs, T, mat, Batch, getSeed, setSeed, R } = ctx;
   const rawBase = typeof location !== 'undefined' && location.search.includes('base=1');
   const view = () => {
     const [px, py, pz] = pos(L * 0.48, 0);
@@ -122,6 +104,16 @@ async function upgradeWreck(ctx) {
       const s = L * 0.64, [bx, , bz] = pos(s, 4.4), gy = ground(bx, bz);
       const ry = trailYaw(pos, s, L) - 0.42;
       if (Number.isFinite(gy)) addSea2SkyTilted(obj, mdl.boxcar_mural_b, bx, gy - 0.38, bz, -0.19, ry, 0.06, 1, 1, 1);
+    }
+    // A partially buried car beyond the bend, crosswise to the other two.
+    const [endX,,endZ]=pos(L);
+    const carX=endX+12,carZ=endZ-7;
+    addSea2SkyTilted(obj,mdl.boxcar_mural_a,carX,ground(carX,carZ)-.72,carZ,
+      -.24,1.13,.08,.95,.97,.96);
+    for(let i=0;i<22;i++){
+      const x=endX+R(4,15),z=endZ-R(1,13),y=ground(x,z);
+      if(Math.hypot(x-carX,z-carZ)<3)continue;
+      granite(stone,x,y-.11,z,R(.18,.76),R(.18,.57),R(.35,.88),0x686960,true);
     }
     obj.bake(decor, mat(U, 'OBJECT', true));
     // Wooden forest trail sign (s = L * 0.53, left) & mossy fallen cedar log (s = L * 0.56, right).

@@ -8,7 +8,8 @@ function habitatRandom(seed){
 function habitatSheet(key){
   if(habitatAtlases.has(key))return habitatAtlases.get(key);
   const r=habitatRandom(556099);
-  const atlas=tex(1024,c=>{
+  const atlas=tex(2048,c=>{
+    c.scale(2,2);
     c.lineCap='round';
     const gray=n=>'rgb('+[n,n,n].map(v=>Math.floor(v)).join(',')+')';
     function stroke(x,y,X,Y,w,l){
@@ -89,7 +90,7 @@ function habitatSheet(key){
       c.restore();
     }
   });
-  atlas.anisotropy=2;
+  atlas.anisotropy=8;
   habitatAtlases.set(key,atlas);
   return atlas
 }
@@ -99,7 +100,7 @@ function plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,wat
   const wood=new Batch(),leaves=new Batch(),petals=new Batch();
   const r=habitatRandom(3197+d.id.charCodeAt(1)*17+d.id.length),choose=a=>a[Math.floor(r(0,a.length))];
   const cold=glacier||has('grouse');
-  const palette=cold?[0x335649,0x274b44,0x3d634c,0x284937,0x395438]:
+  const palette=has('golden')?[0x273b2a,0x1e3c36,0x345234,0x4b6336,0x264839,0x253f24]:has('cove')?[0x163e33,0x254c3f,0x355535,0x3e5e3d,0x486540,0x2c5246]:cold?[0x335649,0x274b44,0x3d634c,0x284937,0x395438]:
     has('lynn')?[0x284b36,0x264535,0x42603a,0x3c5e42,0x2d5336]:
       [0x486537,0x3d673e,0x234e41,0x365939,0x43582c];
 
@@ -145,6 +146,18 @@ function plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,wat
       }
       return
     }
+    // Short, overlapping tiers fill the crown around the lead shoot.
+    if(has('cove')){
+      for(let j=0;j<33;j++){
+        const f=.24+.75*j/33,b=a+2.4*j,u=cos(b),v=sin(b);
+        const span=Math.min(margin-1.2,R*(1-f)**.69*r(.85,1.31)+.11);
+        const [X,Y,Z]=at(f);
+        const tint=shade(base,r(.65,.94)+.22*f);
+        strip(pine?0:1,2,tint,(t,s)=>[
+          X+span*(u*t-v*s*.57),Y+span*(s*.44-t*.22),Z+span*(v*t+u*s*.57)
+        ]);
+      }
+    }
     const detail=quality===2,trunk=choose([0x685040,0x624f3f,0x5d493b,0x604d40]),rad=min(.68,h*r(.011,.019));
     const n=detail?10:6;
     let last;
@@ -163,7 +176,8 @@ function plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,wat
         if(abs(Y-y)<1.6)wood.rod([x,y+rad*1.67,z],[X,Y-.08,Z],rad*.46,shade(trunk,.7),.042,4)
       }
     }
-    const start=r(cold?.083:.127,cold?.19:.28),count=detail?(h>7?87:44):38;
+    const tall=has('golden')&&h>14&&margin<39;
+    const start=tall?r(.38,.61):r(cold?.083:.127,cold?.19:.28),count=tall?56:detail?(h>7?87:44):38;
     for(let i=0;i<count;i++){
       const f=start+(1-start)*(i+r(0,.85))/count;
       const [X,Y,Z]=at(f),b=a+i*2.39996+r(-.35,.35),dx=cos(b),dz=sin(b);
@@ -199,11 +213,12 @@ function plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,wat
   // silhouettes and don't pay for the individual branches below the horizon.
   if(forest){
     const candidates=[];
-    const limit=has('lynn')?4200:has('cypress')?3850:3300;
+    const limit=has('golden')?3280:has('lynn')?4200:has('cypress')?3850:3300;
     for(let i=0;i<limit;i++){
       const x=r(-195,195),z=r(-195,195),y=ground(x,z);
       if(!treeOK(x,z,y))continue;
       const margin=roadDistance(x,z),cap=top?at(x,z,top)-y:NaN;
+      if(has('golden')&&top&&!(cap>3.35))continue;
       if(top&&!(cap>4.3)&&r()>(has('lynn')?.29:.17))continue;
       if(has('cypress')&&z<0&&z>-35&&x>-107&&x<135)continue;
       const h=cap>4.3?min(44,cap*r(.86,1.04)):r(8,cold?18:26);
@@ -212,6 +227,10 @@ function plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,wat
     candidates.sort((a,b)=>a[4]-b[4]);
     candidates.forEach(([x,y,z,h,m],i)=>{
       const quality=i<84&&m<28?2:i<225&&m<(has('lynn')?68:53)?1:0;
+      if(has('golden')&&(m<10||Math.hypot(x+63,z+52)<48)){
+        conifer(x,y-.24,z,h,m<7.1?2:1,Math.min(m,29));
+        return
+      }
       if(has('lynn')&&Math.hypot(x+5,z+8)<146){
         const steep=Math.hypot(ground(x+1,z)-ground(x-1,z),ground(x,z+1)-ground(x,z-1))*.5;
         if(steep>3.45||y<109) return;
@@ -239,6 +258,58 @@ function plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,wat
         }
       }
     }
+    if(has('golden')){
+      // A cathedral of straight trunks. Older red cedars and firs have
+      // a high open understory around the gravel pitches at North Beach.
+      for(const [x,z,h] of [[-72,-54,33],[-69,-56,30],[-71,-44,37],
+          [-67,-59,38],[-63,-58,31],[-57,-57,36],[-58,-49.9,32],
+          [-56,-54,34],[-64,-44,33],[-55,-45,36],[-53,-58,29],[-58,-43,32],
+          [129,48,30],[129,57,27],[138,36,28],[146,23,30],[142,30,33],
+          [135,73,29],[120,77,26]]){
+         const y=ground(x,z);
+         conifer(x,y-.24,z,h,2,max(5,roadDistance(x,z)));
+         for(let q=0;q<8;q++){
+           const a=q*2.4,dx=x+cos(a)*r(.74,2.12),dz=z+sin(a)*r(.74,2.12);
+           if(roadDistance(dx,dz)>2.1)fern(dx,ground(dx,dz)-.072,dz,r(.37,1.25))
+         }
+      }
+    }
+    if(has('golden')){
+      const off=habitatRandom(22234);
+      for(let j=0;j<1420;j++){
+        const s=off(.3,L-38),m=off(1.78,16.4);
+        const [x,,z]=pos(s,m*(j%2?1:-1)),y=ground(x,z);
+        if(roadDistance(x,z)<1.43||Math.hypot(x+63,z+52)<6.58||y<waterY+6.9)continue;
+        if(j%54===0&&m>4.36){
+          const a=off(-3,3),h=off(1.5,4.21),u=x+h*cos(a),w=z+h*sin(a);
+          if(roadDistance(u,w)<1.93)continue;
+          const end=ground(u,w);
+          if(abs(end-y)<1.3)wood.rod([x,y+.06,z],[u,end+.021,w],.167,0x503c2f,.104,7,true)
+        }else if(j%3===0)tuft(x,y-.067,z,off(.25,.64),11);
+        else if(noise(x*.32,z*.39)>.366)fern(x,y-.094,z,off(.39,1.34))
+      }
+    }
+    if(has('cove')){
+      // A low, uneven line of hemlock crowns below the rock lip. The
+      // heights taper away from the documented gap over Indian Arm.
+      for(const [x,z,topY] of [[-14,15,106.2],[-11,15,103.2],[-8.8,18,107.07],
+        [-7.3,14,101.1],[-5.2,17,99.65],[-3.1,20,97.3],[.6,19,102.18],
+        [3.2,16,102.8],[5.2,14.5,109.86],[6.9,15,104.2],[10,19,108.9],
+        [12,18,103.21],[9.6,12,102.8],[-17,24,106.74]]){
+        const y=ground(x,z)-.45;
+        if(y>waterY&&y<topY-2.5)conifer(x,y,z,topY-y,2,15)
+      }
+      // Bedrock remains open at the lookout. Saplings and ferns gather
+      // on the soil pockets bordering the approach to Quarry Rock.
+      for(let j=0;j<570;j++){
+        const s=r(0,L*.66),side=j%2?1:-1;
+        const [x,,z]=pos(s,side*r(2.2,19)),y=ground(x,z),gap=roadDistance(x,z);
+        if(y<waterY+3||gap<2.35||noise(x*.22,z*.22)<.38)continue;
+        if(j%13===0&&gap>5.4&&z< -29)conifer(x,y-.31,z,r(2.9,7.6),1,gap);
+        else if(j%3===0)fern(x,y-.12,z,r(.46,1.35));
+        else tuft(x,y-.14,z,r(.42,1.31),11);
+      }
+    }
     if(glacier){
       const rawBase=typeof location!=='undefined'&&location.search.includes('base=1');
       if(has('panorama')){
@@ -252,6 +323,30 @@ function plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,wat
             const x=r(-1400,1200),z=r(250,1600),y=ground(x,z);
             if(!Number.isFinite(y)||y<=waterY+2||y>1785)continue;
             conifer(x,y-2.2,z,r(16,32),0,55)
+          }
+        }
+      }else if(!rawBase&&one('joffre','lake')){
+        // Dense, uneven bands of hemlock and subalpine fir. A separate
+        // stream keeps the original foreground herbs and timber unchanged.
+        const random=habitatRandom(32721);
+        const deep=has('joffre');
+        for(let j=0;j<(deep?39500:31300);j++){
+          const around=j%3===0;
+          const x=deep?random(-804,855):random(-430,995);
+          const z=around?random(-825,785):deep?random(38,735):random(-708,714);
+          const stand=noise(x*.019,z*.016),cover=noise(x*.008,z*.006);
+          if(max(abs(x),abs(z))<131+61*stand)continue;
+          const y=ground(x,z);
+          if(!Number.isFinite(y)||y<waterY+2.26||y>1822)continue;
+          const upper=1.-ease(1577,1756,y+88*(stand-.47)-74*(cover-.5));
+          if(random()>.74*upper+.26*stand||cover+.51*stand<.36)continue;
+          const h=random(12,30)*(.72+.54*stand)*(.49+.53*upper);
+          const col=shade([0x234337,0x264732,0x3b512f,0x30503a][j%4],(.45+.85*cover)*(.71+.59*stand));
+          const width=h*random(.166,.286);
+          const angle=Math.atan2(-x,-z)+random(-.51,.51);
+          for(let side=0;side<(j%4===0?2:1);side++){
+            const aim=angle+side*PI/2;
+            strip(4+(j+side)%4,1,col,(f,k)=>[x+width*k*cos(aim),y-.178*h+h*f,z-width*k*sin(aim)],.41,1.08);
           }
         }
       }else if(!has('wedge'))for(let j=0;j<7600;j++){
@@ -269,14 +364,104 @@ function plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,wat
       }
     }
   }
-  for(const [x,y,z,h] of outlierTrees){
+  // Short hemlocks on the moraine and pockets of cedars on the rim. The
+  // needle sprays grow along whorls, with a shorter, sunlit upper crown.
+  function slopeFir(x,y,z,h,radius,exposure){
+    const lean=r(-.052,.051)*h,dir=r(0,TAU),twig=choose([0,0,1]);
+    const col=shade(choose([0x244132,0x1f392e,0x314829,0x45592e,0x27462d,0x2e4d42]),exposure);
+    const top=f=>[x+f*lean,y+h*f,z+.33*lean*f];
+    wood.rod(top(-.078),top(.978),h*.011,0x544b3e,h*.0017,4);
+    const n=h<4?58:h>17?84:71,skirt=r(.055,.21);
+    for(let i=0;i<n;i++){
+      let f=skirt+(1-skirt)*(i+.45)/n;
+      let b=dir+2.3999*i+r(-.37,.37),dx=cos(b),dz=sin(b),lit=.92+.26*dx-.14*dz;
+      let l=radius*(.09+pow(1-f,.77))*r(.55,1.37),spread=r(.31,.66);
+      let v=h*(.057+.041*(1-f)),droop=l*r(.13,.46)*(1.15-f);
+      const c=shade(col,r(.66,1.07)*lit*(.84+.39*f));
+      strip(twig,2,c,(u,s)=>{
+        const [X,Y,Z]=top(f);
+        let a=u*l,w=s*l*spread;
+        return [X+dx*a-dz*w,Y+v*s-droop*u*(1.89-u)+.06*l*u*u,Z+dz*a+dx*w]
+      },.47,1.27)
+    }
+    for(let i=0;i<3;i++)strip(0,1,shade(col,1.12),(f,s)=>{
+      const [X,Y,Z]=top(.87+f*.14);
+      return [X+.085*h*s*sin(i),Y,Z+.085*h*s*cos(i)]
+    });
+  }
+  if(has('wedge')){
+    for(const [x,z,h] of [[-53.4,208.1,2.3],[-54.3,209.8,1.89],[-55,207,2.12],[-53.5,206.5,1.6],
+       [-42.3,212.3,1.26],[-43.8,211.4,2.25],[-42.8,212.4,1.57],[-41.39,211,1.12],[-36,210,1.48],
+       [-49.7,204.37,1.04],[-47.8,204.88,1.47],[-51.1,205.2,1.6],[-52.4,206.1,1.7]]){
+      slopeFir(x,ground(x,z)-.087,z,h,h*r(.24,.45),.89);
+      for(let i=0;i<4;i++){
+        const xx=x+r(-.73,.73),zz=z+r(-.73,.73);
+        fern(xx,ground(xx,zz)-.08,zz,r(.37,.94))
+      }
+    }
+  }
+  // Aerial views still need actual treetops to interrupt the even DEM
+  // edge at the head of Howe Sound and on the slopes below the lookout.
+  if(one('chief','porteau')){
+    const count=has('chief')?9400:5200;
+    for(let i=0;i<count;i++){
+      const x=r(-2360,340),z=r(-1920,1950),y=ground(x,z);
+      if(y<waterY+.95||y>1014||Math.hypot(x,z)<176)continue;
+      if(noise(x*.006,z*.009)<.286||noise(x*.032,z*.023)<.166)continue;
+      const h=r(13,36),tone=shade(choose([0x1d372f,0x294533,0x253d2c,0x263f2d]),.57+.51*noise(x*.007,z*.019));
+      const a=r(0,TAU),radius=h*r(.18,.29);
+      for(let j=0;j<2;j++){
+        const b=a+j*PI/2;
+        strip(4+(i+j)%4,1,tone,(f,s)=>[x+radius*s*cos(b),y-h*.24+f*h,z+radius*s*sin(b)],.61,1.13)
+      }
+    }
+  }
+  const crowns=new Batch();
+  for(const [x,y,z,h,kind] of outlierTrees){
+    if(kind==='alouette'){
+      const dist=Math.hypot(x-148,z-54);
+      if(dist<122)slopeFir(x,y,z,h,h*r(.165,.239),r(.76,.95));
+      else{
+        const a=atan2(x-150,z-58),dx=cos(a),dz=sin(a);
+        const w=h*r(.217,.314),tile=choose([4,5,6]);
+        const tone=shade(choose(palette),r(.55,1.09)*(.86+.35*noise(.032*x,.046*z)));
+        strip(tile,1,tone,(t,s)=>[x+dx*w*s,y-.83+h*t,z-dz*w*s],.58,1.22);
+        if(dist<640)strip(tile,1,shade(tone,1.14),(t,s)=>[x+dz*w*s,y-.84+h*t,z+dx*w*s],.63,1.16)
+      }
+      continue
+    }
+    if(kind==='rim'){slopeFir(x,y,z,h,h*r(.114,.224),r(.81,1.09));continue}
     if(has('bay'))maple(x,y,z,h*.81);
     else{
-      conifer(x,y-.25,z,h,0,8);
-      if(has('cove'))for(let j=0;j<1;j++){
-        const a=r(0,TAU),l=r(2,6);
-        conifer(x+cos(a)*l,y-1.15,z+sin(a)*l,h*r(.56,1.26),0,8)
+      if(has('cove')||kind==='inlet'){
+        // Indian Arm is viewed from above. Give the sunward shoulder of
+        // each crown real depth, keeping the cutout for the fine tips.
+        const group=noise(x*.031,z*.043),ridge=noise(x*.008,z*.014);
+        const height=kind==='inlet'?h:h*(.55+.46*group+.27*ridge);
+        const radius=height*(.156+.101*hash(x,z));
+        const tone=blend(0x122c26,0x849441,.11+.46*group+.23*hash(z,x));
+        const light=.61+.72*ridge+.24*noise(x*.13,z*.09);
+        const tile=4+Math.floor(hash(x+7,z+5)*3);
+        const a=Math.atan2(-x,-z),dx=cos(a),dz=sin(a);
+        strip(tile,1,shade(tone,light),(t,k)=>[x+dx*k*radius*1.26,y-1.2+height*t,z-dz*k*radius*1.26],.52,1.37);
+        if(kind==='inlet'&&Math.hypot(x,z)>1390)continue;
+        const crown=(u,k)=>[x+u*dx+k*dz,z-u*dz+k*dx];
+        for(let level=0;level<2;level++){
+          const w=radius*(level?.63:1),top=[x,y+height*(level?.91:.71),z];
+          const edge=i=>{
+            const t=i*TAU/6+hash(x,z),r=w*(.81+.32*hash(i%6+x,z));
+            const [X,Z]=crown(cos(t)*r,sin(t)*r);
+            return [X,y+height*((level?.47:.18)+.13*hash(i%6+z,x)),Z];
+          };
+          for(let i=0;i<6;i++){
+            const c=shade(tone,light*(.76+.35*cos(i*TAU/6+hash(x,z)-.64)));
+            crowns.tri(edge(i),edge(i+1),top,shade(c,.52),shade(c,.73),shade(c,1.3));
+          }
+        }
+        continue;
       }
+      conifer(x,y-.25,z,h,0,8);
+
     }
   }
   function tuft(x,y,z,size,kind){
@@ -328,6 +513,7 @@ function plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,wat
     }
   }
   function herbSparse(x,z){
+    if(has('golden')&&(ground(x,z)<waterY+6.4||Math.hypot(x+63,z+52)<6.2||x>124&&z>20&&z<108))return true;
     if(has('bay'))return noise(x*.42,z*.35)<.52;
     if(has('light')||has('cove')&&z>-33)return noise(x*.51,z*.55)<.48;
     if(glacier&&ground(x,z)<waterY+1.1)return true;
@@ -339,6 +525,11 @@ function plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,wat
   }
   if(has('market')){
     for(let i=0;i<10;i++)maple(i*18-85,1.23,-157,r(8,14));
+    for(let j=-28;j<38;j++){
+      const x=j*8.9+r(-4.2,3.4);
+      if(abs(x-141)<16)continue;
+      maple(x,2.6,-201-r(1,25),r(8.7,19.6)+6*noise(x*.022,1));
+    }
     for(const s of [4,21,35,49,63,77,89,95]){
       const [x,y,z]=pos(s,s===89?1.48:-1.48);
       wood.box(x,y+.26,z,.93,.58,1.16,0x755043);
@@ -354,7 +545,7 @@ function plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,wat
     const vertexShader=kind==='HABITAT_SPRAY'?worldVert.replace('void main()', 'uniform float timeWind; void main()')
       .replace('hue=tint;', 'float tip=fract(uv.y*4.); wp.xz+=vec2(.032,.017)*tip*tip*sin(1.72*timeWind+wp.x*.74+wp.z*.52+wp.y*.28);hue=tint;'):worldVert;
     return new T.ShaderMaterial({
-      side:T.DoubleSide,uniforms:{...U,forestAtlas:{value:atlas}},defines:{[kind]:1},vertexShader,
+      side:T.DoubleSide,alphaToCoverage:kind==='HABITAT_SPRAY',uniforms:{...U,forestAtlas:{value:atlas}},defines:{[kind]:1,...(has('brandywine')?{FALLS_RIM:1}:{}),...(one('lake','joffre')?{LAKESIDE:1}:{})},vertexShader,
       fragmentShader:GLSL+siteLight+`
         varying vec3 wp,hue;
         varying vec2 coord;
@@ -362,10 +553,14 @@ function plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,wat
         uniform sampler2D sheet;
         void main(){
           vec3 c=hue;
+          float coverage=1.;
           float d=length(wp-cameraPosition);
           #ifdef HABITAT_SPRAY
             vec4 cut=texture2D(forestAtlas,coord,-.39);
-            if(cut.a<mix(.33,.16,smoothstep(11.,100.,d)))discard;
+            float cutoff=mix(.33,.16,smoothstep(11.,100.,d));
+            float edge=clamp(fwidth(cut.a)*.45,.025,.15);
+            coverage=smoothstep(cutoff-edge,cutoff+edge,cut.a);
+            if(coverage<.12)discard;
           #endif
           vec2 w=wp.xz+wp.y*vec2(-.94,.518);
           float g=N(w*.44)*.52+N(w*1.92)*.29+N(w*6.1)*.19;
@@ -401,11 +596,22 @@ function plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,wat
           #endif
           c=mix(c,c*vec3(.76,.777,.828),smoothstep(105.,420.,d));
           float leafY=dot(c,vec3(.225,.665,.11));
+          #ifdef LAKESIDE
+            float silva=smoothstep(151.,370.,d);
+            c*=.90+.10*silva;
+            c=mix(c,vec3(.39,.52,.66),.138*silva);
+            c*=1.-.21*smoothstep(81.,137.,d)*(1.-silva);
+          #endif
+          #ifdef FALLS_RIM
+            float veil=1.-exp(-max(0.,d-39.)*.002);
+            c=mix(c,vec3(.57,.699,.751),veil*(1.-night));
+          #endif
           c=mix(c,vec3(leafY)*vec3(1.05,1.,.965),.145)+vec3(.031,.024,.002)*openSky*(1.-night);
-          gl_FragColor=vec4(grade(c,d,wp.y),1.);
+          gl_FragColor=vec4(grade(c,d,wp.y),coverage);
         }`
     })
   }
+  if(crowns.ix.length)crowns.bake(decor,mat(U,'OBJECT',true));
   if(wood.ix.length)wood.bake(decor,foliageMaterial('HABITAT_BARK'));
   if(petals.ix.length)petals.bake(decor,foliageMaterial('HABITAT_FLOWER'));
   if(leaves.ix.length){

@@ -167,14 +167,14 @@ async function visit(d,U,gl){
  const {sz,sx,sy,ux,uy,len:L,coarse,id}=d;
  const has=k=>id===k,one=(...k)=>k.includes(id);
  const waterY=d.water??(has('lynn')?87:0);
- const forest=one('lynn','cove','light','joffre','lake','grouse','cypress','porteau','brandywine','chief','wreck');
+ const forest=one('golden','lynn','cove','light','joffre','lake','grouse','cypress','porteau','brandywine','chief','wreck');
  const glacier=one('lake','joffre','panorama','wedge');
- const town=one('bay','market'), alpine=one('grouse','cypress');
+ const town=one('bay','market','steveston','whiterock'), alpine=one('grouse','cypress');
  const texName=has('market')?'TOWN':'PATH';
  const scene=new T.Scene(), animations=[],decor=new T.Group();scene.add(decor);
  const solids=new Batch(),stone=new Batch(),logs=new Batch(),leaves=new Batch(),fronds=new Batch(),trail=new Batch();
  const toVert=(x,y,z)=>[x,y,z];
- let camp=null;
+ let camp=null,boardHeight=null;
  function at(x,z,source=bare){
   if(!source)return NaN;
   let a=x/sx+ux,b=z/sy+uy,i=Math.floor(a),j=Math.floor(b),f=a-i,g=b-j;
@@ -225,6 +225,8 @@ async function visit(d,U,gl){
     if(s<spanStart)return mix(151.67,151.95,s/spanStart);
     return mix(143.67,145.51,(s-spanEnd)/(L-spanEnd));
    }
+   if(has('whiterock'))return pierHeight(plan(s)[1]);
+   if(has('steveston'))return wharfHeight(plan(s)[1]);
    if(has('market'))return 4.13;
    const [x,z]=plan(s);return ground(x,z)+.09
  }
@@ -246,17 +248,33 @@ async function visit(d,U,gl){
  }
  const viewCenter=pos(L*.5);
  siteSetup(U,d,waterY,knots,viewCenter[1]);
+ if(has('golden'))U.trailPrint=uniform(forestPath(pos,L));
  const landscape=new Batch(),boards=new Batch();
  const rawBase=typeof location!=='undefined'&&location.search.includes('base=1');
- const append=(x,z,y,far)=>{
-   if(!far&&!rawBase&&one('panorama','chief','wedge')){
-     const mr=ease(1.2,4.5,roadDistance(x,z));
-     y+=mr*((noise(x*.22,z*.22)-.5)*.38+(noise(x*.67+5,z*.67)-.5)*.14);
+ // Only the display mesh receives the small surface roughness. Sample
+ // this same mesh to seat the boulders, right down to water level.
+ const rocky=!rawBase&&one('panorama','chief','wedge'),moraine=rocky&&has('wedge');
+ const surfaceVertex=(x,z)=>{
+   const y=ground(x,z);
+   if(!rocky)return y;
+   let mr=ease(1.2,4.5,roadDistance(x,z));
+   if(moraine){
+     mr*=ease(5.4,9.2,Math.hypot((x+45)/1.42,z-206));
+     if(y<waterY+1)mr*=1.63*ease(-.79,-.36,y-waterY);
    }
+   return y+mr*((noise(x*.22,z*.22)-.5)*.38+(noise(x*.67+5,z*.67)-.5)*.14)
+ };
+ function surfaceAt(x,z){
+   const i=Math.floor(x*.5)*2,j=Math.floor(z*.5)*2,u=(x-i)*.5,v=(z-j)*.5;
+   const b=surfaceVertex(i+2,j),c=surfaceVertex(i,j+2);
+   return u+v<1?surfaceVertex(i,j)*(1-u-v)+b*u+c*v:surfaceVertex(i+2,j+2)*(u+v-1)+b*(1-v)+c*(1-u)
+ }
+ const append=(x,z,y,far)=>{
    const h=ground(x+.95,z)-ground(x-.95,z),k=ground(x,z+.95)-ground(x,z-.95);
    const slope=1/Math.sqrt(1+.25*(h*h+k*k));
    let shadeN=clamp(.84+slope*.19+.19*(k-h*.74)*slope,.44,1.36)*(.88+.22*noise(x*.11,z*.11));
    let color=blend(0x425b33,0x859652,noise(x*.032,z*.032));
+   if(has('golden'))color=y<waterY+6.8?0x887f6f:blend(0x3e4629,0x707548,noise(x*.094,z*.077));
    if(has('cove')&&x<15&&x>-34&&z>-39&&z<42)color=blend(0x746a5d,0xac9b77,noise(x*.08,z*.08));
    if(has('light')&&y<20)color=blend(0x72736a,0xaf976f,noise(x*.09,z*.09));
    if(town)color=has('bay')?(x<42&&z<62?blend(0xae9470,0xe7c993,noise(x*.051,z*.041)):0x849353):0xae9a7b;
@@ -322,7 +340,7 @@ async function visit(d,U,gl){
      color=y<waterY+2?blend(0x4b4840,0x6d695e,n):blend(0x1d331d,0x374c28,n);
    }
    if(slope<.72)color=blend(color,0x716d61,clamp((.77-slope)*2.6));
-   if(far&&coarse&&!(has('panorama')&&!rawBase)){
+   if(far&&coarse&&(rawBase||!one('panorama','wedge','chief','porteau'))){
      const a=glacier?1570:1330;
      color=blend(0x274b42,0x6d837d,ease(a-270,a+260,y));
      color=blend(color,0x73777a,ease(a,a+280,y));
@@ -330,21 +348,55 @@ async function visit(d,U,gl){
    }
    return landscape.point([x,y,z],shade(color,shadeN))
  };
- const range=has("wedge")?240:coarse?184:199,step=coarse?2:1;
+ const glacialLake=!rawBase&&one('lake','joffre');
+ const range=has("wedge")?240:glacialLake?180:coarse?184:199,step=coarse?2:1;
+ const ridgeGrid=glacialLake?await unpack(lakePeaks[id]):null;
+ function rimHeight(x,z){
+   const {size,step,quant}=lakePeaks;
+   const k=(size-1)/2;
+   const q=(i,j)=>ridgeGrid[(k+j)*size+k+i]/quant;
+   const a=x/step,b=z/step;
+   if(Number.isInteger(a))return mix(q(a,Math.floor(b)),q(a,Math.ceil(b)),b-Math.floor(b));
+   return mix(q(Math.floor(a),b),q(Math.ceil(a),b),a-Math.floor(a))
+ }
  let rowLen=range*2/step+1;
  function addGrid(x0,x1,z0,z1,k,far){
    const stride=Math.floor((x1-x0)/k)+1;
    for(let j=z0;j<=z1;j+=k)for(let i=x0;i<=x1;i+=k){
-    const y=ground(i,j),ii=append(i,j,y,far);
+    let y=far?ground(i,j):surfaceVertex(i,j);
+    if(glacialLake){
+      // Join the 2, 30 and 90 m meshes on shared boundaries. The colour
+      // reference and far ridges leave the local DEM samples intact.
+      if(far&&(abs(i)===2700||abs(j)===3870))y=rimHeight(i,j);
+      if(!far){
+        if(abs(i)===range){
+          const z=Math.floor(j/30)*30;y=mix(ground(i,z),ground(i,z+30),(j-z)/30)
+        }else if(abs(j)===range){
+          const x=Math.floor(i/30)*30;y=mix(ground(x,j),ground(x+30,j),(i-x)/30)
+        }
+      }
+    }
+    if(!far&&moraine){
+      // Stitch the dense shoreline to the 32 m ring. Its old overlap
+      // filled parts of the lake with large triangles at the splice.
+      if(i===x0||i===x1){
+        const z=Math.floor(j/32)*32;y=mix(ground(i,z),ground(i,z+32),(j-z)/32)
+      }else if(j===z0||j===z1){
+        const x=Math.floor(i/32)*32;y=mix(ground(x,j),ground(x+32,j),(i-x)/32)
+      }
+    }
+    const ii=append(i,j,y,far);
     if(i===x0||j===z0)continue;
-    if(far&&abs(i-k/2)<(has('wedge')?224:168)&&abs(j-k/2)<(has('wedge')?224:168))continue;
+    if(far&&(moraine?abs(i-k/2)<352&&j-k/2> -96&&j-k/2<512:
+       abs(i-k/2)<(has('wedge')?224:168)&&abs(j-k/2)<(has('wedge')?224:168)))continue;
     const a=ii-stride-1,b=a+1,c=ii-1;
     if(has('lynn')||max(y,landscape.vertices[a*3+1],landscape.vertices[b*3+1],landscape.vertices[c*3+1])>=waterY-.48)
       landscape.ix.push(a,c,b,c,ii,b)
    }
  }
  seed=19871+d.zh.length*307;
- addGrid(-range,range,-range,range,step,false);
+ if(moraine)addGrid(-352,352,-96,512,2,false);
+ else addGrid(-range,range,-range,range,step,false);
  if(coarse){
    if(has('panorama')){
      addGrid(-4224,4224,-6400,6400,32,true);
@@ -401,15 +453,29 @@ async function visit(d,U,gl){
          landscape.ix.push(a,cc,b,cc,ii,b);
        }
      }
+   }else if(glacialLake){
+     addGrid(-2700,2700,-3870,3870,30,true);
+     const {size,step,quant}=lakePeaks,k=(size-1)/2;
+     for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+       const x=(i-k)*step,z=(j-k)*step;
+       const h=ridgeGrid[j*size+i]/quant;
+       const ii=landscape.point([x,h,z],0x454d54);
+       if(!i||!j||(abs(x-step*.5)<2700&&abs(z-step*.5)<3870))continue;
+       const a=ii-size-1,b=a+1,c=ii-1;
+       landscape.ix.push(a,c,b,c,ii,b)
+     }
    }else addGrid(-2700,2700,-3900,3900,30,true);
  }
- const geom=landscape.bake(scene,mat(U,'EARTH',true));
+ const mountain=!rawBase&&mountainSites.includes(id);
+ const geom=landscape.bake(scene,mountain?rangeMaterial(U,id):mat(U,'EARTH',true));
  geom.geometry.computeVertexNormals();
+ if(mountain)mountainLighting(geom.geometry,d,at);
  const groundMat=geom.material;
- const skybox=sky(U,!one('lynn','cypress','panorama','porteau','brandywine','chief','wedge'));skybox.frustumCulled=false;skybox.renderOrder=-100;scene.add(skybox);
+ const skybox=sky(U,!glacialLake&&!one('golden','cove','whiterock','steveston','lynn','cypress','panorama','porteau','brandywine','chief','wedge'));skybox.frustumCulled=false;skybox.renderOrder=-100;scene.add(skybox);
+ if(has('bay'))U.bayGlow=uniform(Array.from({length:6},()=>new T.Vector4()));
  const lakeWater=createSiteWater(U,waterY,{d,ground});lakeWater.renderOrder=10;scene.add(lakeWater);
  if(has('lynn'))lakeWater.visible=false;
- const trailColor=has('panorama')?0x958a78:has('cypress')?0xada899:has('bay')?0xbfb299:has('cove')?0xab9070:0xc09e72;
+ const trailColor=has('golden')?0x927959:has('panorama')?0x958a78:has('cypress')?0xada899:has('bay')?0xbfb299:has('cove')?0xab9070:0xc09e72;
  const board=one('market','lynn');
  // Place the visible path just above the measured mesh. The map continues to use the original surface.
  const pathPoints=[];
@@ -419,7 +485,7 @@ async function visit(d,U,gl){
    if(!board)p[1]=max(p[1],ground(p[0],p[2])+.055+dy);
    return p
  };
- for(let s=0;s<L;s+=.5){
+ if(!one('steveston','whiterock','golden'))for(let s=0;s<L;s+=.5){
    let q=min(L,s+.5),w=width(s),w2=width(q);
    if(board){
     let a=pos(s),b=pos(q),c=shade(has('market')?0xaa7950:0x796652,R(.83,1.22));
@@ -469,6 +535,7 @@ async function visit(d,U,gl){
  function firTree(x,y,z,h,detail){outlierTrees.push([x,y,z,h,detail])}
  const treeOK=(x,z,y)=>{
   if(town||!Number.isFinite(y)||y<=waterY+1.35||roadDistance(x,z)<3.9)return false;
+  if(has('golden')&&(Math.hypot(x+63,z+52)<8||y<waterY+6.61||x>123&&z>21&&z<104))return false;
   if(has('lynn')&&(y<110||roadDistance(x,z)<6.1))return false;
   if(has('cove')&&(roadDistance(x,z)<5.4||(z> -34&&abs(x)<18)||(z>12&&abs(x)<38)))return false;
   if(has('light')&&(y<9||z> -47&&x<14||z> -21))return false;
@@ -485,7 +552,7 @@ async function visit(d,U,gl){
   if(has('wreck')&&(roadDistance(x,z)<7.5))return false;
   return true
  };
- siteRocks({stone,d,ground,pos,roadDistance,width,waterY,L,glacier,has,one});
+ if(!rocky&&!one('steveston','whiterock','golden'))siteRocks({stone,d,ground,pos,roadDistance,width,waterY,L,glacier,has,one});
  const towers=[],lodges=[],sailboats=[];
  function hut(x,z,w,l,h,tile=0x763d31,wall=0xb28a61,base=null){
   const y=base??ground(x,z),e=y+h;lodges.push({x,z,w,l,h,e});
@@ -501,9 +568,9 @@ async function visit(d,U,gl){
  function skyline(cx,cz,w,scale,y0=1){
   for(let i=0;i<187;i++){
    const x=cx+R(-w,w),z=cz+R(-.38,.38)*w;
-   const h=R(11,85)*scale,b=R(8,26)*scale,color=pick([0x6e8899,0x536d78,0x7c9289,0xb1afa4,0x94aab0,0x788388]);
-   // Leave the west-facing frontage clear for the detailed street block.
-   if(has('bay')&&cx===315&&x-b*.5<129)continue;
+   const rawHeight=R(11,85)*scale,b=R(8,26)*scale,color=pick([0x6e8899,0x536d78,0x7c9289,0xb1afa4,0x94aab0,0x788388]);
+   if(one('cypress','bay','market'))continue;
+   const h=rawHeight;
    towers.push({x,z,h,b,scale,y0,color});hold(x,y0+h*.5,z,b,h,b*.8,color);
    for(let a=2;a<h/scale;a+=5)hold(x,y0+a*scale,z,b+.15*scale,scale*.94,b*.8+.1*scale,0xbcd4d2)
   }
@@ -527,7 +594,7 @@ async function visit(d,U,gl){
   decor.add(canyonRiver(U,path,ground));
  }
  if(has('light')){
-  await upgradeLight({decor,U,ground,solids,logs,animations,beacon,hut,hold,capsule,T,mat,Batch,getSeed,setSeed,R});
+  upgradeLight({decor,U,ground,solids,stone,leaves,firTree,animations,beacon,hut,hold,capsule,T,mat,Batch,getSeed,setSeed,R});
  }
  function mount(batch){
    return batch.bake(decor,mat(U,'OBJECT',true))
@@ -551,8 +618,7 @@ async function visit(d,U,gl){
  }
  if(has('market')){
    const mdl=await loadMarketModels(T);
-   // 1) Exact original PRNG sequence so every hall, stall, workshop, 187 skyline towers,
-   //    and 7 sailboat coordinates match Before 100.00%!
+   // Preserve the random sequence for the market stalls and skyline.
    const hallRoofCols=[];
    for(let j=0;j<4;j++){
      const rc=pick([0x516e63,0x2a655a,0x3c6762]);
@@ -568,7 +634,15 @@ async function visit(d,U,gl){
      for(let k=0;k<30;k++)hold(x+R(-2,2),5.74,z+R(-.51,.5),.26,.27,.26,pick([0xdd5628,0xc9d34c,0xf1b02a]));
    }
    for(let j=-5;j<6;j++){
-     let x=j*19,z=-173;hut(x,z,18,28,R(8,15),0x59696f,0xddd4c2,1.47);
+     const x=j*19,z=-175+4*sin(j*4),i=j+5;
+     const h=R(8,15);
+     if(j===-2||j===3)continue;
+     hut(x,z,15+2*cos(j*3),22+4*sin(j*2),h,
+       [0x405651,0x754237,0x5e656b][i%3],[0xc6b399,0x935443,0xdcd4be,0x889394][i%4],1.47);
+     for(const side of [-1,1]){
+       hold(x+side*5,waterY,-160,1.1,2.7,1.1,0x433c32);
+       hold(x+side*5,waterY+1.42,-160,1.16,.2,1.16,0xeee4cb);
+     }
    }
    skyline(-20,-410,390,1.43);
    const sailZ=[];
@@ -615,6 +689,20 @@ async function visit(d,U,gl){
      for(const sx of [-8.2,0,8.2])hold(141+sx,30.35,spanMid,.85,1.35,spanLen,0x374b48);
    }
 
+   // Continue Granville Bridge across the opposite seawall to the north landing.
+   for(let i=0;i<8;i++){
+     const z=-242-43*i,y=32.25-3.36*i;
+     for(const side of [-1,1]){
+       const x=141+side*10.98;
+       solids.quad([x,y+1.375,z],[x,y-1.375,z],[x,y-4.735,z-43],[x,y-1.985,z-43],0x52645e);
+       hold(141+side*6.4,y*.5-1.2,z-40,2.8,y-3,3.5,0x858681);
+       solids.rod([x,y+2.49,z],[x,y-.87,z-43],.19,0x778580,.19,4);
+       for(let k=0;k<6;k++)solids.rod([x,y+1.3-.56*k,z-k*43/6],[x,y+2.49-.56*k,z-k*43/6],.113,0x5e665f,.113,4)
+     }
+     solids.quad([130,y+1.375,z],[152,y+1.375,z],[152,y-1.985,z-43],[130,y-1.985,z-43],0x69716a);
+     hold(141,y-5.2,z-39,19,1.52,4.2,0x636d69)
+   }
+
    // Floating cedar marina dock + finger slips behind the 7 moored sailboats + mooring dolphins
    hold(82,waterY+.26,-123.5,44,.34,2.1,0x7a6048);
    for(let j=0;j<8;j++)hold(64.5+j*5,waterY+.24,-119.8,1.1,.30,5.6,0x6e553f);
@@ -628,7 +716,19 @@ async function visit(d,U,gl){
    animations.push((t,s)=>{moving.position.set(-6+48*sin(t*.084),waterY+.07*sin(2*t),-88-12*cos(t*.084));moving.rotation.y=PI/2-.18*sin(t*.084)});
    for(let j=0;j<7;j++){
      const sb=new T.Mesh(mdl.sailboat,boatMat);sb.userData.noBake=true;
-     const sx=67+j*5,sz=sailZ[j],sr=.3;
+     const sx=66+j*5,sz=-116+.14*(sailZ[j]+116),sr=.08*sin(j*4);
+     // Most boats in the marina are tied up with sails furled.
+     if(j!==1&&j!==5){
+       const hull=[0x2b4959,0xeadfcb,0x983e32][j%3];
+       hold(sx,waterY+.28,sz,2.85,.82,9,hull);
+       hold(sx,waterY+.77,sz,2.97,.19,9.2,0xece3d2);
+       hold(sx,waterY+1.12,sz,2.24,.6,4,0xcac7b9);
+       hold(sx,waterY+1.24,sz+2,1.94,.26,.1,0x253a41);
+       const top=[sx,waterY+11+2*cos(j),sz];
+       solids.rod([sx,waterY,sz],top,.068,0x989da0,.037,4);
+       for(const k of [-4,4])solids.rod(top,[sx,waterY+.84,sz+k],.023,0x333833,.023,3);
+       continue;
+     }
      sb.position.set(sx,waterY+.04,sz);sb.rotation.y=sr;decor.add(sb);
      animations.push(t=>sb.rotation.z=.05*sin(t+sr));
    }
@@ -641,56 +741,18 @@ async function visit(d,U,gl){
    if(typeof upgradeUrbanBay==='function')await upgradeUrbanBay({decor,U,ground,pos,L,waterY,solids,animations,T,mat,Batch,getSeed:()=>seed,setSeed:v=>{seed=v}});
  }
  if(has('cove')){
-   const buildHills=()=>{
-   const hills=new Batch();
-   for(const side of [-1,1]){
-     const bank=(s,k)=>{
-       const a=side*(.133+s*.0127+.026*sin(k*.022+1.8*side)*exp(-s*.064));
-       const u=ease(0,23,s+min(9,.03*k)*ease(0,12,s));
-       const r=412+51*sin(6*a)+29*cos(5*a)+k+27*noise(s*.069,side*6+.003*k);
-       const shoulder=(.57+.24*sin(s*.083+side)+.31*noise(s*.042,k*.006))*(side>0?1:.77);
-       const profile=(1.-exp(-k*.0058))*185*(1.-.81*ease(225,447,k));
-       const relief=(noise(s*.096,k*.024)-.46)*min(k*.27,25.);
-       const y=-6.4+(k>0?5.4*ease(0,5,k):0)+(profile*shoulder+relief)*u;
-       return [r*sin(a),y,r*cos(a)]
-     };
-     const bands=[0,5,10,16,24,33,45,60,77,94,113,134,156,181,209,238,270,305,345,392,451];
-     for(let i=0;i<136;i++){
-       for(let k=1;k<bands.length;k++){
-         const l=bands[k-1],h=bands[k],a=bank(i,l),b=bank(i+1,l),c=bank(i+1,h),e=bank(i,h);
-         const leaf=blend(0x1d3529,0x435232,noise(i*.24,k*.4));
-         hills.quad(a,b,c,e,shade(leaf,.89),leaf)
-       }
-       // Scatter crowns across the entire ridge, including its waterline
-       // and tapered ends. Sample mesh triangles so roots follow the slope.
-       for(let j=0;j<(i<52?69:37);j++){
-         const k0=5+((j+rand())/(i<52?69:37))**1.27*363;
-         const band=bands.findIndex(b=>b>k0),lo=bands[band-1],hi=bands[band];
-         const u=rand(),q=(k0-lo)/(hi-lo),A=bank(i,lo),C=bank(i+1,hi),B=q>u?bank(i,hi):bank(i+1,lo);
-         const [x,y,z]=A.map((a,n)=>a*(1-max(u,q))+B[n]*abs(u-q)+C[n]*min(u,q));
-         if(y>.64){
-           const crown=.52+.51*ease(.24,.67,noise(x*.042,z*.042));
-           firTree(x,y-1.32,z,R(11,22)*crown*(.52+.48*ease(.6,8,y)),false)
-         }
-       }
-       if(i>21&&i<121&&(i%9===0||i%19===0)){
-         let [x,y,z]=bank(i,10);
-         const w=R(7,13),depth=R(7,10),a=atan2(z,x);
-         hut(x,z,w,depth,R(3.9,5.8),pick([0x513934,0x6c6160,0x4b504e]),pick([0xceb9a0,0xc9c4ae,0xa2b29d]),1.47);
-         hold(x,.79,z,w+2,.72,depth+2,0x665544);
-         for(let u of [-1,1])for(let v of [-1,1])hold(x+u*w*.47,-.12,z+v*depth*.46,.35,2.4,.35,0x403a30);
-         const l=R(10,19);
-         hold(x-l*.5*cos(a),.57,z-l*.5*sin(a),l,.34,1.69,0x8c7354,a);
-         hold(x-l*cos(a),.52,z-l*sin(a),2.36,.45,6.2,0x6c6556,a);
-         for(let n=4;n<l;n+=3.1)hold(x-n*cos(a),.22,z-n*sin(a),.32,2.2,.32,0x4a4438)
-       }
-     }
-   }
-   hills.bake(decor,mat(U,'UPLAND',true));
-   };
+   const buildHills=()=>indianArmShore({decor,U,ground,waterY,firTree});
    await upgradeCove({decor,U,ground,waterY,solids,logs,animations,setMoving,R,pick,T,mat,Batch,firTree,hut,hold,shade,blend,noise,ease,exp,max,min,abs,rand,hash,atan2,getSeed,setSeed,buildHills});
  }
  if(has('grouse')){
+   // Keep the moving cabin's corridor open through the firs.
+   const groveSeed=seed;
+   for(let i=0;i<108;i++){
+     const x=R(-154,-39),z=R(-8,122),gap=abs(x+z+14);
+     if(gap>16&&roadDistance(x,z)>6)firTree(x,ground(x,z)-.82,z,R(5,17));
+     else if(gap>7&&roadDistance(x,z)>6)rock(stone,x,ground(x,z)-.22,z,1.2,.86,1,0x797771,true);
+   }
+   seed=groveSeed;
    await upgradeGrouse({decor,U,ground,solids,logs,animations,setMoving,hut,skyline,hold,T,mat,Batch,getSeed,setSeed,R,PI,sin,max});
  }
  if(has('cypress')){
@@ -698,20 +760,40 @@ async function visit(d,U,gl){
  }
  if(glacier){
    if(has('joffre')){
-     await upgradeJoffre({decor,U,ground,solids,logs,T,mat,Batch,getSeed,setSeed,R,TAU});
+     boardHeight=await upgradeJoffre({waterY,decor,U,ground,solids,logs,leaves,T,mat,Batch,getSeed,setSeed,R,TAU});
    }else if(has('lake')){
      await upgradeLake({decor,U,ground,solids,logs,beacon,T,mat,Batch,getSeed,setSeed,R,TAU});
    }
  }
+ if(has('golden')){
+   await alouetteRange({decor,U,d,ground,waterY,firTree});
+   camp=await northBeach({decor,U,ground,waterY,solids,logs,animations,pos,L,roadDistance,setMoving});
+   // The lake is fully behind higher ground from the inland campsite.
+   animations.push((t,st)=>{lakeWater.visible=(!st.special||camp.stage()===4)&&!!(st.free||st.s>15)})
+ }
  if(one('panorama','porteau','wedge'))camp=await upgradeCamp({d,decor,U,ground,pos,L,solids,logs,animations,T,mat,Batch,firTree,getSeed,setSeed,R,TAU,has});
  if(has('brandywine'))camp=await upgradeBrandywine({d,decor,U,ground,pos,L,waterY,solids,stone,logs,lakeWater,animations,T,mat,Batch,firTree,getSeed,setSeed,R,TAU});
  if(has('chief'))camp=await upgradeChief({d,decor,U,ground,pos,L,waterY,solids,logs,animations,T,mat,Batch,firTree,getSeed,setSeed,R,TAU});
- if(has('wreck'))camp=await upgradeWreck({d,decor,U,ground,pos,L,waterY,solids,logs,animations,T,mat,Batch,firTree,getSeed,setSeed,R,TAU});
+ if(has('wreck'))camp=await upgradeWreck({d,decor,U,ground,pos,L,waterY,solids,stone,logs,animations,T,mat,Batch,firTree,getSeed,setSeed,R,TAU});
 
 
+ if(has('steveston')){
+   const grove=habitatRandom(319);
+   for(let j=0;j<124;j++)firTree(grove(-116,118),1,grove(-17,-12),grove(10,17),false);
+   for(let j=0;j<1850;j++){
+     const x=grove(-162,154),z=grove(165,201);
+     firTree(x,2,z,grove(6,15)+2.7*sin(x*.13)+1.6*cos(z*.24),false)
+   }
+ }
+ if(rocky)await mountainLayer({U,id,decor,ground:surfaceAt,pos,L,waterY,roadDistance});
  const habitat=plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,waterY,L,has,one,forest,glacier,town,alpine,outlierTrees});
+ if(one("cypress","bay","market"))await harbourCity({id,decor,U,animations});
  const releaseDetails=siteDetails({towers,lodges,sailboats,d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,forest,glacier,town,alpine,solids,logs,animations,moving,beacon,hold,capsule});
- enrichSite({d,decor,U,pos,basePath,width,head,L,ground,waterY,spanStart,spanEnd,camp,roadDistance});
+ const portraits=one('whiterock','steveston','bay')?await loadHarbourPortraits([0,1,2,3]):null;
+ if(has('bay'))marketVisitors({decor,U,animations,portraits,beach:ground});
+ const pier=has('whiterock')?buildWhiteRock({decor,U,portraits,boards,logs,animations,waterY}):null;
+ const wharf=pier||(has('steveston')?buildSteveston({decor,U,portraits,ground,boards,solids,logs,animations,waterY}):null);
+ if(!wharf&&!has('golden'))enrichSite({d,decor,U,pos,basePath,width,head,L,ground,waterY,spanStart,spanEnd,camp,roadDistance});
  boards.bake(decor,mat(U,'PLANKS',true));
  solids.bake(decor,mat(U,'PLACE',true));stone.bake(decor,mat(U,'STONE',true));logs.bake(decor,mat(U,'BARK',true));
  leaves.bake(decor,mat(U,'LEAVES',true));fronds.bake(decor,mat(U,'FOLIAGE',true));trail.bake(decor,mat(U,texName,true));
@@ -722,7 +804,7 @@ async function visit(d,U,gl){
   const mscene=new T.Scene(),mc=new T.OrthographicCamera(-145,145,95,-95,.1,3800);msceno();
   function msceno(){mscene.background=new T.Color(0x113644)}
   const center=v(...viewCenter);
-  const vert=geom.geometry.getAttribute('position'),range=glacier?80:has('lynn')?78:has('cove')?120:has('grouse')?140:has('cypress')?105:has('light')?32:20;
+  const vert=geom.geometry.getAttribute('position'),range=glacier?80:has('golden')?85:has('lynn')?78:has('cove')?120:has('grouse')?140:has('cypress')?105:has('light')?32:20;
   const mGround=new T.Mesh(geom.geometry,new T.ShaderMaterial({side:T.DoubleSide,uniforms:{zmin:{value:has('lynn')?81:alpine?center.y-92:waterY},amp:{value:range}},
     vertexShader:'varying vec3 w; varying vec3 n; void main(){w=position;n=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(w,1.);}',
     fragmentShader:`uniform float zmin;uniform float amp;varying vec3 w;varying vec3 n;
@@ -761,7 +843,7 @@ async function visit(d,U,gl){
     cloud=new T.Points(g,new T.PointsMaterial({size:2.1,vertexColors:true,sizeAttenuation:false}));mscene.add(cloud)
   }
   return {mscene,render(gl,state,ratio){
-   const w=max(181,ratio*118)/state.scale;
+   const w=(has('golden')?max(290,ratio*198):max(181,ratio*118))/state.scale;
    mc.left=-w*.5;mc.right=w*.5;mc.top=w*.5/ratio;mc.bottom=-mc.top;
    const pt=state.free?v(...state.free):v(...pos(state.s)),look=center.clone().lerp(pt,.95*ease(1,2.55,state.scale));
    const el=state.tilt,ang=.15+state.orbit;
@@ -774,8 +856,15 @@ async function visit(d,U,gl){
  function orient(s){
   let a=head(s,9),u=s/L;
   const steer=(b,k)=>{a+=atan2(sin(b-a),cos(b-a))*k};
+  if(has('golden')){
+    steer(1.028,.92*(1-ease(1,11,s)));
+    steer(.879,.98*ease(.815,.993,u));
+  }
   if(has('lynn'))steer(head(L*.5),.83*(1-ease(.87,1,u)));
-  if(has('cove'))steer(-2.83,.45+.54*ease(.39,.96,u));
+  if(has('cove')){
+    steer(-2.83,.45+.54*ease(.39,.96,u));
+    steer(3.39,.98*ease(.44,.97,u));
+  }
   if(has('grouse'))steer(-2.06,.44+.41*ease(.67,.97,u));
   if(has('cypress'))steer(PI,.69+.27*ease(.62,1,u));
   if(has('light')){let q=pos(s);steer(atan2(-3.6-q[0],q[2]-.2),.32+.68*ease(.35,.86,u))}
@@ -788,14 +877,25 @@ async function visit(d,U,gl){
   if(has('brandywine'))steer(3.22,.35+.65*ease(.35,.95,u));
   if(has('chief'))steer(-2.1,.4+.58*ease(.3,.95,u));
   if(has('wedge'))steer(2.77,.12+.82*ease(.57,.98,u));
+  if(has('whiterock'))return PI-.39*ease(.84,1,u);
   if(has('wreck'))steer(1.1,.25+.4*ease(.2,.8,u));
+  if(has('steveston')){
+    const z=plan(s)[1];
+    // Ease around the corner without wrapping the yaw at the south heading.
+    a=mix(.84,PI,ease(55,73,s))+1.39*ease(34,41,z)-2.92*ease(116,125,s)+1.53*ease(L-12,L-3,s);
+  }
   return a
  }
- function camera(st){
+ function camera(st,aspect=1){
   const s=st.s,u=s/L,t=st.eventTime;
   const [x,y,z]=st.free||pos(s,st.side);
   let eye=v(x,y+1.67+st.pace,z),yaw=st.free?st.face:orient(s);
-  let pitch=d.pitch+(has('cove')?-.25*ease(.61,1,u):0)+(has('lynn')?-.14*(1-ease(.1,.4,u))+.13*ease(.28,.82,u):0);
+  let pitch=d.pitch+(has('cove')?-.073*ease(.61,1,u):0)+(has('lynn')?-.14*(1-ease(.1,.4,u))+.13*ease(.28,.82,u):0);
+  if(has('golden')&&!st.free){
+    const slope=atan2(height(min(L,s+7))-height(max(0,s-1)),8);
+    pitch+=-.086+.61*slope*(1-ease(.891,.993,u))+.055*ease(.912,.997,u);
+  }
+  if(wharf&&!pier&&!st.free)pitch+=.17*ease(L-13,L-3,s)+.105*(1-ease(12,20,z));
   if(has('wedge'))pitch-=.21*ease(.25,.77,u);if(has('light'))pitch+=.22*ease(.3,.94,u);
   if(has('bay'))pitch+=.138*ease(.69,.99,u);
   if(has('grouse'))pitch-=.14*ease(.7,1,u);
@@ -809,10 +909,12 @@ async function visit(d,U,gl){
    if(has('cypress')){eye.set(...pos(L*.76,-1.4,3));look(-28,167,2240)}
    if(has('light')){eye.set(...pos(L,0,1.73));look(-3,28,0)}
    if(has('bay')){eye.set(...pos(L*.71,0,1.68));look(...moving.position.toArray())}
+   if(pier){const frame=pier.view(t);eye.set(...frame.eye);look(...frame.target)}
+   else if(wharf){eye.set(3+3*sin(.19*t),15,29);look(23,1.9,57)}
    if(has('market')){eye.copy(moving.position).add(v(0,3.9,1.4));look(5,10,-6)}
    if(has('joffre')){const a=.46+.31*sin(t*.14);eye.set(68*Math.sin(a),1233+4*sin(t*.15),-82*cos(a));look(-20,1212,53)}
    if(has('lake')){eye.set(...pos(L*.745,0,1.47));yaw=-.92;pitch=.235}
-   if(camp?.view){const c=camp.view(st);if(c){eye.set(...c.eye);look(...c.at)}}
+   if(camp?.view){const c=has('golden')?camp.view(st,aspect):camp.view(st);if(c){eye.set(...c.eye);look(...c.at)}}
   }
    // Ease toward the rail only when the walker turns to look down.
    if(has('lynn')&&!st.free&&!st.special){
@@ -822,8 +924,18 @@ async function visit(d,U,gl){
      const reach=.275*lean;
      eye.x+=offset*cos(yaw)+reach*sin(yaw);eye.z+=offset*sin(yaw)-reach*cos(yaw);
    }
+  let lens=st.special?(has('bay')?2.05:has('cypress')?2.65:has('light')?1.3:1):1;
+  if(has('golden')&&!st.free&&aspect<.8){
+    // Centre the tent and picnic table together in a tall viewport. At
+    // dawn include both the sun and the canoe, preserving the trail heights.
+    const portrait=1-ease(.445,.8,aspect);
+    const campView=st.special?Number(camp.stage()!==4):1-ease(.5,9,s);
+    const beach=ease(.935,.995,u);
+    yaw+=portrait*(beach*.143-campView*(st.special?.022:.176));
+    lens*=1-portrait*(campView*(st.special?.174:.163)+beach*.091);
+  }
   const a=yaw+st.yaw;
-  return [eye,a,clamp(pitch+st.pitch-.041,-1.4,1.36),(st.special?(has('bay')?2.05:has('cypress')?2.65:has('light')?1.3:1):1)]
+  return [eye,a,clamp(pitch+st.pitch-.041,-1.4,1.36),lens]
  }
  function move(st,forward,right){
    if(!st.free){st.free=pos(st.s,st.side);st.face=orient(st.s)}
@@ -832,7 +944,8 @@ async function visit(d,U,gl){
    for(let i=0;i<steps;i++){
     let [x,y,z]=st.free;
     let X=x+(sin(h)*forward+cos(h)*right)/steps,Z=z+(-cos(h)*forward+sin(h)*right)/steps;
-    let H=ground(X,Z)+.09;
+    if(wharf&&!wharf.contains(X,Z))break;
+    let H=pier?pierHeight(Z):wharf?wharfHeight(Z):boardHeight?.(X,Z)??(ground(X,Z)+.09);
     if(has('lynn')||has('market')){
       let best=1e5,hh=H;
       for(let q=0;q<=L;q+=.5){
@@ -846,7 +959,7 @@ async function visit(d,U,gl){
    }
  }
  return {d,U,scene,at,height,pos,move,animate(st){for(let f of animations)f(st.t,st);lakeWater.userData.animate(st,moving)},camera,camp:()=>camp,lakeWater,waterY,renderMap(gl,state,ratio){if(!basicMap)basicMap=mkmap();basicMap.render(gl,state,ratio)},dispose(){
-   releaseMaps();habitat.dispose();releaseDetails?.();lakeWater.userData.dispose();
+   U.highlands?.value.dispose();U.trailPrint?.value.dispose();camp?.dispose?.();U.shorePrints?.value.dispose();wharf?.dispose();portraits?.dispose();releaseMaps();habitat.dispose();releaseDetails?.();lakeWater.userData.dispose();
    for(let g of [scene,basicMap?.mscene])g?.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
  }}
 }

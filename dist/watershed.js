@@ -45,9 +45,12 @@ function createSiteWater(U,waterY,{d,ground}){
   // Deep tint, shallow tint, swell height, wind ripples, whitewater strength.
   const rawBase=typeof location!=='undefined'&&location.search.includes('base=1');
   const styles={
-    cove:   [0x124d60,0x3e9486,.58,.71,.4],
+    golden: [0x0a3046,0x39615b,.18,.412,.11],
+    cove:   [0x0d374c,0x337b76,.49,.71,.37],
     light:  [0x124662,0x2b9591,1.14,1.04,1.05],
     bay:    [0x17506c,0x4b9a92,.86,.92,.91],
+    whiterock: [0x0a4561,0x44958d,.54,.69,.37],
+    steveston: [0x1e4549,0x628477,.32,.58,.28],
     market: [0x134452,0x397576,.39,.64,.37],
     lake:   [0x115a78,0x66aa9c,.38,.52,.17],
     panorama:rawBase?[0x1a4963,0x3a7182,.35,.5,.12]:[0x0e7c98,0x2fd0d4,.26,.52,.14],
@@ -61,14 +64,22 @@ function createSiteWater(U,waterY,{d,ground}){
     grouse: [0x1a4963,0x3a7182,.48,.76,.4]
   };
   const [deep,shoal,waves,windScale,wash]=styles[id];
-  const lake=id==='joffre'||id==='lake'||id==='panorama'||id==='wedge',distant=id==='grouse'||id==='cypress'||id==='chief';
-  const {geometry,wind}=id==='panorama'||id==='chief'||id==='porteau'||id==='wedge'?swellSurface(180,120,id==='chief'?18000:12500):distant?swellSurface(80,46,6750):swellSurface(200,145,6750);
-  const extent=id==='panorama'||id==='chief'?3800:id==='wedge'?2200:lake?912:408;
+  const lake=id==='golden'||id==='joffre'||id==='lake'||id==='panorama'||id==='wedge',distant=id==='grouse'||id==='cypress'||id==='chief';
+  const {geometry,wind}=id==='golden'||id==='panorama'||id==='chief'||id==='porteau'||id==='wedge'?swellSurface(180,120,id==='chief'?18000:12500):distant?swellSurface(80,46,6750):swellSurface(200,145,6750);
+  const extent=id==='golden'?478:id==='panorama'||id==='chief'?3800:id==='wedge'?2200:lake?912:408;
   const bank=shoreDistance(ground,waterY,extent,distant?8:448);
   const transit=new T.Vector4(0,0,1,0),plume=new T.Vector4(1,1,0,0);
+  const wildlife=id==='steveston'||id==='whiterock';
+  if(wildlife){
+    U.sealWake=uniform([new T.Vector4(0,0,0,0),new T.Vector4(0,0,0,0)]);
+    U.sealTrack=uniform([new T.Vector4(0,0,0,0),new T.Vector4(0,0,0,0)]);
+  }
   const shared=`
     uniform float phase;
     uniform float paddleTime;
+    #ifdef BEACH
+      uniform vec4 bayGlow[6];
+    #endif
     uniform vec4 waterStyle;
     uniform sampler2D soundings;
     varying vec3 wpSea;
@@ -81,12 +92,14 @@ function createSiteWater(U,waterY,{d,ground}){
       return mix(q,vec2(1.),smoothstep(.42,.50,max(abs(st.x),abs(st.y))));
     }
   `;
+  const clearLake=(id==='golden'||id==='lake'||id==='joffre')&&!rawBase;
   const material=new T.ShaderMaterial({
+    transparent:clearLake,
     uniforms:{...U,waterStyle:uniform(new T.Vector4(waves,windScale,wash,extent)),soundings:uniform(bank),
       paddleTime:uniform(0),windSea:uniform(wind),deepSea:uniform(v(...rgb(deep))),clearSea:uniform(v(...rgb(shoal))),
       seaSunHeight:uniform(id==='cypress'?.10:.255),transit:uniform(transit),plume:uniform(plume)},
-    defines:{...(lake?{GLACIAL:1}:{}),...(id==='panorama'?{PANORAMA_BASIN:1}:{}),...((id==='panorama'||id==='wedge')&&!rawBase?{PANORAMA_LAKE:1}:{}),...(id==='bay'?{BEACH:1}:{}),...(id==='cove'?{KAYAK:1}:{}),
-      ...(['bay','market','cove'].includes(id)?{VESSEL:1}:{}),...(id==='market'?{MARINA:1}:{})},
+    defines:{...(clearLake?{CLEAR_LAKE:1}:{}),...(wildlife?{SEAL_WAKE:1}:{}),...(id==='golden'?{ALOUETTE:1}:lake?{GLACIAL:1}:{}),...(id==='panorama'?{PANORAMA_BASIN:1}:{}),...(id==='chief'||id==='porteau'?{HOWE:1}:{}),...(id==='wedge'?{WEDGE_BASIN:1}:{}),...((id==='panorama'||id==='wedge')&&!rawBase?{PANORAMA_LAKE:1}:{}),...(id==='bay'?{BEACH:1}:{}),...(id==='cypress'?{INLET:1}:{}),...(id==='cove'?{KAYAK:1}:{}),
+      ...(['bay','market','cove','golden'].includes(id)?{VESSEL:1}:{}),...(id==='market'?{MARINA:1}:{})},
     vertexShader:shared+`
     void displacement(inout vec3 offset,inout vec2 tilt,vec2 pos,vec2 D,float k,float h,float range){
       float theta=dot(pos,D)*k-phase*sqrt(9.81*k);
@@ -119,6 +132,9 @@ function createSiteWater(U,waterY,{d,ground}){
     uniform vec3 deepSea,clearSea;
     uniform float seaSunHeight;
     uniform vec4 transit,plume;
+    #ifdef SEAL_WAKE
+      uniform vec4 sealWake[2],sealTrack[2];
+    #endif
     void main(){
       vec2 p=wpSea.xz;
       vec3 view=cameraPosition-wpSea;
@@ -141,6 +157,30 @@ function createSiteWater(U,waterY,{d,ground}){
       vec2 slope=tiltSea+smallWaves*waterStyle.y*(.48+.52*gust+.55*windZone+.22*haze);
       slope+=rainSlope(p,t,range);
       float foam=0.,hullShade=0.;
+      #ifdef SEAL_WAKE
+        // Disturb the same normals used for the sky and boat reflection.
+        // Advect the ripples by the animal's actual horizontal velocity.
+        for(int i=0;i<2;i++){
+          vec4 f=sealWake[i],track=sealTrack[i];
+          vec2 delta=p-f.xy;
+          if(f.z>0.&&dot(delta,delta)<2.56){
+            vec2 dir=track.xy,rightFin=vec2(-dir.y,dir.x);
+            float behind=-dot(delta,dir),width=dot(delta,rightFin);
+            vec2 h=delta+track.zw*min(.94,length(delta));
+            float radius=length(h)+.02*chop.z+.017*fine.z;
+            float pulses=sin(40.*radius-8.1*t+sin(15.*radius-3.2*t));
+            float wave=(1.-smoothstep(.14,1.02,radius))*f.z;
+            float wedge=abs(width)-.15-.22*max(0.,behind);
+            float tail=smoothstep(.0,.27,behind)*(1.-smoothstep(.34,1.35,behind))*f.z;
+            float front=exp(-65.*wedge*wedge)*tail;
+            slope+=h/max(.08,length(h))*(.186*pulses+.079*cos(77.*radius-11.4*t))*wave;
+            slope+=rightFin*sign(width)*.174*sin(wedge*48.-t*5.)*front+smallWaves*(front+wave)*.6;
+            float outline=length(vec2(width,max(0.,abs(behind-.33)-.36)));
+            hullShade=max(hullShade,(1.-smoothstep(.06,.26,outline))*f.z);
+            foam=max(foam,(.136*wave+.18*front)*smoothstep(.0,.3,fine.x+chop.z));
+          }
+        }
+      #endif
       #ifdef VESSEL
         // Hull-centred coordinates. A local tangent represents the ferry's
         // turn. The kayak's short, curved wake follows its circular route.
@@ -182,6 +222,15 @@ function createSiteWater(U,waterY,{d,ground}){
           #endif
         }
       #endif
+      #if defined(HOWE)||defined(PANORAMA_LAKE)
+        // Use metre-scale chop below and a filtered, long-wavelength slope
+        // from the lookout. A small normal map alone vanishes in the distance.
+        float breeze=smoothstep(44.,480.,range);
+        vec2 w=vec2(p.x*.031+p.y*.013,p.y*.133)+t*vec2(-.014,.117);
+        float rippleD=N(w)-.5;
+        float coarseD=fnoise(w*.079+3.4)-.5;
+        slope+=breeze*vec2(.047*rippleD+.034*coarseD,.083*rippleD-.039*coarseD);
+      #endif
       vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
       vec3 R=reflect(-V,n);
       float up=clamp(dot(V,n),0.,1.);
@@ -208,12 +257,26 @@ function createSiteWater(U,waterY,{d,ground}){
         float bounce=.175+.602*fresnel;
       #endif
       #ifdef PANORAMA_LAKE
-        float inflow=smoothstep(4200.,700.,length(wpSea.xz-vec2(400.,3900.)));
-        volume=mix(deepSea,clearSea,.46+.30*inflow+.18*mineralPlume);
-        volume+=vec3(.02,.09,.10)*(.4+.6*inflow);
-        float csh=smoothstep(.41,.63,fnoise(wpSea.xz*.00072+vec2(.4+phase*.0008,1.1)));
-        volume*=mix(.62,1.08,csh);
-        bounce=.065+.21*fresnel;
+        float inflow=1.-smoothstep(700.,4200.,length(wpSea.xz-vec2(400.,3900.)));
+        #ifdef WEDGE_BASIN
+          float field=fnoise(p*.0043+vec2(.5,t*.002));
+          float bankTint=1.-smoothstep(.21,67.,shore);
+          volume=mix(vec3(.035,.325,.379),vec3(.257,.736,.711),.31+.37*field+.32*bankTint);
+          volume+=vec3(.017,.086,.062)*mineralPlume;
+          float fineCrests=N(p*vec2(1.85,5.65)+t*.496)-.5;
+          volume+=vec3(.149,.183,.175)*fineCrests;
+          bounce=.126+.197*fresnel+.13*windZone;
+        #else
+          float cloudShade=smoothstep(.274,.754,fnoise(p*.00099+vec2(.4+phase*.0008,1.1)));
+          float drift=fnoise(p*vec2(.0031,.011)+vec2(4.+t*.0008,.8)+cloudShade);
+          float pattern=fnoise(p*vec2(.012,.055)+vec2(4.,.6)+drift*.61);
+          volume=mix(vec3(.023,.291,.404),vec3(.272,.78,.839),.085+.31*inflow+.48*cloudShade);
+          volume+=vec3(.044,.11,.12)*(drift-.52)+vec3(.065,.08,.073)*(pattern-.5);
+          // At summit distance reflection comes from a broad cone of
+          // microfacets. Keep the banks darker than the centre of the basin.
+          volume*=vec3(.962,.999,.974)*(.84+.251*cloudShade+.061*pattern);
+          bounce=.042+.068*fresnel;
+        #endif
       #endif
       #ifdef MARINA
         bounce+=.093;
@@ -235,9 +298,36 @@ function createSiteWater(U,waterY,{d,ground}){
         vec3 color=mix(grade(volume,range,wpSea.y),mirror,bounce);
         color+=vec3(.09,.151,.164)*(R.y-V.y)*(1.-.86*night);
       #endif
+      #ifdef ALOUETTE
+        // Tea-dark gravel shallows, clearer glacier-free water than the
+        // turquoise alpine basins. Keep wavelet reflections at the margin.
+        float shoreTint=1.-smoothstep(1.,19.,shore);
+        vec3 deepLake=mix(vec3(.032,.141,.202),vec3(.196,.29,.261),shoreTint);
+        deepLake+=vec3(.026,.044,.061)*fnoise(p*vec2(.069,.66)+.029*t);
+        deepLake*=.91+.15*gust+.67*chop.z+.31*fine.z;
+        float gloss=clamp(.219+.659*fresnel+.071*(windZone-.37),.16,.91);
+        color=mix(grade(deepLake,range,wpSea.y),mirror,gloss);
+        color+=vec3(.061,.116,.172)*(R.y-V.y)*(1.-night);
+        vec2 boatOffset=p-vec2(157.68,63.39);
+        float widthCanoe=dot(boatOffset,vec2(.372,.928)),lengthCanoe=dot(boatOffset,vec2(.928,-.372));
+        float contact=abs(widthCanoe)+.082*lengthCanoe*lengthCanoe;
+        color*=.57+.43*smoothstep(.27,.84,contact);
+        color+=vec3(.094,.141,.163)*exp(-9.*abs(contact-.448))*(.45+.35*fine.z)*(.84-.61*night);
+      #endif
+      #ifdef HOWE
+        float farEffect=smoothstep(185.,1120.,range);
+        vec3 sound=mix(vec3(.043,.214,.292),vec3(.234,.482,.584),.52+.51*coarseD+.26*rippleD);
+        sound+=vec3(.429,.626,.706)*smoothstep(.89,1.,rippleD+.55)*.07;
+        vec3 loch=mix(grade(sound,min(range,433.),wpSea.y),mirror,.131+.117*fresnel);
+        loch+=vec3(.087,.114,.13)*smoothstep(2800.,10500.,range)*(1.-night);
+        color=mix(color,loch,farEffect);
+      #endif
       float coastBand=smoothstep(.08,.44,V.y)*(1.-smoothstep(18.,115.,range));
       float wv=fnoise(p*.28+t*.065);
       color=mix(color,color*vec3(.81,.929,.947)+vec3(.009,.024,.013)*wv,coastBand);
+      #ifdef SEAL_WAKE
+        color=mix(color,vec3(.062,.159,.166),.27*hullShade);
+      #endif
       color*=1.-.379*hullShade;
 
       vec3 sun=normalize(mix(vec3(.84,.64,-.73),vec3(solarDir.x,seaSunHeight,solarDir.y),lightMix));
@@ -273,7 +363,68 @@ function createSiteWater(U,waterY,{d,ground}){
         foam=frothMix(p,t,foam,swash,waterStyle.z*.75,chop.z+fine.z);
         color=mix(color,grade(vec3(.833,.924,.932)*mix(.77,1.,lit),range,wpSea.y),foam);
       }
-      gl_FragColor=vec4(max(vec3(0.),color),1.);
+      #ifdef INLET
+        float dusk=smoothstep(.017,.655,night);
+        if(dusk>.0){
+          // Mirror the lights in bearing rather than repeating the vertical
+          // facades on a flat surface. Modulate the path with driven waves.
+          vec2 delta=wpSea.xz-cameraPosition.xz;
+          float angleX=delta.x/max(2.,delta.y);
+          float chisel=N(vec2(angleX*88.,delta.y*.28+.68*t));
+          float wavelets=N(vec2(angleX*480.+.81*chisel,delta.y*.93+t));
+          float u=angleX+.005*(chisel+wavelets-1.);
+          vec3 glimmer=vec3(.057,.079,.114)+mirror*vec3(.215,.227,.241);
+          float lamps=N(vec2(floor(u*252.)+.5,77.));
+          float wash=.16+.91*pow(lamps,2.3);
+          float rippleLight=.27+.86*wavelets+.28*chisel;
+          float farShore=smoothstep(1290.,2230.,wpSea.z);
+          glimmer+=vec3(.61,.387,.153)*wash*rippleLight*(.18+.69*farShore);
+          for(int k=0;k<2;k++){
+            float v=k==0?.302:.682;
+            vec2 base=vec2(356.-937.*v,1214.+874.*v)-cameraPosition.xz;
+            float q=abs(u-base.x/base.y);
+            float rangeLight=base.y-delta.y;
+            float streak=(.59*exp(-284.*q)+.29*exp(-52.*q))*exp(-abs(rangeLight-82.)*.009);
+            glimmer+=vec3(.648,.873,1.)*streak*rippleLight;
+          }
+          color=mix(color,glimmer,dusk*step(.1,delta.y)*(1.-.41*haze));
+        }
+      #endif
+      #ifdef BEACH
+        // Wave-broken light paths from the active shells towards the viewer.
+        if(night>.22){
+          vec2 ray=normalize(p-cameraPosition.xz);
+          vec2 lightUV=vec2(length(p-cameraPosition.xz),atan(ray.y,ray.x));
+          float crests=N(vec2(lightUV.x*2.35-t*1.16,lightUV.y*87.));
+          float wave=.13+.84*smoothstep(.36,.82,crests);
+          float shine=smoothstep(.54,.9,N(vec2(lightUV.x*3.9+t,lightUV.y*195.)));
+          float reach=1.-smoothstep(231.,448.,range);
+          float bearing=N(vec2(floor(lightUV.y*143.)+.5,7.));
+          color+=vec3(.856,.479,.187)*(.07+.12*shine)*pow(bearing,3.);
+          color+=vec3(.057,.081,.146)*(.21+.63*crests);
+          for(int i=0;i<6;i++){
+            vec4 shell=bayGlow[i];
+            vec2 aim=normalize(vec2(-190.,shell.w)-cameraPosition.xz);
+            float gap=length(aim-ray)+.079*(gust-.5)+.037*(crests-.5);
+            float ribbon=exp(-20.*abs(gap))+.31*exp(-6.8*abs(gap));
+            color+=shell.rgb*(wave+shine*.49)*ribbon*1.42*reach*(1.-haze*.8);
+          }
+        }
+      #endif
+      float alpha=1.;
+      #ifdef CLEAR_LAKE
+        // The surveyed bed and shore stones remain visible at the waterline.
+        // Fade to the opaque mineral colour well before the DEM lake flat.
+        float nearBank=1.-smoothstep(.13,4.85,shore);
+        float edgeGlass=1.-smoothstep(.014,.265,bed+.056*(wv-.5));
+        alpha-=nearBank*edgeGlass*(1.-smoothstep(38.,81.,range))*(.988-.29*fresnel)*(1.-ice);
+        #ifdef ALOUETTE
+          color+=vec3(.03,.044,.058)*nearBank*(.54+.41*wv)*(1.-night);
+        #else
+          color+=vec3(.068,.121,.118)*nearBank*(.54+.41*wv)*(1.-night);
+        #endif
+      #endif
+      gl_FragColor=vec4(max(vec3(0.),color),alpha);
     }`
   });
   const water=new T.Mesh(geometry,material);
@@ -286,6 +437,9 @@ function createSiteWater(U,waterY,{d,ground}){
       const t=.084*st.t,vx=48*cos(t),vz=12*sin(t),speed=Math.hypot(vx,vz);
       transit.set(x,z,vx/speed,vz/speed);
       plume.set(3.6,1.27,mix(.21,.98,speed/48),-.5*576/pow(speed,3));
+    }else if(id==='golden'){
+      const a=moving.rotation.y;
+      transit.set(x,z,sin(a),cos(a));plume.set(2.37,.455,.34,-1/56);
     }else if(id==='cove'){
       const th=.16*st.eventTime;
       material.uniforms.paddleTime.value=st.eventTime;

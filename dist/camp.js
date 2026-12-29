@@ -29,28 +29,8 @@ async function upgradeCamp(ctx) {
         // Summit dry-stone hiker cairn beside the viewpoint.
         const [cx, cy, cz] = pos(L, 1.85);
         solids.addGeometry(pano.summit_cairn, cx, cy - .08, cz, R(0, TAU), 1.05, 1.05, 1.05);
-        // Fractured volcanic/granite outcrops along the cliff brow & trail crest (zero cubes!).
-        for (let i = 0; i < 42; i++) {
-          const s = R(0, L + 6), side = (i % 3 === 0 ? 1 : -1);
-          const off = side * (1.8 + R(0.6, 22.0) ** 1.25), [ox, , oz] = pos(s, off);
-          const gy = ground(ox, oz); if (!Number.isFinite(gy)) continue;
-          const sc = R(.68, 1.55);
-          solids.addGeometry(pano.ridge_outcrop, ox, gy - .32 * sc, oz, R(0, TAU), sc * R(1.05, 1.45), sc * R(.36, .62), sc * R(.95, 1.35));
-        }
-        // Natural half-buried angular scree clusters lining trail shoulders & rocky chutes.
-        for (let i = 0; i < 115; i++) {
-          const s = R(-2, L + 8), side = (R(0, 1) < .5 ? -1 : 1);
-          const off = side * (1.05 + 32 * R(0, 1) ** 1.55), [tx, , tz] = pos(s, off);
-          const gy = ground(tx, tz); if (!Number.isFinite(gy)) continue;
-          const sc = R(.58, 1.42);
-          solids.addGeometry(pano.talus_cluster, tx, gy - .14 * sc, tz, R(0, TAU), sc, sc * R(.55, .92), sc);
-        }
-        // Stepped volcanic crags framing the left cliff shoulder (SE/+X+Z side when facing SSW).
+        // Summit rocks and moraine use the common scan batch in range.js.
         const [ex, , ez] = pos(L, 3.2);
-        for (const [dx, dz, sx, sy, sz] of [[7, 13, 2.3, 1.35, 2.1], [11, 20, 2.8, 1.65, 2.4], [5, 24, 2.1, 1.15, 2.0], [16, 28, 3.1, 1.85, 2.7]]) {
-          const ox = ex + dx, oz = ez + dz, gy = ground(ox, oz);
-          if (Number.isFinite(gy)) solids.addGeometry(pano.ridge_outcrop, ox, gy - .45 * sy, oz, R(0, TAU), sx, sy, sz);
-        }
         // Wind-stunted krummholz mountain hemlocks in sheltered pockets & left cliff shoulder.
         if (firTree) for (let i = 0; i < 11; i++) {
           const [kx, , kz] = i < 4 ? [ex + 6 + i * 3.2, 0, ez + 12 + i * 4.5] : pos(R(L * .1, L * .85), (i % 2 ? 1 : -1) * R(7.5, 22));
@@ -61,11 +41,6 @@ async function upgradeCamp(ctx) {
     }
     const gy = (x, z) => ground(x, z);
     if (has('wedge')) {
-      const triY = (x, z) => {
-        const x0 = Math.floor(x / 30) * 30, z0 = Math.floor(z / 30) * 30, fx = (x - x0) / 30, fz = (z - z0) / 30;
-        const a = gy(x0, z0), b = gy(x0 + 30, z0), c = gy(x0, z0 + 30), e = gy(x0 + 30, z0 + 30);
-        return fx + fz <= 1 ? a + (b - a) * fx + (c - a) * fz : e + (c - e) * (1 - fx) + (b - e) * (1 - fz);
-      };
       const surf = (x, z) => gy(x,z);
       // Calm flat rocky shoreline bench overlooking turquoise Wedgemount Lake (S/+Z) & south glacier wall.
       const cx = -44, cz = 205, cy = surf(cx, cz);
@@ -73,34 +48,16 @@ async function upgradeCamp(ctx) {
       const view = () => ({ eye: [ex, ey, ez], at: [cx - 4.7, cy + .55, cz + 18] });
       if (rawBase) return { stage: () => 0, max: 0, view };
       const campM = await loadCampModels(T);
-      const pano = typeof loadPanoramaModels === 'function' ? await loadPanoramaModels(T) : null;
       const hx = cx - 5.8, hz = cz + 5.2, hy = surf(hx, hz), hRot = 2.30;
       const tx = cx + 0.9, tz = cz + 0.8, ty = surf(tx, tz);
       const sx = cx - 1.6, sz = cz + 1.8, sy = surf(sx, sz);
       const lx = cx - 3.6, lz = cz + 4.0, ly = surf(lx, lz);
-      // Timber alpine tent pad & stone skirt (sunk into bench so zero gaps show).
-      solids.box(tx, ty - .24, tz, 4.3, .72, 3.9, 0x625d56, 0);
-      solids.box(tx, ty + .11, tz, 4.1, .10, 3.7, 0x8a7962, 0);
-      for (const [a, b] of [[[-2.1, -1.9], [2.1, -1.9]], [[2.1, -1.9], [2.1, 1.9]], [[2.1, 1.9], [-2.1, 1.9]], [[-2.1, 1.9], [-2.1, -1.9]]])
-        logs.rod([tx + a[0], ty + .16, tz + a[1]], [tx + b[0], ty + .16, tz + b[1]], .09, 0x664e38, .09, 5);
-      // Flat granite cooking slab for alpine canister stove + pack beside tent.
+      // The hut and the pad are separate from the four interactive camp stages.
+      const windowAt=buildWedgemountShelter({decor,U,hx,hy,hz,hRot,tx,ty,tz});
       solids.box(sx, sy - .08, sz, 1.85, .36, 1.45, 0x666a70, .18);
       solids.addGeometry(alp.camp_pack, tx + 1.55, ty + .16, tz + .85, -.7, 1, 1, 1);
-      // BC Parks Wedgemount A-frame warming hut + warm loft window glow sprite.
-      solids.addGeometry(campM.wedge_hut, hx, hy, hz, hRot, 1, 1, 1);
-      const hutGlow = campGlow(T, new T.Color(2.4, 1.55, .68), 1.9);
-      hutGlow.position.set(hx + Math.sin(hRot) * 2.75, hy + 3.16, hz + Math.cos(hRot) * 2.75); decor.add(hutGlow);
-      // Crevassed glacier snout seated solidly at the far south lake shoreline.
-      for (const [gx, gz, rx, scx, scy, scz] of [[-48, 468, 2.9, 5.2, 4.1, 4.0], [-102, 492, 3.15, 4.8, 3.6, 3.6]])
-        solids.addGeometry(campM.glacier_snout, gx, d.water - 1.6, gz, rx, scx, scy, scz);
-      // Scattered angular moraine boulders around the rocky lakeshore bench.
-      for (let i = 0; i < 24; i++) {
-        const a = R(0, TAU), dist = R(5.4, 24), bx = cx + Math.cos(a) * dist, bz = cz + Math.sin(a) * dist;
-        if (Math.hypot(bx - ex, bz - ez) < 4 || Math.hypot(bx - hx, bz - hz) < 4.5 || Math.hypot(bx - tx, bz - tz) < 3.5) continue;
-        const by = surf(bx, bz), sc = R(.55, 1.45);
-        if (pano?.talus_cluster) solids.addGeometry(pano.talus_cluster, bx, by - .18 * sc, bz, R(0, TAU), sc, sc * R(.55, .9), sc);
-        else solids.box(bx, by - .05, bz, sc * .8, sc * .45, sc * .65, i % 2 ? 0x5c6066 : 0x70747a, R(0, TAU));
-      }
+      const hutGlow = campGlow(T, new T.Color(2.4, 1.55, .68), 1.77);
+      hutGlow.position.set(...windowAt);decor.add(hutGlow);
       // Stage groups (all marked noBake; lanternG is sibling of tentG so it never stretches!).
       const tentG = new T.Group(), lanternG = new T.Group(), fireG = new T.Group(), bagG = new T.Group(), dawnG = new T.Group();
       for (const g of [tentG, lanternG, fireG, bagG, dawnG]) { g.visible = false; g.userData.noBake = true; decor.add(g); }
@@ -116,7 +73,7 @@ async function upgradeCamp(ctx) {
       const sPool = campGroundGlow(T, new T.Color(1.35, .62, .22), 6.2); sPool.position.set(0, .03, 0); fireG.add(sPool);
       const bb = new Batch(); bb.box(0, .38, 0, 1.15, .76, .72, 0x4b555f, hRot); bb.box(0, .78, 0, 1.22, .08, .78, 0x67727d, hRot);
       bb.bake(bagG, mat(U, 'PLACE', true)); bagG.position.set(lx, ly, lz);
-      const alpineGlow = campGlow(T, new T.Color(2.1, .92, .48), 5.2); alpineGlow.position.set(cx - 1.8, cy + 3.2, cz + 2.8); dawnG.add(alpineGlow);
+      const alpineGlow = campGlow(T, new T.Color(.54, .29, .12), 2.1); alpineGlow.position.set(cx - 1.8, cy + 3.2, cz + 2.8); dawnG.add(alpineGlow);
       const dawnPool = campGroundGlow(T, new T.Color(1.05, .44, .24), 10.0); dawnPool.position.set(tx, ty + .22, tz); dawnG.add(dawnPool);
       for (const g of [tentG, lanternG, fireG, bagG, dawnG]) g.traverse(o => { o.userData.noBake = true; });
       let stage = 0, since = 0;
@@ -127,7 +84,7 @@ async function upgradeCamp(ctx) {
         sFlame.scale.y = .8 + .25 * Math.sin(t * 16) + .1 * Math.sin(t * 31);
         sGlow.material.opacity = .8 + .18 * Math.sin(t * 13);
         sPool.material.opacity = .76 + .16 * Math.sin(t * 11);
-        hutGlow.material.opacity = .75 + .08 * Math.sin(t * 4.5);
+        hutGlow.material.opacity = (.39 + .04 * Math.sin(t * 4.5)) * U.night.value;
       });
       function set(n, t = 0) {
         stage = n; since = t;
@@ -209,4 +166,96 @@ async function upgradeCamp(ctx) {
     }
     return { stage: () => stage, set: (n, t) => set(n, t), view, max: 4, spot: [cx, cz] };
   } finally { setSeed(saved); }
+}
+
+// Pointed-arch shelter and timber tent platform. Profile based on the
+// Wedgemount Lake trail photographs, with an illustrative entrance.
+function buildWedgemountShelter({decor,U,hx,hy,hz,hRot,tx,ty,tz}){
+ const wood=new Batch(),metal=new Batch(),dark=new Batch();
+ const P=(x,y,z)=>[hx+cos(hRot)*x+sin(hRot)*z,hy+y,hz+cos(hRot)*z-sin(hRot)*x];
+ const B=(m,x,y,z,w,h,d,c)=>m.box(...P(x,y,z),w,h,d,c,-hRot);
+ const pitch=.18;
+ for(let j=0;j<21;j++){
+   const z=tz+(j-10)*pitch,w=4.09+R(-.023,.034);
+   const col=shade(0x997c5a,R(.82,1.16));
+   wood.box(tx,ty+.115,z,w,.092,pitch-.007,col);
+   for(let k of [-1,1])for(let i of [-1,1]){
+      const x=tx+1.923*k;
+      metal.rod([x,ty+.158,z+i*.043],[x,ty+.164,z+i*.043],.01,0x52493f,.009,4)
+   }
+ }
+ for(let k of [-1,1]){
+   wood.box(tx+2.061*k,ty-.011,tz,.113,.402,3.97,0x725038);
+   wood.box(tx,ty-.02,tz+1.92*k,4.16,.382,.123,0x5b4736);
+   for(let i of [-1,1]){
+     const x=tx+k*1.967,z=tz+i*1.80;
+     metal.box(x,ty+.166,z,.137,.008,.081,0x99958a);
+     for(let j=0;j<9;j++){
+       const peg=n=>[x+.037*cos(n*PI/9),ty+.169+.043*sin(n*PI/9),z];
+       metal.rod(peg(j),peg(j+1),.007,0x9f9889,.007,4)
+     }
+   }
+ }
+ dark.box(tx,ty-.39,tz,4.06,.79,3.78,0x423328);
+ B(dark,0,-.62,0,4.48,1.78,4.93,0x635853);
+ // Two arched skins. Slight changes in colour across folded panels,
+ // continuous slab below, ridge cap, overhang and metal flashing.
+ const curve=(s,t,z,r=0)=>P(s*(2.395*(1-pow(1-t,1.84))+r),4.85-t*4.78+r*.66,z);
+ for(const s of [-1,1]){
+   for(let j=0;j<24;j++){
+     const u=j/24,t=(j+1)/24;
+     for(let i=0;i<9;i++){
+       let z=-2.76+i*.64,end=z+.64;
+       const tone=blend(0x363944,0x777879,u*u);
+       const f=shade(tone,.99+.042*sin(i*7.33+j*.11));
+       metal.quad(curve(s,u,z),curve(s,t,z),curve(s,t,end),curve(s,u,end),f);
+       metal.rod(curve(s,u,z,.014),curve(s,t,z,.014),.015,0x90908d,.015,4);
+     }
+     for(let f of [-1,1]){
+       const edge=f>0?3.014:-2.77;
+       wood.quad(curve(s,u,2.47*f,-.071),curve(s,t,2.47*f,-.071),
+                 curve(s,t,edge,-.071),curve(s,u,edge,-.071),0x442f27);
+       metal.quad(curve(s,u,edge,-.09),curve(s,t,edge,-.09),curve(s,t,edge,.018),
+                  curve(s,u,edge,.018),0x8e8c84);
+       metal.rod(curve(s,u,edge,.018),curve(s,t,edge,.018),.026,0xbebeb5,.026,4);
+     }
+   }
+   // Fit each vertical cedar board to the barrel.
+   const profile=x=>.066+4.775*pow(max(.0,1-abs(x)/2.395),1/1.84);
+   for(let j=0;j<16;j++){
+     let a=s*j*.149,b=a+s*.149,h1=profile(a)-.08,h2=profile(b)-.08;
+     for(let q of [1,-1]){
+       let f=q*2.478;
+       wood.quad(P(a,.061,f),P(b,.061,f),P(b,h2,f),P(a,h1,f),shade(0x874b32,R(.87,1.11)));
+       if(j%4===0)B(wood,a,(h1+.068)/2,f+q*.016,.045,h1-.072,.029,0x5d3828);
+     }
+   }
+ }
+ metal.rod(P(0,4.87,-2.82),P(0,4.87,3.056),.086,0xa5a8a0,.083,8,true);
+ // Recessed front door, iron latch, threshold and a small split sash.
+ B(wood,0,1.34,2.51,1.19,2.13,.092,0x412f24);
+ for(let i=0;i<6;i++)B(wood,(i-2.5)*.161,1.319,2.566,.156,1.98,.053,shade(0x976347,R(.86,1.09)));
+ B(wood,0,2.42,2.606,1.29,.113,.23,0x744730);
+ for(let y of [.58,1.17,2.061]){
+   B(metal,-.41,y,2.605,.272,.057,.021,0x282b28);
+   B(metal,-.531,y,2.62,.04,.13,.039,0x3a3f3d)
+ }
+ B(metal,.381,1.26,2.611,.074,.231,.046,0x2a3331);
+ B(metal,.344,1.291,2.673,.164,.032,.046,0xa09386);
+ for(let i=0;i<3;i++)B(wood,0,.21-i*.125,2.68+i*.28,1.62,.143,.295,shade(0x81654f,1-i*.12));
+ for(let s of [-1,1]){
+   B(wood,s*.52,3.29,2.565,.086,.94,.16,0x593421);
+   B(wood,0,3.29+s*.437,2.57,1.14,.09,.18,0x663b24);
+   B(metal,s*.249,3.29,2.532,.446,.754,.039,0x375065);
+   metal.quad(P(.017*s,3.63,2.557),P(.473*s,3.63,2.557),P(.472*s,3.37,2.557),P(.018*s,3.22,2.557),0x628395);
+ }
+ B(wood,0,3.28,2.576,.038,.792,.053,0x5e4335);
+ B(wood,0,3.75,2.643,1.21,.079,.364,0x70442e);
+ B(wood,0,2.79,2.631,1.25,.066,.363,0x9d765a);
+ B(wood,1.21,1.91,2.537,.62,.412,.054,0x322d26);
+ B(metal,1.21,1.91,2.568,.54,.347,.02,0xd8c5a1);
+ for(let i=0;i<5;i++)B(metal,1.21,1.999-i*.047,2.581,i===0?.39:.293,i===0?.03:.014,.005,0x544a39);
+ wood.bake(decor,mat(U,'CEDAR',true));
+ metal.bake(decor,mat(U,'HARDWARE',true));dark.bake(decor,mat(U,'PLACE',true));
+ return P(0,3.29,2.694)
 }

@@ -137,7 +137,7 @@ html[lang=zh-CN] .brand div{font:700 23px/1.12 "Microsoft YaHei",sans-serif;lett
 html[lang=zh-CN] .brand span{font:600 11px/1.2 "Microsoft YaHei",sans-serif;letter-spacing:6px;margin:4px 0 0 1px}
 html[lang=en] #dialogBody .control button{padding-left:8px;padding-right:8px}
 html[lang=en] #sceneTitle{font-family:Georgia,"Times New Roman",serif;letter-spacing:-.035em}
-#panel.dest{--side:clamp(310px,29vw,390px);width:min(95vw,calc(76dvh + var(--side)),1150px);height:min(92dvh,932px);padding:0;max-height:none;overflow:hidden;border-radius:24px;touch-action:auto;}
+#panel.dest{--side:clamp(310px,29vw,390px);width:min(95vw,calc(76dvh + var(--side) - 29px),1150px);height:min(92dvh,932px);padding:0;max-height:none;overflow:hidden;border-radius:24px;touch-action:auto;}
 #panel.dest .dialogTop{position:relative;top:auto;display:flex;align-items:center;height:56px;padding:0 15px 0 22px;letter-spacing:.01em;font-size:20px;color:#153f3d;background:#f7f6ef;border-bottom:1px solid #b3c8bc80}
 #panel.dest #dialogBody{height:calc(100% - 56px);width:100%}
 .atlasShell{display:grid;grid-template-columns:minmax(0,1fr) var(--side);height:100%;min-height:0;width:100%}
@@ -210,7 +210,7 @@ html[lang=en] #sceneTitle{font-family:Georgia,"Times New Roman",serif;letter-spa
  #mapFoot{font-size:10px;padding:15px 8px 6px}
 }
 @media(max-height:550px) and (orientation:landscape){
- #panel.dest{width:min(97vw,calc(80dvh + 301px));height:96dvh;--side:284px;border-radius:14px}
+ #panel.dest{width:min(97vw,calc(79dvh + 251px));height:96dvh;--side:284px;border-radius:14px}
  #panel.dest .dialogTop{height:42px;padding:0 8px 0 14px;font-size:16px}
  #panel.dest #dialogBody{height:calc(100% - 42px)}
  #directory .mapHeading{padding:9px 10px}

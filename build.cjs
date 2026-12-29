@@ -1,14 +1,86 @@
-const fs=require('node:fs');
-const read=n=>fs.readFileSync("dist/"+n,"utf8"), media=(n,m)=>'data:'+m+';base64,'+fs.readFileSync('dist/'+n).toString('base64'), msrc=(text)=>'data:text/javascript;base64,'+Buffer.from(text).toString('base64');
-const core=media('vendor/three.core.min.js','text/javascript');
-const lib=msrc(read('vendor/three.module.min.js').replaceAll('./three.core.min.js','three-core'));
-const mdl=k=>read(`models-${k}.js`).replaceAll('_cached',`_cached_${k}`);
-const imports={imports:{'three-core':core,'three':lib,'trail-engine':msrc(read('places.js')+'\n'+mdl('market')+'\n'+mdl('marine')+'\n'+mdl('overlook')+'\n'+mdl('alpine')+'\n'+mdl('panorama')+'\n'+mdl('gorge')+'\n'+mdl('sea2sky')+'\n'+mdl('camps')+'\n'+mdl('urban')+'\n'+read('geo-panorama.js').replaceAll('_cached','_cached_geoPano')+'\n'+read('geo-new.js').replaceAll('_cache','_cache_geoNew')+'\n'+read('upgrade-marine.js')+'\n'+read('upgrade-overlook.js')+'\n'+read('upgrade-alpine.js')+'\n'+read('upgrade-gorge.js')+'\n'+read('upgrade-sea2sky.js')+'\n'+read('upgrade-urban.js')+'\n'+read('fireworks.js')+'\n'+read('camp.js')+'\n'+read('visit.js')+'\n'+read('forest.js')+'\n'+read('coastal.js')+'\n'+read('tidal.js')+'\n'+read('watershed.js')+'\n'+read('habitat.js')+'\n'+read('surfaces.js')+'\n'+read('landmarks.js')+'\n'+read('narrows.js')+'\n'+read('scene.js').replace('./vendor/three.module.min.js','three').replace("import survey from './survey.js';",()=>read('survey.js').replace("export default ","const survey=")))}};
-const thumbs=fs.existsSync('thumbs.json')?fs.readFileSync('thumbs.json','utf8'):'[]';
-const logic=read("soundscape.js").replace('export function createSoundscape','function createSoundscape')+"\n"+read("main.js").replace("import {createSoundscape} from './soundscape.js';","").replace("window.VIEW_THUMBS||[]",()=>thumbs).replace("./scene.js","trail-engine");
-const assets={region:media('region.webp','image/webp'),metro:media('metro.webp','image/webp'),bg:media('bg.webp','image/webp'),tiles:media('tiles.webp','image/webp')};
-const html=read('index.html').replace('<link rel="stylesheet" href="./style.css">',()=>'<style>'+read('style.css')+'</style>').replace('<script type="module" src="./main.js"></script>',()=>'<script type="importmap">'+JSON.stringify(imports)+'</script>\n<script type="module">\nconst localAssets='+JSON.stringify(assets)+';\n'+logic.replace('./vendor/LICENSE',media('vendor/LICENSE','text/plain'))+'\n</script>\n<!--\n'+read('vendor/LICENSE')+'\n-->');
+// Bundle an entirely offline game with Node's standard library.
+const fs = require('node:fs');
+const zlib = require('node:zlib');
+const read = name => fs.readFileSync('dist/'+name, 'utf8');
+const media = (name,mime) => 'data:'+mime+';base64,'+fs.readFileSync('dist/'+name).toString('base64');
+const webp = name => media(name+'.webp','image/webp');
+const models = ['market','marine','overlook','alpine','panorama','gorge','sea2sky','camps','urban'];
+const layers = [
+ 'city-scan','city','indian-arm','inlet','alouette','golden','outcrops','lake-peaks','range',
+ 'upgrade-marine','upgrade-overlook','upgrade-alpine','upgrade-gorge','upgrade-sea2sky','upgrade-urban',
+ 'fireworks','camp','waterfront-life','harbour-heads','harbour-people','market-visitors',
+ 'harbour-shrimp','harbour-gulls','wharf-gelato','harbour-seal','dungeness','whiterock','steveston',
+ 'visit','forest','coastal','tidal','watershed','habitat','surfaces','landmarks','narrows'
+];
+const engine = [
+ read('places.js'),
+ ...models.map(name => read('models-'+name+'.js').replaceAll('_cached','_cached_'+name)),
+ read('geo-panorama.js').replaceAll('_cached','_cached_geoPano'),
+ read('geo-new.js').replaceAll('_cache','_cache_geoNew'),
+ ...layers.map(name => read(name+'.js')),
+ read('scene.js').replace("import survey from './survey.js';",()=>read('survey.js').replace('export default ','const survey='))
+].join('\n');
+const thumbs = fs.existsSync('thumbs.json') ? fs.readFileSync('thumbs.json','utf8') : '[]';
+const assets = {
+ region:webp('region'),metro:webp('metro'),bg:webp('bg'),tiles:webp('tiles'),
+ atmosphere:webp('pacific-sky'),outcrop:webp('coast-range'),
+ landcover:Object.fromEntries(['panorama','chief','wedge','porteau','joffre','cove','golden'].map(k=>[k,webp('terrain-'+k)]))
+};
+
+// A multi-megabyte data URL used as a module specifier is repeated in
+// diagnostic stacks and source metadata. Use short, temporary object URLs
+// instead. The terrain decoder already requires DecompressionStream.
+const pack = (id,source) => '<script type="application/octet-stream" id="'+id+'">'+
+  zlib.deflateSync(source,{level:9}).toString('base64')+'</script>';
+async function loadTrailEngine(){
+ const urls=[];
+ async function openModule(id,dependency,url){
+   const tag=document.getElementById(id);
+   const bytes=atob(tag.textContent);
+   tag.remove();
+   const data=new Uint8Array(bytes.length);
+   for(let i=0;i<bytes.length;i++)data[i]=bytes.charCodeAt(i);
+   const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate'));
+   const source=await new Response(stream).text();
+   const code=dependency?source.replaceAll(dependency,url):source;
+   const link=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+   urls.push(link);
+   return link;
+ }
+ try{
+   const core=await openModule('trail-core');
+   const lib=await openModule('trail-three','./three.core.min.js',core);
+   const main=await openModule('trail-engine','./vendor/three.module.min.js',lib);
+   return await import(main);
+ }catch(error){
+   document.querySelector('#loading span').textContent='Unable to start Vancouver Trails. Open in a recent version of Chrome or Edge.';
+   throw error;
+ }finally{
+   for(const link of urls)URL.revokeObjectURL(link);
+ }
+}
+
+const logic=[
+ loadTrailEngine.toString(),
+ 'const {makeViewer,places,clamp,surveyAt}=await loadTrailEngine();',
+ 'const localAssets='+JSON.stringify(assets)+';',
+ read('soundscape.js'),
+ read('main.js')
+   .replace("import {createSoundscape} from './soundscape.js';",'')
+   .replace("import {makeViewer,places,clamp,surveyAt} from './scene.js';",'')
+   .replace('window.VIEW_THUMBS||[]',()=>thumbs)
+   .replace('./vendor/LICENSE',media('vendor/LICENSE','text/plain'))
+].join('\n');
+const body=[
+ pack('trail-core',read('vendor/three.core.min.js')),
+ pack('trail-three',read('vendor/three.module.min.js')),
+ pack('trail-engine',engine),
+ '<script type="module">\n'+logic.replace(/<\/script/gi,'<\\/script')+'\n</script>',
+ '<!--\n'+read('vendor/LICENSE')+'\n-->'
+].join('\n');
+const html=read('index.html')
+ .replace('<link rel="stylesheet" href="./style.css">',()=>'<style>'+read('style.css')+'</style>')
+ .replace('<script type="module" src="./main.js"></script>',()=>body);
 const target=process.argv[2]||'Vancouver-Explorer.html';
-fs.writeFileSync(target,html);console.log('offline bytes',fs.statSync(target).size);
-const common=['index.html','main.js','scene.js','style.css','vendor/three.module.min.js','vendor/three.core.min.js'].map(n=>fs.statSync('dist/'+n).size).reduce((a,b)=>a+b);
-console.log('survey bytes',fs.statSync('dist/survey.js').size);
+fs.writeFileSync(target,html);
+console.log('offline bytes',fs.statSync(target).size);
