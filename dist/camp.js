@@ -66,11 +66,11 @@ async function upgradeCamp(ctx) {
         const a = gy(x0, z0), b = gy(x0 + 30, z0), c = gy(x0, z0 + 30), e = gy(x0 + 30, z0 + 30);
         return fx + fz <= 1 ? a + (b - a) * fx + (c - a) * fz : e + (c - e) * (1 - fx) + (b - e) * (1 - fz);
       };
-      const surf = (x, z) => Math.max(gy(x, z), triY(x, z));
+      const surf = (x, z) => gy(x,z);
       // Calm flat rocky shoreline bench overlooking turquoise Wedgemount Lake (S/+Z) & south glacier wall.
-      const cx = -90, cz = 210, cy = surf(cx, cz);
-      const ex = cx + 6.5, ez = cz - 9.2, ey = Math.max(surf(ex, ez) + 2.4, cy + 4.3);
-      const view = () => ({ eye: [ex, ey, ez], at: [cx - 1.5, cy + 1.5, cz + 46] });
+      const cx = -44, cz = 205, cy = surf(cx, cz);
+      const ex = cx + 5, ez = cz - 8.5, ey = Math.max(surf(ex, ez) + 2.4, cy + 4.3);
+      const view = () => ({ eye: [ex, ey, ez], at: [cx - 4.7, cy + .55, cz + 18] });
       if (rawBase) return { stage: () => 0, max: 0, view };
       const campM = await loadCampModels(T);
       const pano = typeof loadPanoramaModels === 'function' ? await loadPanoramaModels(T) : null;

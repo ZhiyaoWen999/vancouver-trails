@@ -66,20 +66,7 @@ function upgradeUrbanStanley({ world, U, sea, mat, Batch, T, urbanModels, routeP
     }
     world.add(_makeGlowPoints(T, U, pos, col, sizes, 0.0, 0.08));
   }
-  // 2) Two Mobi bike-share docks along the Stanley Park seawall walk
-  if (urbanModels.mobi_dock && routePoint && track) {
-    for (const [s, dx] of [[3, -2.5], [15, -2.6]]) {
-      const p = routePoint(track(s), dx);
-      const p0 = routePoint(track(Math.max(0, s - 2)), dx);
-      const p1 = routePoint(track(s + 2), dx);
-      const tang = Math.atan2(p1[0] - p0[0], -(p1[2] - p0[2]));
-      const dock = new T.Mesh(urbanModels.mobi_dock, objMat);
-      dock.position.set(p[0], p[1], p[2]);
-      dock.rotation.y = Math.PI * 0.5 - tang;
-      dock.userData.noBake = true;
-      world.add(dock);
-    }
-  }
+  // The seawall bike docks are built with the benches in detailBank().
 }
 async function upgradeUrbanMarket({ decor, U, waterY, solids, animations, T, mat, Batch, getSeed, setSeed }) {
   if (_urbanOff() || typeof loadUrbanModels !== 'function') return;
@@ -268,3 +255,4 @@ function createBikeOverlay(T, U, mat, urbanModels) {
     }
   };
 }
+

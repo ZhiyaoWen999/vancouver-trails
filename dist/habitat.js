@@ -357,6 +357,8 @@ function plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,wat
             c=mix(c,vec3(.66,.71,.62),ice*.86);
           #endif
           c=mix(c,c*vec3(.76,.777,.828),smoothstep(105.,420.,d));
+          float leafY=dot(c,vec3(.225,.665,.11));
+          c=mix(c,vec3(leafY)*vec3(1.05,1.,.965),.145)+vec3(.031,.024,.002)*openSky*(1.-night);
           gl_FragColor=vec4(grade(c,d,wp.y),1.);
         }`
     })

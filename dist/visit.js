@@ -1,3 +1,157 @@
+// All distances are metres. Keep the decorative layer on its own random sequence.
+function enrichSite({d,decor,U,pos,basePath,width,head,L,ground,waterY,spanStart,spanEnd,camp,roadDistance}){
+ const saved=seed;seed=12833;for(const c of d.id)seed=31*seed+c.charCodeAt(0);
+ const is=(...ids)=>ids.includes(d.id),alloy=new Batch(),cedar=new Batch(),herb=new Batch(),rock=new Batch(),chips=new Batch();
+ const gray=0x536469,iron=0x27373a,cream=0xdcd3b6,steel=0x939d9b;
+ const g=(x,z)=>{const k=d.coarse?2:1,i=Math.floor(x/k)*k,j=Math.floor(z/k)*k,u=(x-i)/k,t=(z-j)/k;
+ const b=ground(i+k,j),c=ground(i,j+k);
+ return u+t<=1?ground(i,j)*(1-u-t)+b*u+c*t:ground(i+k,j+k)*(u+t-1)+b*(1-t)+c*(1-u)};
+ const delta=([x,y,z],u,v,w)=>[x+u,y+v,z+w];
+ const pole=(p,a,b,r,c,n=9)=>alloy.rod(delta(p,0,a,0),delta(p,0,b,0),r,c,r,n,true);
+ const circle=(batch,P,r,h,c,tube,n=24)=>{const pt=j=>P(cos(j*TAU/n)*r,h,sin(j*TAU/n)*r);for(let k=0;k<n;k++)batch.rod(pt(k),pt(k+1),tube,c,tube,6)};
+ const bolts=(p,h=.012)=>pole(p,0,h,.016,steel,6);
+ const board=is('lynn','market'),ridge=is('wedge','panorama','chief'),meadow=is('grouse','lake','joffre'),paved=is('bay','cypress');
+ function sprig(x,y,z,h,tint,wild){
+  const size=h*R(.63,1.21),tip=shade(tint,1.32),b=[x,y-.038,z];
+  for(let k=0;k<7;k++){
+   const a=k*2.399+x*.7,w=R(.022,.061)*h,u=cos(a),v=sin(a),r=size*R(.3,.91),up=size*R(.44,1.21);
+   const Q=(s,j)=>[x+u*r*s*s+v*w*j,y-.035+up*s*(1.64-.81*s),z+v*r*s*s-u*w*j];
+   herb.quad(Q(0,-1),Q(0,1),Q(.56,.79),Q(.56,-.79),shade(tint,.36),tint);
+   herb.tri(Q(.56,-.79),Q(.56,.79),Q(1,0),tint,tint,tip);
+  }
+  if(wild){
+   const top=[x+h*.07,y+h*1.29,z+h*.025],color=pick([0xffdc81,0xd2b4ed,0xfff6df,0xc6b0e5]);
+   herb.rod(b,top,.004,0x617130,.002,3);
+   for(let i=0;i<6;i++){let a=i*TAU/6;const p=(r,t)=>delta(top,r*cos(a+t),r*.35,r*sin(a+t));herb.tri(top,p(.046,-.4),p(.046,.4),0xf6be46,color,color)}
+  }
+ }
+ function fern(x,y,z,h){
+  for(let j=0;j<6;j++){
+   let a=TAU*j/6+R(-.25,.25),u=cos(a),v=sin(a),r=h*R(.53,1.14),col=pick([0x65853b,0x628144,0x90a448,0x527843]);
+   const f=(s,w=0)=>[x+u*s*r+w*v*r,y-.04+r*(1.55*s-1.09*s*s+.23*abs(w)),z+v*r*s-w*u*r];
+   for(let i=0;i<10;i++){
+    let s=i*.1;herb.quad(f(s,-.006),f(s,.006),f(s+.1,.005),f(s+.1,-.005),shade(col,.6+s*.7));
+    if(i>0)for(let sign of [-1,1])herb.tri(f(s),f(s+.08),f(s+.13,.143*sign*pow(1-s,.55)),shade(col,.54+s*.48),col,shade(col,1.28));
+   }
+  }
+ }
+ function scatter(x,y,z,r,c){
+   const h=r*R(.27,.73),a=R(0,TAU),p=[x,y+h,z],n=5;
+   const q=(j,k)=>{let u=a+j*TAU/n;return [x+(k?.81:1)*r*cos(u),y+(k?h*.42:-h-.025),z+(k?.58:.8)*r*sin(u)]};
+   for(let j=0;j<n;j++){chips.tri(p,q(j,1),q(j+1,1),shade(c,1.21),c,shade(c,.78));chips.quad(q(j,0),q(j+1,0),q(j+1,1),q(j,1),shade(c,.43),c)}
+ }
+ if(board){
+   const dock=is('market');
+   for(let s=.1;s<L-.66;s+=.5){
+    for(let sign of [-1,1]){
+     const w=width(s)-.18;
+     for(let shift of [0,.285])bolts(pos(s+shift,sign*w,.001),.007);
+    }
+    if(dock)cedar.rod(pos(s,-2.18,.008),pos(s,2.18,.008),.005,0x64402e,.005,4);
+   }
+   if(!dock)for(let j=spanStart;j<spanEnd-.5;j+=1.6)for(let side of [-1,1]){
+    const p=(s,h,o=0)=>pos(s,side*(.77+o),h),top=s=>1.27+3.4*pow(2*(s-spanStart)/(spanEnd-spanStart)-1,2);
+    for(let k of [-.062,.062]){
+     alloy.rod(p(j+k-.026,top(j+k-.026)),p(j+k+.026,top(j+k+.026)),.075,steel,.075,12,true);
+     alloy.rod(p(j+k,top(j+k)),p(j+k,top(j+k)-.154),.022,gray,.021,8,true)
+    }
+    for(let h of [.15,.93]){pole(p(j,0),h,h+.072,.061,0x7f8a80);alloy.rod(p(j,h+.032,-.04),p(j,h+.032,-.078),.019,0xb5bfae,.019,6,true)}
+    for(let j2=0;j2<6;j2++)alloy.rod(p(j+j2*.215,1.153,-.007),p(j+j2*.215+.015,1.153,-.007),.065,0x9b7048,.065,8);
+   }
+   if(dock)for(let s=5;s<L-2;s+=14){
+    const P=(u,h,w)=>pos(s+w,1.85+u,h);
+    pole(P(0,0,0),0,.49,.105,iron,12);pole(P(0,0,0),.46,.55,.149,gray,16);
+    for(let i=0;i<4;i++)circle(cedar,P,.124,.082+i*.039,0xb29359,.021,14);
+    for(let k=0;k<4;k++)circle(cedar,(u,h,w)=>P(u-.38,h,w+.45),.165+.034*k,.022,0xc4a371,.019,20);
+    for(let k=0;k<10;k++)cedar.rod(P(-k*.038,.14*(1-k*.1)+.021,k*.023),P(-(k+1)*.038,.14*(.9-k*.1)+.021,(k+1)*.023),.02,0xaa8755,.02,6);
+   }
+ }else{
+  for(let i=0;i<L*13;i++){
+   const s=R(.7,L-.65),side=rand()<.5?1:-1,w=width(s),f=R(0,1);
+   const off=side*(w+pow(f,1.6)*(ridge?5.6:3.5)+.025);
+   let [x,,z]=pos(s,off),y=g(x,z);
+   if(y<waterY+.09||!Number.isFinite(y)||roadDistance(x,z)<w*.94)continue;
+   if(is('wedge')&&Math.hypot(x+44,z-205)<10)continue;
+   const h=R(.18,.54)*(.44+.95*noise(x*.37,z*.38));
+   if(ridge){
+    let r=R(.052,.39)*(.65+.69*noise(z,x));
+    if(i%7===0)granite(rock,x,y-r*.18,z,r,r*R(.36,.83),r*.79,pick([0x706b60,0x706962,0x8b8983,0x6a6962]),false);
+    else scatter(x,y,z,r*.49,pick([0x7c766d,0x696760,0x908678]));
+    if(i%11===0&&!is('wedge'))sprig(x,y,z,h*.55,0x9e913e,false);
+   }else if(is('bay')){
+    if(f>.58&&noise(x*.45,z*.45)>.57)sprig(x,y,z,h*.63,0xb4a468,false);
+    if(i%5===0)scatter(x,y,z,R(.018,.067),0xb8a38b);
+   }else if(i%13===0&&!meadow&&!paved)fern(x,y,z,h*1.44);
+   else if(noise(x*.55,z*.55)>.37)sprig(x,y,z,h*(meadow?1:.83),pick([0x748337,0x628040,0x617939,0x7f893c,0x9c9a55]),meadow&&i%5===1);
+   else if(i%3===0)scatter(x,y,z,R(.035,.144),pick([0x686258,0x736e68,0x8c8375]));
+  }
+  for(let i=0;i<L*11;i++){
+    const s=R(1,L-1),u=rand()<.5?-1:1,a=R(0,TAU),r=R(.019,.077),w=u*width(s)*(.965-pow(rand(),3)*.38);
+    let [x,y,z]=basePath(s,w,.005);
+    if(!paved&&i%3!==1){scatter(x,y-.014,z,r*R(.36,1.34),pick([0x897967,0x917762,0x9f9276,0x645c52]));continue}
+    if(ridge||is('bay')&&i%5)continue;
+    let col=pick([0x996034,0xb48441,0x604321,0xe0a84d,0x765327]);
+    let p=(k,t)=>basePath(s+r*(k*cos(a)+t*sin(a)),w+r*(k*sin(a)-t*cos(a)),.009+abs(k)*.005);
+    for(let j of [-1,1])herb.quad(p(-1,0),p(0,.42*j),p(.83,0),p(0,0),shade(col,.58),col)
+  }
+ }
+ // Close-up fittings particular to each landscape.
+ if(is('cypress')){
+  for(let s=0;s<L-1;s+=1.6){
+   let P=(y,off=0)=>pos(s,-1.68+off,y);
+   pole(P(0),.015,.165,.093,gray);pole(P(0),.82,.892,.084,0x9d8355);
+   for(let h of [.09,.49,.86])alloy.rod(P(h,.045),P(h,.099),.017,steel,.018,6,true);
+   for(let h of [.2,.35,.65,.77])alloy.rod(P(h),pos(min(L,s+1.6),-1.68,h),.006,steel,.006,5);
+  }
+ }
+ if(is('grouse')){
+  for(let side of [-1,1])for(let i=0;i<=50;i++)cedar.box(-12.5+i*.5,1097.9,2+side*8.021,.049,8.53,.044,0x623c2c);
+  for(let s of [-1,1])for(let t of [-1,1]){const p=[12.62*s,1093.55,2+t*8.1];pole(p,-.2,8.86,.081,gray,10);for(let j=0;j<5;j++)pole(p,.64+j*1.73,.71+j*1.73,.096,steel)}
+ }
+ if(is('lake')){
+  for(const [x,z] of [[-53,-9],[-71,-35],[-47,-31]])for(let sign of [-1,1])for(let side of [-1,1]){
+   let u=x+sign*2.54,w=z+side*2.07,p=[u,g(u,w),w];
+   pole(p,-.08,.16,.025,steel);alloy.rod(delta(p,0,.12,0),[x+sign*.73,g(x,z)+1.36,z+side*.74],.009,0xdbb15e,.009,4)
+  }
+ }
+ if(is('light','cove','panorama','chief')){
+  for(const f of (is('light')?[.25,.58,.78]:is('panorama')?[.3,.7]:[.42,.8])){
+   let [x,,z]=pos(L*f,(is('cove','chief')?-1:1)*(width(L*f)+.5)),y=g(x,z);
+   if(y<waterY+.24)continue;
+   if(is('chief','panorama')){
+     let r=.275;
+     for(let k=0;k<5;k++){granite(rock,x+R(-.034,.034),y,z,r,r*.41,r*.74,pick([0x877864,0x847e73,0x746f62]));y+=r*.63;r*=.77}
+   }else{
+    cedar.rod([x,y-.22,z],[x,y+1.04,z],.07,0x764928,.067,8,true);
+    pole([x,y,z],.88,.962,.071,is('light')?0xc4512b:0x218078);pole([x,y,z],.962,.978,.071,cream);
+   }
+  }
+ }
+ if(is('porteau','wedge')&&camp?.spot){
+   const [x,z]=camp.spot;
+   for(let j=0;j<11;j++){
+    const a=TAU*j/11,xx=x+4.1+.39*cos(a),zz=z+2+.39*sin(a);
+    let y=g(xx,zz);if(y>waterY)granite(rock,xx,y,zz,.14,.102,.12,0x746d62);
+   }
+   const px=x+3,pz=z+1.8,y=g(px,pz);
+   for(let j=0;j<6;j++){
+    let a=y+.113+Math.floor(j/3)*.173,b=pz+(j%3)*.207;
+    cedar.rod([px-.43,a,b],[px+.43,a,b],.104,0x70492e,.097,9,true);
+    for(let k of [-1,1])cedar.rod([px+.431*k,a,b],[px+.435*k,a,b],.079,0xc5915b,.081,9,true)
+   }
+ }
+ if(is('wreck','joffre','bay','brandywine')){
+  for(let i=0;i<17;i++){
+   const s=R(2,L-1),w=pick([-1,1])*(width(s)+R(1.27,5.11)),p=pos(s,w),r=R(.047,.16),l=R(.62,1.89),end=pos(min(L,s+l),w+R(-.59,.59));
+   p[1]=g(p[0],p[2])+r*.43;end[1]=g(end[0],end[2])+r*.41;
+   if(min(p[1],end[1])<waterY+.1)continue;
+   cedar.rod(p,end,r,is('bay','joffre')?0xa3876b:0x513d2c,r*.83,9,true);
+   for(let k=0;k<3;k++){let m=R(.16,.82),q=p.map((n,i)=>mix(n,end[i],m));cedar.rod(q,delta(q,R(-.31,.34),r*R(1.4,2.73),R(-.14,.27)),r*.38,0x755641,r*.19,6,true)}
+  }
+ }
+ alloy.bake(decor,mat(U,'HARDWARE',true));cedar.bake(decor,mat(U,'CEDAR',true));herb.bake(decor,mat(U,'BOTANIC',true));rock.bake(decor,mat(U,'STONE',true));chips.bake(decor,mat(U,'GRAVEL',true));seed=saved;
+}
+
 
 // Additional scene data is decoded once per visit. Distances are in horizontal metres.
 // East is +X, north is -Z. The vertical coordinate in this module is the source height.
@@ -33,7 +187,13 @@ async function visit(d,U,gl){
  }
  const ground=(x,z)=>{
   const h=at(x,z);
-  if(Number.isFinite(h))return h;
+  if(Number.isFinite(h)){
+    if(has('wedge')){
+     const distToPad=Math.hypot((x+45)/1.42,z-206);
+     if(distToPad<11)return mix(at(-45,206),h,ease(5.38,11,distToPad));
+    }
+    return h;
+   }
   if(has('market')&&z> -38&&x>-123&&x<45)return 3.66;
   return waterY-2
  };
@@ -157,14 +317,14 @@ async function visit(d,U,gl){
    }
    return landscape.point([x,y,z],shade(color,shadeN))
  };
- const range=coarse?184:199,step=coarse?2:1;
+ const range=has("wedge")?240:coarse?184:199,step=coarse?2:1;
  let rowLen=range*2/step+1;
  function addGrid(x0,x1,z0,z1,k,far){
-   const stride=(x1-x0)/k+1;
+   const stride=Math.floor((x1-x0)/k)+1;
    for(let j=z0;j<=z1;j+=k)for(let i=x0;i<=x1;i+=k){
     const y=ground(i,j),ii=append(i,j,y,far);
     if(i===x0||j===z0)continue;
-    if(far&&!has('wedge')&&abs(i-k/2)<180&&abs(j-k/2)<180)continue;
+    if(far&&abs(i-k/2)<(has('wedge')?224:168)&&abs(j-k/2)<(has('wedge')?224:168))continue;
     const a=ii-stride-1,b=a+1,c=ii-1;
     if(max(y,landscape.vertices[a*3+1],landscape.vertices[b*3+1],landscape.vertices[c*3+1])>=waterY-.48)
       landscape.ix.push(a,c,b,c,ii,b)
@@ -174,7 +334,7 @@ async function visit(d,U,gl){
  addGrid(-range,range,-range,range,step,false);
  if(coarse){
    if(has('panorama')){
-     addGrid(-4200,4200,-6400,6400,32,true);
+     addGrid(-4224,4224,-6400,6400,32,true);
      const hz=await loadPanoramaHorizon();
      const hs=hz.sz,hst=hz.step,hh=(hs-1)/2,baseI=landscape.vertices.length/3;
      const sampleH=(px,pz)=>{
@@ -206,7 +366,7 @@ async function visit(d,U,gl){
      }
    }else if(one('porteau','brandywine','chief','wedge')){
      const hz=await loadNewHorizon(id);
-     const midR=2450;
+     const midR=2464;
      addGrid(-midR,midR,-midR,midR,32,true);
      if(hz){
        const hs=hz.sz,hst=hz.step,hh=(hs-1)/2,baseI=landscape.vertices.length/3;
@@ -310,7 +470,7 @@ async function visit(d,U,gl){
   if(has('porteau')&&(roadDistance(x,z)<11||x<14&&z> -40&&z<30))return false;
   if(has('brandywine')&&z>3&&z<134&&(Math.hypot(x-6,z-72)<56||(z<72&&Math.abs(x-6)<48)))return false;
   if(has('chief')&&(x<10&&Math.abs(z)<30||y<450))return false;
-  if(has('wedge')&&(y>1910||Math.hypot(x+90,z-210)<24))return false;
+  if(has('wedge')&&(y>1910||Math.hypot(x+44,z-205)<24))return false;
   if(has('wreck')&&(roadDistance(x,z)<7.5))return false;
   return true
  };
@@ -536,6 +696,7 @@ async function visit(d,U,gl){
 
  const habitat=plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,waterY,L,has,one,forest,glacier,town,alpine,outlierTrees});
  const releaseDetails=siteDetails({towers,lodges,sailboats,d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,forest,glacier,town,alpine,solids,logs,animations,moving,beacon,hold,capsule});
+ enrichSite({d,decor,U,pos,basePath,width,head,L,ground,waterY,spanStart,spanEnd,camp,roadDistance});
  boards.bake(decor,mat(U,'PLANKS',true));
  solids.bake(decor,mat(U,'PLACE',true));stone.bake(decor,mat(U,'STONE',true));logs.bake(decor,mat(U,'BARK',true));
  leaves.bake(decor,mat(U,'LEAVES',true));fronds.bake(decor,mat(U,'FOLIAGE',true));trail.bake(decor,mat(U,texName,true));
@@ -611,7 +772,7 @@ async function visit(d,U,gl){
   if(has('porteau'))steer(-1.57,.3+.6*ease(.55,1,u));
   if(has('brandywine'))steer(3.02,.35+.6*ease(.35,.95,u));
   if(has('chief'))steer(-2.1,.4+.58*ease(.3,.95,u));
-  if(has('wedge'))steer(2.55,.35+.6*ease(.35,.95,u));
+  if(has('wedge'))steer(2.77,.12+.82*ease(.57,.98,u));
   if(has('wreck'))steer(1.1,.25+.4*ease(.2,.8,u));
   return a
  }
@@ -620,7 +781,7 @@ async function visit(d,U,gl){
   const [x,y,z]=st.free||pos(s,st.side);
   let eye=v(x,y+1.67+st.pace,z),yaw=st.free?st.face:orient(s);
   let pitch=d.pitch+(has('cove')?-.25*ease(.61,1,u):0)+(has('lynn')?-.14*(1-ease(.1,.4,u))+.13*ease(.28,.82,u):0);
-  if(has('light'))pitch+=.22*ease(.3,.94,u);
+  if(has('wedge'))pitch-=.21*ease(.25,.77,u);if(has('light'))pitch+=.22*ease(.3,.94,u);
   if(has('bay'))pitch+=.138*ease(.69,.99,u);
   if(has('grouse'))pitch-=.14*ease(.7,1,u);
   if(has('lynn')&&s>spanStart&&s<spanEnd)eye.x+=.046*sin(st.t*2.18);

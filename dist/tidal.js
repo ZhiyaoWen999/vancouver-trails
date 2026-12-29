@@ -75,7 +75,7 @@ const littoralGLSL=`
     vec3 transparency=exp(-path*vec3(.84,.455,.379));
     vec3 refracted=mix(body,rock,transparency);
     refracted+=vec3(.118,.159,.132)*glow*(1.-haze)*(1.-night)*transparency;
-    return mix(body,refracted,strength);
+    return mix(body,refracted,strength*.45);
   }
   // Two staggered fields of small, independently timed raindrop impacts.
   vec2 drops(vec2 p,float t){
@@ -252,7 +252,7 @@ function tidalWater(U, y) {
 
         // Coloured transmission, with a darker contact band at the seawall.
         float shallows=clamp(.56*shoal+.27*nearField+.123*gust+.097*windZone+.074*(shelf-.5),0.,1.);
-        vec3 body=mix(vec3(.043,.211,.293),vec3(.098,.492,.469),shallows);
+        vec3 body=mix(vec3(.055,.181,.235),vec3(.112,.326,.298),shallows);
         body+=vec3(.05,.098,.097)*(.61*a.z+.36*b.z+.29*(gust-.5)+rise);
         float opticalDepth=max(.10,.32+.31*max(0.,depth)+.214*max(0.,wall)+.57*(shelf-.5));
         float nearShelf=shoal*(1.-smoothstep(22.,50.,d))*smoothstep(.096,.62,V.y);

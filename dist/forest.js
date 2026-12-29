@@ -210,7 +210,7 @@ export function stanleyForest(world,U,{T,Batch,GLSL,worldVert,tex,survey,outer,s
           vec3 ambient=mix(vec3(.54,.66,.78),vec3(1.38,1.22,1.0),lit);
           #ifdef SPRAY
             float fern=step(1.5,tile);
-            c*=.54+.76*cut.r;
+            c*=.51+.71*cut.r;c=mix(c,vec3(dot(c,vec3(.25,.62,.13))),.15);
             c*=ambient;
             c+=vec3(.134,.113,.027)*lit*coord.y*cut.r;
             c=mix(c,c*vec3(1.55,.9,.69),autumn*fern);

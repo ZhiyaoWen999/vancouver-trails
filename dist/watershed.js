@@ -235,7 +235,10 @@ function createSiteWater(U,waterY,{d,ground}){
         vec3 color=mix(grade(volume,range,wpSea.y),mirror,bounce);
         color+=vec3(.09,.151,.164)*(R.y-V.y)*(1.-.86*night);
       #endif
-      color*=1.-.331*hullShade;
+      float coastBand=smoothstep(.08,.44,V.y)*(1.-smoothstep(18.,115.,range));
+      float wv=fnoise(p*.28+t*.065);
+      color=mix(color,color*vec3(.81,.929,.947)+vec3(.009,.024,.013)*wv,coastBand);
+      color*=1.-.379*hullShade;
 
       vec3 sun=normalize(mix(vec3(.84,.64,-.73),vec3(solarDir.x,seaSunHeight,solarDir.y),lightMix));
       vec3 light=normalize(mix(sun,vec3(-solarDir.x,.48,solarDir.y),night));

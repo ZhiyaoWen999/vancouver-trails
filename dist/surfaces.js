@@ -37,7 +37,7 @@ function siteBake(gl,scene,U){
  const last=gl.getRenderTarget(),auto=gl.autoClear;
  const targets=[];
  function raster(scale,full){
-    const X=min(2048,Math.ceil(w*scale)),Y=min(2048,Math.ceil(h*scale));
+    const X=min(3072,gl.capabilities.maxTextureSize,Math.ceil(w*scale)),Y=min(3072,gl.capabilities.maxTextureSize,Math.ceil(h*scale));
     const dt=new T.DepthTexture(X,Y,T.UnsignedIntType);
     const rt=new T.WebGLRenderTarget(X,Y,{depthTexture:dt,format:T.RedFormat,generateMipmaps:false});
     targets.push(rt);gl.setRenderTarget(rt);gl.autoClear=false;gl.clear();
@@ -45,8 +45,8 @@ function siteBake(gl,scene,U){
     return dt;
  }
  try{
-   U.siteDirect.value=raster(13,true);shared.tilt.value.set(0,0);
-   U.siteContact.value=raster(11,false)
+   U.siteDirect.value=raster(21,true);shared.tilt.value.set(0,0);
+   U.siteContact.value=raster(16,false)
  }finally{
    gl.setRenderTarget(last);gl.autoClear=auto;
    opaque.overrideMaterial.dispose();leafy.overrideMaterial.dispose()
@@ -71,7 +71,7 @@ float siteSun(vec3 w){
  vec2 cell=uv/px-.5,base=(floor(cell)+.5)*px,t=fract(cell);
  vec4 h=vec4(texture2D(siteDirect,base).r,texture2D(siteDirect,base+vec2(px.x,0.)).r,
       texture2D(siteDirect,base+vec2(0.,px.y)).r,texture2D(siteDirect,base+px).r);
- vec4 m=smoothstep(vec4(.16),vec4(.36),150.-300.*h+siteMid.y-w.y);
+ vec4 m=smoothstep(vec4(.071),vec4(.183),150.-300.*h+siteMid.y-w.y);
  return 1.-mix(mix(m.x,m.y,t.x),mix(m.z,m.w,t.x),t.y)*amount;
 }
 float siteOcclusion(vec3 p,vec2 delta,vec2 slope,float r){
@@ -93,7 +93,7 @@ float siteAO(vec3 p,float d){
         +siteOcclusion(p,vec2(0.,1.),slope,.139)+siteOcclusion(p,vec2(0.,-1.),slope,.139);
  float l=siteOcclusion(p,vec2(.71,.71),slope,.43)+siteOcclusion(p,vec2(-.71,-.71),slope,.43)
         +siteOcclusion(p,vec2(.71,-.71),slope,.43)+siteOcclusion(p,vec2(-.71,.71),slope,.43);
- return 1.-a*(.102*s+.049*l);
+ return 1.-a*(.116*s+.068*l);
 }
 vec3 siteShade(vec3 p,float d,vec3 c){
  float lit=siteSun(p);
@@ -108,6 +108,9 @@ vec3 siteShade(vec3 p,float d,vec3 c){
 function siteSurface(U,type){
  const id=U.siteId.value;
  const defines={[type]:1};
+ if(id==='wreck')defines.BOXCARS=1;
+ if(id==='brandywine')defines.BASALT=1;
+ if(['chief','panorama','wedge'].includes(id))defines.SUMMIT=1;
  if(id==='joffre'||id==='lake'||id==='panorama'||id==='wedge')defines.GLACIAL=1;
  if(id==='grouse'||id==='cypress')defines.OVERLOOK=1;
  if(id==='market')defines.WHARF=1;
@@ -407,7 +410,124 @@ function siteSurface(U,type){
     color+=vec3(1.,.95,.86)*pow(nh,glass>.5?96.:28.)*(glass>.5?.32:.085)*direct*(1.-.75*haze)*(1.-night)
           +vec3(.45,.64,.78)*fres*(glass>.5?.13:.038)*(1.-night);
   #endif
-  if(d<175.)color=mix(siteShade(wp,d,color),color,smoothstep(83.,175.,d));
+    #if defined(PATH) || defined(EARTH) || defined(STONE) || defined(GRAVEL)
+  {
+    float closeK=1.-smoothstep(10.,48.,d);
+    vec2 grainUV=wp.xz+wp.y*vec2(.61,.37);
+    float coarseK=fnoise(grainUV*.83);
+    float grainK=(N(grainUV*138.)-.5)*.63+(N(grainUV*48.)-.5)*.37;
+    float slopeK=smoothstep(.36,.99,norm.y);
+    #ifdef PATH
+      float bed=fnoise(vec2(coord.x*2.42,coord.y*.61)+coarseK);
+      float wash=smoothstep(.39,.72,bed+.15*grainK);
+      float fringe=smoothstep(.52,1.,abs(coord.x)+.36*(coarseK-.49));
+      #if defined(BEACH)||defined(PAVED)
+        color*=vec3(.79,.84,.88)*(1.+.51*grainK);
+        color+=vec3(.064,.091,.109)*pow(1.-clamp(dot(normalize(cameraPosition-wp),norm),0.,1.),3.)*wash;
+      #else
+        vec3 colW=mix(vec3(.69,.61,.495),vec3(.39,.36,.29),wash);
+        #if defined(SUMMIT)
+          colW=mix(vec3(.45,.436,.428),vec3(.62,.573,.51),wash);
+          color=mix(color,colW*(.69+.5*coarseK+.25*grainK),.65);
+        #else
+          color=mix(color*vec3(.87,.915,.965),colW*.6,fringe*.39);
+        #endif
+        color*=1.+.41*grainK*closeK-.115*fringe;
+      #endif
+      color=mix(color,color*vec3(.53,.61,.66)+.058*vec3(.67,.88,1.)*slopeK,rain*wash*.9);
+      color=mix(color,vec3(.78,.84,.88)*(.86+.18*grainK+.12*coarseK),ice*(.44+.46*fringe));
+    #endif
+    #ifdef EARTH
+      #ifdef BEACH
+        vec2 surf=wp.xz*vec2(.94,1.31);
+        float wav=sin(surf.x*16.+3.4*surf.y+5.*fnoise(surf*.74));
+        float wetK=1.-smoothstep(.02,1.48,above+.26*coarseK);
+        color*=mix(vec3(1.),vec3(.685,.725,.75),wetK);
+        color*=.93+.07*wav*closeK+.28*grainK;
+      #endif
+      #if defined(HEADLAND)||defined(GLACIAL)||defined(GORGE)
+        vec3 seedPt=wp*vec3(.82,.72,.62);
+        float ridgeK=stoneNoise(seedPt,abs(norm)*abs(norm));
+        float quartz=smoothstep(.63,.74,ridgeK+.085*grainK);
+        float fault=abs(fract(wp.y*1.52+.18*wp.x-.214*wp.z+.38*ridgeK+.28*coarseK)-.5);
+        color*=1.+closeK*(grainK*.24+.14*quartz-.20*(1.-smoothstep(.0,.045+fwidth(fault),fault)));
+        #ifdef GLACIAL
+          color=mix(color,vec3(.36,.417,.445)*(.85+.4*ridgeK),smoothstep(70.,320.,d)*.23*(1.-ice));
+        #endif
+      #endif
+      #ifdef SUMMIT
+        color*=mix(vec3(.86,.91,.98),vec3(1.04,1.01,.958),coarseK);
+      #endif
+    #endif
+    #ifdef GRAVEL
+      color*=(.62+.41*direct+.18*norm.y+.28*grainK);
+      color=mix(color,vec3(.85,.886,.907),ice*.8*slopeK);
+    #endif
+  }
+  #endif
+  #if defined(PLANKS)||defined(BARK)||defined(CEDAR)
+  {
+    vec2 uvW=vec2(wp.x+wp.z,.74*wp.y+.13*wp.x);
+    #ifdef PLANKS
+     uvW=vec2(coord.x*4.,coord.y*.43+floor(wp.z*.11)*2.);
+     float inset=abs(fract(coord.y*2.)-.5);
+     color*=1.-.31*(1.-smoothstep(.002,.008+fwidth(inset),inset))*(1.-smoothstep(7.,20.,d));
+    #endif
+    float knotW=N(uvW*vec2(.9,8.));
+    float fineW=N(vec2(uvW.x*4.,uvW.y*172.+knotW*5.));
+    float ringW=sin(uvW.y*162.+knotW*4.+.8*N(uvW*12.))*.5+.5;
+    color*=mix(vec3(1.),vec3(.97,.949,.923)*(.76+.286*fineW+.156*ringW),1.-smoothstep(12.,43.,d));
+    color*=1.-.22*rain;
+    #ifdef CEDAR
+      color*=.78+.31*direct+.08*norm.y;
+    #endif
+  }
+  #endif
+  #ifdef BOTANIC
+  {
+    float lightLeaf=.62+.32*abs(dot(norm,light))+.27*N(wp.xz*3.);
+    color*=lightLeaf;
+    color=mix(color,color*vec3(1.54,.91,.62),autumn*.63);
+    color=mix(color,vec3(.734,.799,.814),ice*.82);
+  }
+  #endif
+  #if defined(PLACE)||defined(OBJECT)||defined(HARDWARE)
+  {
+   vec3 Vd=normalize(cameraPosition-wp);
+   float gloss=pow(max(0.,dot(normalize(light+Vd),norm)),58.);
+   float edgeG=pow(1.-clamp(dot(Vd,norm),0.,1.),3.);
+   vec2 coordG=vec2(wp.x+.72*wp.z,wp.y+.14*wp.z);
+   float mottled=fnoise(coordG*vec2(3.8,.71));
+   #ifdef HARDWARE
+    color*=.56+.42*direct+.14*norm.y;
+    color+=vec3(.98,.903,.79)*gloss*.62+vec3(.14,.218,.273)*edgeG;
+   #else
+    float sheen=step(hue.r+.018,hue.b)+.16;
+    color+=sheen*(vec3(.18,.213,.23)*edgeG+vec3(.85,.804,.72)*gloss)*.38;
+    color*=1.+(.18*(mottled-.48)+.106*(N(coordG*86.)-.5))*(1.-smoothstep(15.,82.,d));
+    #ifdef BOXCARS
+      float rust=smoothstep(.59,.725,.70*mottled+.30*N(coordG*vec2(15.,3.4)));
+      color=mix(color,vec3(.365,.19,.095)*(.65+.54*mottled),rust*.83);
+      color*=.91+.079*sin(63.*wp.y+.27*wp.x);
+    #endif
+    #ifdef BASALT
+      if(wp.z>16.&&wp.y<siteLevel+99.){
+        float grainR=N(coordG*3.9);
+        float striation=fnoise(vec2(wp.x+wp.z,.073*wp.y)*1.93);
+        float joint=abs(fract(wp.y*.22+striation*.28+.14*mottled+.016*wp.x)-.5);
+        float mossR=smoothstep(.52,.765,.45*striation+.34*grainR+.21*mottled);
+        vec3 stoneR=vec3(.27,.303,.321)*(.48+.58*striation+.52*grainR);
+        stoneR=mix(stoneR,vec3(.24,.318,.132)*(.54+.79*mottled),mossR);
+        color=mix(color,stoneR*(.65+.48*direct),.61);
+        color*=1.-.32*(1.-smoothstep(.003,.054+fwidth(joint),joint));
+      }
+    #endif
+   #endif
+  }
+  #endif
+
+
+ if(d<175.)color=mix(siteShade(wp,d,color),color,smoothstep(83.,175.,d));
   color=grade(color,d,wp.y);
   #ifdef PLACE
     if(hue.b>hue.r&&d>75.&&wp.y>7.&&abs(norm.y)<.26){
@@ -433,7 +553,7 @@ function siteRocks({stone,d,ground,pos,roadDistance,width,waterY,L,glacier,has,o
  // The rendered triangles and bilinear DEM can differ considerably at cliffs.
  // Interpolate on the same diagonal as addGrid, including the coarse LOD.
  function surfaceAt(x,z){
-   const k=d.coarse?(max(abs(x),abs(z))>184?30:2):1;
+   const k=d.coarse?(max(abs(x),abs(z))>(has("wedge")?240:184)?30:2):1;
    const i=Math.floor(x/k)*k,j=Math.floor(z/k)*k,u=(x-i)/k,v=(z-j)/k;
    const b=ground(i+k,j),c=ground(i,j+k);
    return u+v<=1?ground(i,j)*(1-u-v)+b*u+c*v:

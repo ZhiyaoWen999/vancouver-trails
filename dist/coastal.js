@@ -112,10 +112,10 @@ function bakeCoast(gl,world,U){
    if(full)gl.render(sprays,look);
    gl.setRenderTarget(last);return rt
  }
- const long=gl.capabilities.maxTextureSize>=4096;
- const direct=capture(long?960:544,long?3328:1920,true);
+ const long=gl.capabilities.maxTextureSize>=6144;
+ const direct=capture(long?1536:544,long?5120:1920,true);
  common.slope.value.set(0,0);
- const local=capture(640,2048,false);
+ const local=capture(1280,4096,false);
  U.coastSun.value=direct.depthTexture;U.coastLocal.value=local.depthTexture;
  gl.autoClear=clear;
  base.overrideMaterial.dispose();sprays.overrideMaterial.dispose();
@@ -134,7 +134,7 @@ float sunlight(vec3 w){
  vec2 px=1./vec2(textureSize(coastSun,0));
  vec2 cell=uv/px-.5,base=(floor(cell)+.5)*px,t=fract(cell);
  vec4 h=vec4(bankY(coastSun,base),bankY(coastSun,base+vec2(px.x,0.)),bankY(coastSun,base+vec2(0.,px.y)),bankY(coastSun,base+px));
- vec4 m=smoothstep(vec4(.065),vec4(.205),h-w.y);
+ vec4 m=smoothstep(vec4(.024),vec4(.096),h-w.y);
  float occl=mix(mix(m.x,m.y,t.x),mix(m.z,m.w,t.x),t.y);
  return 1.-occl*fade;
 }
@@ -145,7 +145,7 @@ float occlude(vec3 w,vec2 d,float r){
 float contacts(vec3 w){
  float near=occlude(w,vec2(1.,0.),.14)+occlude(w,vec2(-1.,0.),.14)+occlude(w,vec2(0.,1.),.14)+occlude(w,vec2(0.,-1.),.14);
  float far=occlude(w,vec2(.71,.71),.44)+occlude(w,vec2(-.71,-.71),.44)+occlude(w,vec2(.71,-.71),.44)+occlude(w,vec2(-.71,.71),.44);
- return 1.-.082*near-.061*far;
+ return clamp(1.-.112*near-.082*far,.41,1.);
 }
 vec3 coastalShade(vec3 w,float d,vec3 albedo){
  if(d>88.)return albedo;
@@ -153,7 +153,7 @@ vec3 coastalShade(vec3 w,float d,vec3 albedo){
  float ao=1.;
  if(d<34.)ao=mix(contacts(w),1.,smoothstep(21.,34.,d));
  float beam=(1.-.9*haze)*(1.-night)*(1.-lightMix*.49);
- vec3 tint=mix(vec3(.57,.69,.805),vec3(1.103,1.046,.935),light);
+ vec3 tint=mix(vec3(.51,.627,.74),vec3(1.128,1.073,.99),light);
  tint=mix(vec3(.877,.915,.961),tint,beam);
  return albedo*mix(tint*ao,vec3(1.),smoothstep(42.,88.,d));
 }
@@ -164,7 +164,20 @@ const pavingGLSL=`
  float walk=step(-1.245,coord.x);
  float aggregate=texture2D(mineral,co*.77).b;
  color*=.528+asphalt*.69+.116*N(co*.48);
- color*=.86+aggregate*.238;
+ 
+ float grains=N(co*183.)*.57+N(co*74.)*.43;
+ float age=fnoise(co*vec2(1.04,.77));
+ color*=.79+aggregate*.215;
+ color*=mix(vec3(.68,.729,.775),vec3(.919,.932,.942),walk);
+ color*=(1.+(grains-.5)*.55+.19*(age-.47));
+ float fiss=abs(fnoise(co*vec2(1.,.7)+.15*N(co*19.))-.446);
+ color*=1.-.22*(1.-smoothstep(.0003,.002+min(.012,fwidth(fiss)),fiss))*smoothstep(.50,.67,N(co*.65))*(1.-smoothstep(5.,9.,d));
+ float wear=smoothstep(.44,.75,age+.22*(N(co*22.)-.5));
+ vec3 view=normalize(cameraPosition-wp);
+ float glint=pow(1.-clamp(view.y,0.,1.),4.);
+ color+=vec3(.083,.112,.14)*glint*(.48+wear);
+ color*=.86+.14*smoothstep(.0,.18,min(abs(coord.x+4.06),abs(coord.x-1.24)));
+ 
  float silt=exp(-max(0.,coord.x+4.05)*4.)+.67*exp(-max(0.,1.25-coord.x)*6.);
  color*=1.-silt*(.23+.29*N(co*6.));
  float joint=abs(fract((-wp.z+2.7)*.246)-.5)*4.06;
@@ -249,7 +262,13 @@ const stoneGLSL=`
  moss=smoothstep(.41,.73,moss*.72+.22*moist+.29*lichen)*smoothstep(-1.,-.35,wp.y);
  vec3 green=atlas(pt.xz*.31+pt.y*.179,vec2(.5,0.));
  color*=.526+gr*1.1;
- color*=.69+.54*flecks;
+ color*=.68+.55*flecks;
+ vec2 qStone=vec2(pt.x+pt.z*.79,pt.y+pt.z*.22);
+ float gran=N(qStone*110.)-.5;
+ float strata=fnoise(qStone*vec2(1.22,6.5)+.35*N(qStone*5.));
+ color*=.91+.21*strata+.32*gran;
+ color*=vec3(.864,.927,.998);
+ color*=1.-.32*(1.-smoothstep(.003,.034,abs(strata-.42)))*(1.-smoothstep(5.,14.,d));
  color=mix(color,vec3(.183,.249,.083)+green*vec3(.38,.43,.21)+vec3(.09,.11,.04)*flecks,moss);
  color*=.74+.35*ndl+.089*bump.y;
  float wet=1.-smoothstep(-1.63,-.97,wp.y+.21*moist);
@@ -259,3 +278,4 @@ const stoneGLSL=`
  color+=wet*(vec3(.047,.095,.119)*grazing+vec3(.57,.52,.38)*pow(max(0.,dot(reflect(-eye,bump),source)),28.));
  color=mix(color,vec3(.937,.945,.921),ice*smoothstep(.39,.94,bump.y)*.84*(1.-wet));
 `;
+

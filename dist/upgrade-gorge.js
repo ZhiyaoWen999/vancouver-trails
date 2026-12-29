@@ -292,6 +292,13 @@ async function upgradeBrandywine(ctx) {
       if (bowlK(bx, bz) > 0.05) continue;
       rockBatch.addGeometry(gorge.wet_gorge_boulders, bx, ground(bx, bz) - 0.42 * sc, bz, ry, sc, sc * 0.88, sc);
     }
+    for(let j=0;j<rockBatch.vertices.length;j+=3){
+     let x=rockBatch.vertices[j],y=rockBatch.vertices[j+1],z=rockBatch.vertices[j+2];
+     const drift=(noise(x*.16,z*.16)-.5)*4.9+(noise(x*.7,z*.7)-.5)*1.6;
+     rockBatch.vertices[j+1]+=drift;
+     rockBatch.vertices[j]+=(noise(z*.135,y*.09)-.5)*1.16;
+     rockBatch.vertices[j+2]+=(noise(x*.12,y*.078)-.5)*1.3;
+    }
     rockBatch.bake(decor, mat(U, 'PLACE', true));
 
     // 4) Animated 78m waterfall plunging down the RIGHT side of the horseshoe wall into the pool

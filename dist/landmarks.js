@@ -262,6 +262,8 @@ function siteDetails({d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,f
      b.quad(p,q,deck(q[2],.6*cos((i+1)*TAU/24),-.047),deck(p[2],.6*cos(i*TAU/24),-.047),steel)
    }
    b.rod(deck(-1.16,0,.029),deck(-1.05,0,.029),.019,steel,.019,6,true);
+   for(let k=0;k<14;k++){const a=TAU*k/14;let pt=deck(-1.11+.221*sin(a),.54*cos(a),.037);b.rod(pt,[pt[0],pt[1]+.008,pt[2]],.009,0xb8b6a4,.008,6,true)}
+   for(let side of [-1,1])for(let j=0;j<8;j++)b.rod(deck(-2.1+j*.17,.85*side,.012),deck(-1.93+j*.17,.85*side,.012),.009,0xb1552b,.009,5);
    b.rod(deck(-2.47),deck(-2.3),.022,steel,.021,6,true);
    mount(b,moving,true)
  }

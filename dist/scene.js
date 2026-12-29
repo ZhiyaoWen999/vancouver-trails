@@ -172,6 +172,35 @@ void main(){
     }
    #endif
  #endif
+ 
+ #if defined(RACK)||defined(TIMBER)||defined(HERB)||defined(LITTER)
+ vec3 norm=normalize(cross(dFdx(wp),dFdy(wp)));
+ vec3 eyeR=normalize(cameraPosition-wp);
+ vec3 sunR=normalize(vec3(-.275,1.,-.37));
+ float litR=max(dot(norm,sunR),0.);
+ float skyR=norm.y*.5+.5;
+ float edgeR=pow(1.-max(0.,dot(norm,eyeR)),3.);
+ #ifdef RACK
+  float metallic=smoothstep(.19,.4,max(hue.b,hue.r));
+  color*=.56+.22*skyR+.34*litR;
+  color+=mix(vec3(.035,.051,.046),vec3(.17,.24,.32),skyR)*(.15+.89*edgeR)*(.4+metallic);
+  color+=vec3(1.,.965,.87)*pow(max(0.,dot(norm,normalize(sunR+eyeR))),47.)*(.21+.56*metallic);
+ #endif
+ #ifdef TIMBER
+  vec2 st=vec2((wp.x+wp.y)*42.,wp.z*.93);
+  float rings=fnoise(st+vec2(2.3*N(st*.18),0.));
+  float lines=N(st*vec2(4.,2.)+rings*3.);
+  color*=.59+.42*rings+lines*.25+.22*litR;
+  color+=vec3(.14,.12,.095)*edgeR;
+ #endif
+ #ifdef HERB
+  color*=.72+.39*litR+.24*N(wp.xz*3.);color+=vec3(.082,.064,.018)*skyR;
+ #endif
+ color=coastalShade(wp,d,color);
+ #endif
+ #ifdef BLOCK
+ color*=.82+.22*N(wp.xz*61.);
+ #endif
  color=grade(color,d,wp.y);
  #ifdef PLACE
  if(hue.b>hue.r&&d>90.&&wp.y>7.){
@@ -733,21 +762,128 @@ function boats(world,U) {
   })
  },fleet}
 }
-function furnish(parent,U){
- const b=new Batch();
- for(let s of [14,63,110,156]){
-  let [x,level,z]=routePoint(track(s),-3.63);let begin=b.vertices.length;
-  for(const a of [-.69,.69]){
-    b.box(x,.24,z+a,.49,.071,.073,0x203433);
-    b.box(x,.23,z+a,.064,.47,.066,0x233535);
-    b.box(x-.28,.68,z+a,.063,.72,.065,0x243338)
+function detailBank(world,U){
+const rack=new Batch(),petal=new Batch(),timber=new Batch(),plants=new Batch();
+seed=776122;
+const black=0x242a2c,alloy=0xadb7b8,blue=0x0096a9,steel=0x455256;
+for(const s of [3,15]){
+ const t=track(s),dx=-2.49;
+ const P=(u,h,w)=>routePoint(t+w,dx+u,h+.014);
+ const rod=(p,q,r,c,k=8)=>rack.rod(P(...p),P(...q),r,c,r,k,true);
+ const band=(x,y,z,r,w,b,co,from=0,span=TAU,n=40)=>{
+ for(let j=0;j<n;j++){
+  const q=(i,e,h)=>{let a=from+(j+i)*span/n;return P(x+cos(a)*(r+h),y+sin(a)*(r+h),z+e)};
+  let f=.82+.19*sin(from+(j+.5)*span/n);
+  rack.quad(q(0,-w,b),q(1,-w,b),q(1,w,b),q(0,w,b),shade(co,f));
+  for(let h of [-w,w])rack.quad(q(0,h,b),q(1,h,b),q(1,h,-b),q(0,h,-b),shade(co,f*.83));
+ }};
+ const box=(x,y,z,w,h,l,c)=>{let p=P(x,y,z);rack.box(...p,w,h,l,c,-Math.atan((outer(t+z+.4)-outer(t+z-.4))/.8))};
+ for(let j=-3;j<=3;j++){
+  let z=j*.88+(s===15?(j<0?-2.15:.64):0);
+  box(-.58,.034,z,.53,.06,.884,steel);box(-.58,.32,z,.155,.57,.139,steel);
+  box(-.58,.608,z,.195,.113,.153,0x19292c);box(-.48,.618,z,.008,.024,.077,0x75c898);
+  if(j===(s===3?1:-3))continue;
+  const C=(x,y,k=0)=>[x,y,z+k],bar=(p,q,r,c=blue)=>rod(p,q,r,c);
+  let H=.338;
+  for(let x of [-.448,.59]){
+   band(x,H,z,.315,.026,.026,0x1d2021);
+   band(x,H,z,.281,.015,.009,alloy);
+   band(x,H,z,.306,.0268,.003,0xc1bbab);
+   for(let i=0;i<22;i++){
+    let a=i*TAU/22;
+    rack.rod(P(...C(x,H,i%2?.026:-.026)),P(...C(x+.285*cos(a),H+.285*sin(a))),.00165,0x99a2a0,.00165,3);
+   }
+   bar(C(x,H,-.066),C(x,H,.066),.033,alloy);
+   band(x,H,z,.361,.034,.009,steel,x<0?.12:.01,x<0?1.75:2.75,22);
+   for(let k of [-.046,.046])bar(C(x,H,k),x<0?C(-.33,.735,k*.32):C(.12,.354,k),.016,x<0?alloy:steel);
   }
-  for(let i=0;i<4;i++)b.box(x-.18+.127*i,.471,z,.11,.06,1.94,0x996137);
-  for(let i=0;i<3;i++)b.box(x-.232,.651+.127*i,z,.05,.108,1.94,0xad7845);
-  b.box(x-.2,.787,z,.015,.087,.32,0xd1b67d)
-  for(let i=begin+1;i<b.vertices.length;i+=3)b.vertices[i]+=level+.014
+  bar(C(.59,H),C(.205,.746),.021,alloy);bar(C(.125,.333),C(.219,.762),.032,blue);
+  bar(C(.115,.35),C(-.03,.4),.048);bar(C(-.03,.4),C(-.339,.721),.045);
+  bar(C(.14,.52),C(-.165,.58),.023,alloy);bar(C(-.357,.647),C(-.272,.93),.038);
+  const y=R(.85,.98);
+  bar(C(.213,.742),C(.23,y),.019,alloy);
+  rod(C(.278,y),C(.114,y+.018),.041,black);box(.269,y+.009,z,.115,.074,.168,black);
+  bar(C(-.27,.92),C(-.232,1.034),.018,alloy);
+  for(let k of [-1,1]){
+   bar(C(-.232,1.034),C(-.166,1.065,k*.178),.014,alloy);bar(C(-.166,1.065,k*.178),C(-.103,1.06,k*.275),.022,black);
+   bar(C(-.151,1.055,k*.159),C(-.176,1.025,k*.248),.008,steel);
+   bar(C(.12,.333,k*.069),C(.22,.238,k*.082),.014,steel);box(.22,.237,z+k*.124,.085,.023,.092,black);
+  }
+  band(.125,.333,z-.061,.096,.012,.012,steel,0,TAU,24);
+  bar(C(.127,.33,-.084),C(.038,.46,-.091),.014,alloy);box(.038,.46,z-.123,.085,.021,.086,black);
+  box(.362,.377,z-.069,.51,.098,.038,0x364449);
+  for(let k of [-1,1]){
+   box(.58,.574,z+k*.048,.408,.202,.017,0x146373);
+   box(.58,.59,z+k*.058,.37,.015,.003,0xbadcd8);
+   bar(C(.77,.711,k*.07),C(.373,.711,k*.07),.012,alloy);
+   bar(C(.766,.711,k*.07),C(.59,.356,k*.04),.01,steel);
+  }
+  for(let i=0;i<8;i++){
+   let u=-.665+i*.043;
+   for(let k of [-1,1])bar(C(u,.767,.125*k),C(u-.017,.932,.151*k),.004,steel)
+  }
+  for(let i=0;i<=4;i++){
+   let y=.757+i*.045,w=.126+i*.007;
+   for(let k of [-1,1])bar(C(-.68,y,w*k),C(-.345,y,w*k),.005,steel);
+   bar(C(-.68,y,-w),C(-.68,y,w),.005,steel)
+  }
+  box(-.511,.759,z,.33,.018,.26,black);box(-.696,.85,z,.03,.081,.119,alloy);
  }
- b.bake(parent,mat(U,'BENCH',true));
+}
+for(let s of [14,63,110,156]){
+ let [x,y,z]=routePoint(track(s),-3.63,.017);
+ const P=(u,v,w)=>[x+u,y+v,z+w];
+ for(let a of [-.69,.69]){
+  rack.box(...P(0,.024,a),.52,.045,.132,black);
+  for(let k of [-.19,.19]){
+    rack.rod(P(k,.04,a),P(k*.72,.428,a),.031,steel,.038,10);
+    rack.rod(P(k,.045,a),P(k,.058,a),.016,alloy,.015,6,true);
+  }
+  rack.box(...P(0,.415,a),.51,.055,.068,black);
+  rack.rod(P(-.208,.39,a),P(-.319,1.006,a),.027,black,.03,10);
+  rack.rod(P(-.24,.692,a),P(.167,.692,a),.023,steel,.023,12);
+  rack.rod(P(.167,.692,a),P(.191,.49,a),.023,steel,.023,12)
+ }
+ for(let j=0;j<9;j++){
+  const back=j>3,h=back?.592+.099*(j-4):.468,u=back?-.209-(j-4)*.018:-.17+.123*j;
+  const plank=pick([0x94512e,0xb66d3f,0x985733,0xbd7749,0xa3653e]);
+  timber.box(...P(u,h,0),back?.048:.114,back?.09:.053,1.98,plank);
+  for(let k of [-.69,.69])rack.rod(P(u,h,k),P(u+(back?.029:0),h+(back?0:.031),k),.01,alloy,.009,10,true);
+ }
+ rack.box(...P(-.216,.790,0),.013,.071,.338,0xb49862);
+ for(let k of [-.151,.151])rack.rod(P(-.211,.79,k),P(-.207,.79,k),.006,black,.006,6,true)
+}
+for(let j=0;j<440;j++){
+ const s=R(-2,172),x=outer(s)-4.12,y=deck(s)+.17;
+ if([14,63,110,156].some(d=>abs(s-track(d))<1.2))continue;
+ const size=R(.2,.76), c=pick([0x51682e,0x77923e,0x6d8f4e,0x768038]);
+ for(let j=0;j<5;j++){
+  const a=R(-1.5,1.5),dx=cos(a),dz=sin(a),h=size*R(.52,1.43);
+  const p=(f,l)=>[x+h*(f*f*.41*dx-l*dz),y+h*(1.72*f-1.15*f*f+.36*abs(l)),-s+h*(f*f*.73*dz+l*dx)];
+  for(let i=1;i<11;i++){
+   const q=i/11,w=.134*pow(1.-q,.67);
+   plants.quad(p(q,-.006),p(q,.006),p(q+.09,.006),p(q+.09,-.006),shade(c,.78+q*.47));
+   for(const k of [-1,1])plants.tri(p(q,0),p(q+.07,0),p(q+.139,w*k),shade(c,.42+q*.56),shade(c,.83+q*.26),shade(c,1.14+q*.31));
+  }
+ }
+}
+for(let j=0;j<2450;j++){
+ let s=R(-4,173),dx=R(4.02,4.39),x=outer(s)-dx,y=max(deck(s)+.108,bankFloor(x,s)-.03);
+ let size=R(.11,.59)*(.54+.91*noise(s*.91,dx*2));
+ for(let k=0;k<8;k++){
+ let a=R(0,TAU),h=size*R(.45,1.15),w=R(.008,.021),X=cos(a)*h,Z=sin(a)*h;
+ let Q=(t,i)=>[x+X*t*t*.67+w*i*sin(a),y+h*t*(1.48-.62*t),-s+Z*t*t*.67-w*i*cos(a)];
+ let col=pick([0x88a44c,0x768a42,0x668442,0x8e9347,0x4e7735]);
+ plants.quad(Q(0,-1),Q(0,1),Q(.61,.68),Q(.61,-.68),0x273719,shade(col,.87));plants.tri(Q(.61,-.68),Q(.61,.68),Q(1,0),shade(col,.87),shade(col,.87),shade(col,1.32));
+ }
+}
+for(let j=0;j<4400;j++){
+ let s=R(-5,175),dx=rand()<.85?-4.024+pow(rand(),3)*1.29:1.198-pow(rand(),3)*.59;
+ const a=R(0,TAU),size=R(.016,.065),col=pick([0xbb7535,0xe1ab51,0x754b2b,0xcc943e,0x5e5525]);
+ const p=(r,h,y)=>routePoint(s+size*(cos(a)*h-sin(a)*r),dx+size*(sin(a)*h+cos(a)*r),.014+y);
+ for(let k of [-1,1])petal.quad(p(0,-.87,.001),p(.42*k,.04,.002),p(0,.98,.008),p(0,0,.008),shade(col,.57),shade(col,1.04));
+}
+rack.bake(world,mat(U,'RACK',true));plants.bake(world,mat(U,'HERB',true));timber.bake(world,mat(U,'TIMBER',true));petal.bake(world,mat(U,'LITTER',true));
 }
 function makeGrain(){
  let bytes=new Uint8Array(256*256);
@@ -826,7 +962,7 @@ export function makeViewer(canvas){
      vec3 c=tap(vec2(0.));
      vec3 avg=.25*(tap(vec2(1,0))+tap(vec2(-1,0))
                   +tap(vec2(0,1))+tap(vec2(0,-1)));
-     c+=.16*clamp(c-avg,vec3(-.10),vec3(.10));
+     c+=.25*clamp(c-avg,vec3(-.10),vec3(.10));
      vec3 x=clamp(c/.85,0.,1.);
      c+=.065*x*(1.-x)*(2.*x-1.);
      float l=dot(c,vec3(.2126,.7152,.0722));
@@ -886,7 +1022,7 @@ export function makeViewer(canvas){
    seed=1971;coast(world,U);
    const bridge=new Batch(),grove=new Batch();lionsGate(bridge,grove);
    grove.bake(world,mat(U,'GROVE',true));bridge.bake(world,mat(U,'METAL',true));
-   furnish(world,U);const lightMaps=bakeCoast(gl,world,U);
+   detailBank(world,U);const lightMaps=bakeCoast(gl,world,U);
    seed=98;const mktModels=await loadMarketModels(T),afloat=boats(world,U),cars=bridgeLife(world,U);
    upgradeStanley({world,U,fleet:afloat.fleet,sea,survey,mat,Batch,T,mktModels});
    const urbanModels=typeof loadUrbanModels==='function'?await loadUrbanModels(T):null;
@@ -989,3 +1125,4 @@ export function makeViewer(canvas){
  }
  return {gl,bank,create,resize,render,switchTo,movePlayer,coastDistance:q=>outer(-q[2])-q[0],get area(){return current},get size(){return [ww,hh]}}
 }
+
