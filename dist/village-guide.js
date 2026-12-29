@@ -1,6 +1,6 @@
 // The same locations drive the shop directory, the physical walk and the
 // close views. Only the view changes when choosing a display.
-export function villageGuide({$,all,icon,tr,st,view,show,tell,refresh,stop,leave,release}){
+export function villageGuide({$,all,icon,tr,st,view,show,tell,refresh,stop,leave,release,shareRoom}){
  const enter=$('#enterShop'),map=$('#shopMap'),next=$('#lookCloser'),write=$('#writeInk');
  const panel=$('#panel'),app=$('#app'),meet=$('#meetDog');
  const credit='<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL 1.0</a>';
@@ -40,8 +40,8 @@ export function villageGuide({$,all,icon,tr,st,view,show,tell,refresh,stop,leave
    refresh();
  }
  function toggle(){
+   if(!mode())return;
    const g=village();
-   if(!g||enter.hidden)return;
    const out=indoor();
    moveTo(out?g.stops[0]:g.door);
    if(!out)tell(matchMedia('(pointer:coarse)').matches?
@@ -95,7 +95,7 @@ export function villageGuide({$,all,icon,tr,st,view,show,tell,refresh,stop,leave
      return
    }
    const [x,,z]=pos(),g=village(),inside=indoor();
-   const near=!st.special&&!inside&&Math.hypot(x-g.door.x,z-g.tea.z)<9.9;
+   const near=!st.special&&!inside&&g.atShopFront(x,z);
    if(focus&&Math.hypot(x-focus.x,z-focus.z)>(st.dogView?.025:.742)){
      if(st.dogView){st.zoom=1;st.dogView=false;st.dogAngle=0}
      focus=null
@@ -106,6 +106,7 @@ export function villageGuide({$,all,icon,tr,st,view,show,tell,refresh,stop,leave
    const key=[inside,near,st.special,focus?.id,!!st.free,cabinet,drawer.open].join('/');
    if(!force&&key===previous)return;
    previous=key;
+   shareRoom(inside);
    app.classList.add('village');app.classList.toggle('inShop',inside);app.classList.toggle('dogPhoto',!!st.dogView);app.classList.toggle('nearShop',near);
    enter.hidden=!inside&&!near;next.hidden=write.hidden=meet.hidden=!inside;map.hidden=false;
    $('#experience').hidden=inside;
@@ -342,7 +343,9 @@ export function villageGuide({$,all,icon,tr,st,view,show,tell,refresh,stop,leave
  function action(e){
    if(!mode()||panel.open||e.repeat)return false;
    if(e.code==='KeyG'){directory();return true}
-   if(e.code==='KeyE'&&!enter.hidden){toggle();return true}
+   // E is the keyboard equivalent of Shops > Enter Nikaido anywhere in Walk.
+   // Only the contextual street button depends on the distance to the door.
+   if(e.code==='KeyE'||(!e.code||e.code==='Unidentified')&&/^[eE]$/.test(e.key)){toggle();return true}
    if(indoor()){
      if(e.code==='KeyQ'){cycle();return true}
      if(e.code==='KeyH'){greet();return true}
@@ -365,5 +368,5 @@ export function villageGuide({$,all,icon,tr,st,view,show,tell,refresh,stop,leave
    else if(t.startsWith('stamp-'))testInk(false,Number(t.slice(6)))
  }
  meet.onclick=greet;enter.onclick=toggle;next.onclick=cycle;map.onclick=directory;write.onclick=()=>st.dogView?angle():atCabinet()?samples():testInk(false,focus?.id==='stamps'?1:-1);
- return {sync,indoor,closeTour,height,target,select,action,credit}
+ return {sync,indoor,closeTour,height,target,select,action,toggle,credit}
 }

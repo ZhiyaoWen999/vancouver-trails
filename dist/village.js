@@ -48,6 +48,7 @@ function stevestonLayout(){
    return street(x,z)
  }
  const near=(a,c,w)=>abs(a-c)<w;
+ const monctonZ=-132.36,monctonHalfWidth=8.6;
  // From the low north side of the village the raised Bayview grade
  // and continuous shop fronts occlude the sales float and river.
  const harbourInView=st=>st.special||(st.free?st.free[2]>-78:st.s>74);
@@ -102,7 +103,7 @@ function stevestonLayout(){
    }
    // The passage flanked by Timothy's, the gift shops and the deli.
    if(z>=-18&&z<17.4&&x>51.56&&x<56.09)return true;
-   if(x>=-53&&x<273&&near(z,-132.36,8.6))return true;
+   if(x>=-53&&x<273&&near(z,monctonZ,monctonHalfWidth))return true;
    if(x>=-114&&x<=-53&&near(z,-132.65,7.06))return true;
    if(z>=-240&&z<bay(x)+4){
      if(near(x,54.04,8.55)||near(x,165.29,8.06)||near(x,276,8.02))return true;
@@ -164,5 +165,7 @@ function stevestonLayout(){
  for(const [x,z] of trees)obstacle(x,z,.78);
  for(const [x,z] of planters)obstacle(x,z,.699);
  const door=stop('inside','Nikaido','Nikaido 文具与茶','150–3580 Moncton St',86.485,-120.65,PI,-.092);
- return {map:stevestonMap,piers,middle,extension,rampX,rampStart,rampLevel,exhibits,sample,dog,dogAngles,wharf,cafe,tea,ice,seafood,frame,storefronts,level,street,bay,inside,harbourInView,contains,tables,stops,door,trees,planters,obstacle}
+ // Include the opposite sidewalk, without advertising Nikaido at the next shop.
+ const atShopFront=(x,z)=>near(x,door.x,9.9)&&z<=tea.z&&z>=monctonZ-monctonHalfWidth;
+ return {map:stevestonMap,piers,middle,extension,rampX,rampStart,rampLevel,exhibits,sample,dog,dogAngles,wharf,cafe,tea,ice,seafood,frame,storefronts,level,street,bay,inside,atShopFront,harbourInView,contains,tables,stops,door,trees,planters,obstacle}
 }

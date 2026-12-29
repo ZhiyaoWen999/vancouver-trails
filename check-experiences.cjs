@@ -46,6 +46,13 @@ for(let f of [wharf,cafe,tea,map.ice,map.seafood,...map.storefronts.map(s=>s.fra
 }
 walk(steve.points.map(([x,n])=>[x,-n]));
 const from=xy(map.stops[0]);
+assert(map.atShopFront(...from));
+for(const metres of [2,9.9,10.5,17,18.5]){
+ const x=map.door.x,z=tea.z-metres;
+ assert(map.contains(x,z)&&map.atShopFront(x,z),'Missing Nikaido prompt across Moncton Street at '+metres+' m');
+}
+assert(!map.atShopFront(...xy(map.stops.find(s=>s.id==='splash'))));
+assert(!map.atShopFront(...xy(map.stops.find(s=>s.id==='wharf'))));
 walk([from,xy(map.door),tea.world(-.418,-8.87),tea.world(-2.111,-8.87),
   tea.world(-2.111,-10.843),tea.world(-2.111,-8.87),tea.world(.016,-8.87),tea.world(.016,-2.32),tea.world(-.425,-2.32),xy(map.door),from]);
 for(const s of [...map.exhibits,...map.dogAngles,map.sample]){

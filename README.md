@@ -1,69 +1,125 @@
 # Vancouver Trails
 
-A little piece of Vancouver you can explore from anywhere.
+**[Play in your browser](https://zhiyaowen999.github.io/vancouver-trails/)** · [GPT Site](https://vancouver-trails-bc.wenzhiyao11.chatgpt.site/) · [Watch the 96-second tour](https://zhiyaowen999.github.io/vancouver-trails/Vancouver-Trails.mp4) · [Play offline](#play-offline) · [中文指南](NOTES.zh-CN.md)
 
-Walk the Stanley Park Seawall, kayak through Deep Cove, visit the fishing boats in Steveston or spend a night camping beside Alouette Lake in Golden Ears Park.
+Explore 19 places in and around Vancouver, British Columbia. Walk the Stanley Park Seawall, ride the ferry at Granville Island or paddle a canoe across Alouette Lake. Three.js renders the landscape from LiDAR and Copernicus elevation data.
 
-Built with Three.js and real-world elevation data.
+> **[Step inside Nikaido](https://vancouver-trails-bc.wenzhiyao11.chatgpt.site/#nikaido)** to try a fountain pen and meet Billy, the shop’s brown dachshund.<br>
+> Already in Steveston? In **Walk** mode, press <kbd>E</kbd> anywhere or open **Shops** and choose **Enter Nikaido**.
 
-**[Play in your browser](https://zhiyaowen999.github.io/vancouver-trails/)** · [Watch the 19-stop tour (1:36)](https://zhiyaowen999.github.io/vancouver-trails/Vancouver-Trails.mp4) · [Download the offline game](https://raw.githubusercontent.com/ZhiyaoWen999/vancouver-trails/master/index.html)
+[![All 19 locations, from Lions Gate Bridge to Golden Ears](Vancouver-Trails.jpg)](#all-19-places)
 
-[![All 19 locations in Vancouver Trails](Vancouver-Trails.jpg)](https://zhiyaowen999.github.io/vancouver-trails/)
+[All 19 places](#all-19-places) · [Inside Nikaido](#inside-nikaido) · [Golden Ears canoe](#paddling-at-golden-ears) · [Controls](#controls) · [Build from source](#build-from-source) · [Terrain and credits](#terrain-and-credits)
 
-## Features
+## Getting Started
 
-- 19 explorable locations across Vancouver and British Columbia
-- Real-world terrain using LiDAR and Copernicus DEM
-- Dynamic weather, seasons, wet rain reflections, and day-night cycles
-- Mobi waterfront biking (**B** key), three interactive campsites, and English Bay night fireworks
-- A walkable stationery and tea shop in Steveston, with a writing desk and a tea sample drawer
-- Manual canoeing on Alouette Lake with first-person and chase views, paddle strokes and positional sound
-- Free exploration and adjustable walking speed
-- Default English interface with a Chinese language toggle
-- Fully offline, no installation required
+Open **Places** (<kbd>M</kbd>) to pick a destination. In **Walk**, drag to look around and tap the play button to follow the trail. Drag the progress bar to skip ahead. The interface starts in English. Select **中文** at the top right to switch languages.
 
-## Tech Stack
+When you find a place you like, copy the address to share it. [Steveston](https://zhiyaowen999.github.io/vancouver-trails/#steveston) starts on Moncton Street. [Nikaido](https://zhiyaowen999.github.io/vancouver-trails/#nikaido) opens inside the shop. Both are part of stop 17.
+
+### Inside Nikaido
+
+<img src="docs/nikaido.jpg" alt="Nikaido’s glass door below the gold shop sign on Moncton Street" width="32%"> <img src="docs/notebook.jpg" alt="The writing desk with a handwritten note and four stamps" width="32%"> <img src="docs/billy.jpg" alt="Billy walking over from the mat by the door" width="32%">
+
+**Finding the entrance.** In [Steveston Fisherman’s Wharf](https://zhiyaowen999.github.io/vancouver-trails/#steveston), look for the gold **NIKAIDO** sign at 150–3580 Moncton Street. Tap the glass door or the yellow **Enter Nikaido** button. If you are down by the boats, open **Shops** (<kbd>G</kbd>). The green **Enter Nikaido** button takes you inside. Map pin **1** takes you to the sidewalk outside.
+
+Walk between the displays with the touch arrows or **W A S D**. On smaller screens, the paw, pen nib and door icons stand for **Meet Billy**, **Try ink** and **Exit shop**.
+
+| In the shop | What to do |
+| --- | --- |
+| Meet Billy | Tap the paw or press **H**. Tap Billy or press **H** again to watch him walk over and sniff. |
+| Take a portrait | In Billy’s view, use **View** or **N** to switch among three angles. Pinch or scroll to zoom. The camera button or **P** saves a PNG without the controls. Resolution depends on your device. |
+| Browse 12 displays | **Next display** or **Q** takes you past the pen trays, journals, pencils, washi tape, stamps, tea and more. |
+| Inspect a pen | Select a pen in the tray or choose **Inspect pen** on the writing page. Drag or use the arrow keys to rotate it. Choose **Nib close-up** to see the tip and feed. |
+| Write and stamp | Tap the open notebook or press **I** to write in five ink colours. Choose a stamp from the **Pen** menu or press **J** in the shop. Stamp a paw print, maple leaf, mountain or fishing boat. |
+| Keep your page | **View on desk** puts your writing in the 3D notebook. Use **Save PNG** for a 1656 × 1176 copy before you leave Steveston. |
+| Try the tea drawer | Tap the Sencha drawer at the back or press **T** to open and close it. |
+| Leave | Choose **Exit shop**, press **E** or **Esc**, or walk through the door. |
+
+**Back on the waterfront.** Open **Shops** to find Timothy’s gelato at pin **7**, the fishing boats at **8** and Pajo’s Fish & Chips at **9**. Look between the boats for seals. In spring the vendors put spot prawns on ice. Choose **Free walk** on the sales float to explore another 50 m of dock.
+
+### Paddling at Golden Ears
+
+[Start at Golden Ears](https://zhiyaowen999.github.io/vancouver-trails/#golden) and choose **Canoe** (<kbd>C</kbd>) from the trail. For a sunrise paddle, choose **Lakeside camp** first. Pitch the tent, light the lantern, secure the food and select **Dawn at the lake**.
+
+| On the water | Keyboard | Touch |
+| --- | --- | --- |
+| Paddle forward | **W** | Tap **Paddle** for one stroke or hold it to keep going |
+| Turn | **A** / **D** | **Left** / **Right** |
+| Brake and reverse | **S** | **Reverse** |
+| Switch camera | **Q** | **Chase view** / **First person** |
+| Follow a loop | **Space** | **Auto paddle**. Steer to take control |
+| Return to land | **C** or **Esc** | **Back to shore** |
+
+## All 19 places
+
+Each link opens the corresponding stop in the game. The numbers match the **Places** map.
+
+| Place | Try this |
+| --- | --- |
+| [01 · Lions Gate Bridge](https://zhiyaowen999.github.io/vancouver-trails/#stanley) | Watch ships pass under the bridge from the Stanley Park Seawall. |
+| [02 · Lynn Canyon](https://zhiyaowen999.github.io/vancouver-trails/#lynn) | Look down from the suspension bridge. |
+| [03 · Deep Cove](https://zhiyaowen999.github.io/vancouver-trails/#cove) | Take in the view from Quarry Rock, then choose **Kayak**. |
+| [04 · Grouse Mountain](https://zhiyaowen999.github.io/vancouver-trails/#grouse) | Ride the gondola up to the summit station. |
+| [05 · Cypress Mountain](https://zhiyaowen999.github.io/vancouver-trails/#cypress) | See the city lights from Barrett’s View. |
+| [06 · Lighthouse Park](https://zhiyaowen999.github.io/vancouver-trails/#light) | Watch the beacon at Point Atkinson. |
+| [07 · English Bay](https://zhiyaowen999.github.io/vancouver-trails/#bay) | Set the time to **Night** for fireworks over the water. |
+| [08 · Granville Island](https://zhiyaowen999.github.io/vancouver-trails/#market) | Catch the ferry at the Public Market docks. |
+| [09 · Joffre Lakes](https://zhiyaowen999.github.io/vancouver-trails/#joffre) | Walk out on the boardwalk at Lower Lake. |
+| [10 · Garibaldi Lake](https://zhiyaowen999.github.io/vancouver-trails/#lake) | Stargaze near the Battleship Islands. |
+| [11 · Panorama Ridge](https://zhiyaowen999.github.io/vancouver-trails/#panorama) | Look across Garibaldi Lake from the ridge. |
+| [12 · Porteau Cove](https://zhiyaowen999.github.io/vancouver-trails/#porteau) | Camp beside Howe Sound at sunset. |
+| [13 · Brandywine Falls](https://zhiyaowen999.github.io/vancouver-trails/#brandywine) | Watch the waterfall plunge into the basalt gorge. |
+| [14 · Stawamus Chief](https://zhiyaowen999.github.io/vancouver-trails/#chief) | Look over Howe Sound from First Peak. |
+| [15 · Wedgemount Lake](https://zhiyaowen999.github.io/vancouver-trails/#wedge) | Visit the A-frame hut and alpine camp. |
+| [16 · Train Wreck](https://zhiyaowen999.github.io/vancouver-trails/#wreck) | Explore the painted boxcars near the Cheakamus River. |
+| [17 · Steveston Fisherman’s Wharf](https://zhiyaowen999.github.io/vancouver-trails/#steveston) | [Enter Nikaido](https://zhiyaowen999.github.io/vancouver-trails/#nikaido), then walk down to the fishing boats. |
+| [18 · White Rock Pier](https://zhiyaowen999.github.io/vancouver-trails/#whiterock) | Choose **Lift crab trap** to see a Dungeness crab up close. |
+| [19 · Golden Ears](https://zhiyaowen999.github.io/vancouver-trails/#golden) | Camp at North Beach and paddle Alouette Lake at dawn. |
+
+## Controls
+
+| Action | How |
+| --- | --- |
+| Choose a place | **Places** or **M** |
+| Look around and zoom | Drag to turn, pinch or scroll to zoom, double-click to centre |
+| Walk or pause | Play button or **Space**. Change pace with the speed selector |
+| Leave the guided route | **Free walk** or **F**, then **W A S D** or the touch arrows |
+| Ride a Mobi bike | **Ride Mobi** or **B** at Lions Gate Bridge, English Bay or Granville Island |
+| See the elevation model | **Terrain** or **4**. Return with **Walk** or **2** |
+| Change time, season or weather | Select the sun button. Try rain for reflections on wet streets |
+| Adjust sound | Select the speaker or press **V**, then drag the volume slider |
+| Save a picture | Camera button or **P** |
+| Return to the start | Reset button or **R** |
+
+### Play offline
+
+Open [index.html on GitHub](https://github.com/ZhiyaoWen999/vancouver-trails/blob/master/index.html), choose **Download raw file**, then open the saved file in a recent version of Chrome or Edge with WebGL 2 enabled. The game includes all 19 locations and their assets in that one file. No installation or network connection is required to play.
+
+## Build from source
+
+From the repository root, run these commands with Node.js. Neither requires an npm install.
+
+```sh
+node build.cjs index.html
+node check-experiences.cjs
+```
+
+The first bundles the game. The second checks the shop layout, doorways, Billy’s movement, pier access and canoe controls. The source modules, compressed elevations, maps and vendored Three.js files are in [dist](dist).
+
+- Run `python validate.py` with NumPy and Pillow to check terrain data.
+- With Playwright and Chromium installed, run `node verify.cjs` to test the interface. Set `TRAIL_SMOKE=1` to exercise all locations on demand, including the Nikaido shortcut. Use `TRAIL_CHROME` to select an existing Chromium executable.
+- See the [Chinese technical notes](NOTES.zh-CN.md) for the build process and data sources.
+
+### Tech Stack
 
 | Component | Technology |
 | --- | --- |
 | Rendering | Three.js / WebGL 2 |
 | Terrain | LidarBC / Copernicus DEM |
-| Water & Lighting | Custom GLSL shaders |
+| Water and lighting | Custom GLSL shaders |
 | Audio | Web Audio API |
-| Data Processing | Python / NumPy |
-
-## Getting Started
-
-[Play online](https://zhiyaowen999.github.io/vancouver-trails/) or download [index.html](https://github.com/ZhiyaoWen999/vancouver-trails/blob/master/index.html) with GitHub's **Download raw file** button and open it in Chrome or Edge. All runtime assets are embedded. The interface opens in English by default. Use the language button in the top-right corner to switch to Chinese.
-
-Drag to look around. Press **Space** to walk, **B** to ride a Mobi bike on waterfront routes, **M** to change locations, **F** for free movement and **V** to toggle sound. The sun button controls weather, rain reflections, and time of day (try night at English Bay for fireworks). Try the yellow action button at each location, including three interactive campsites.
-
-When you select a place online, the address updates. Copy the URL to send someone straight to that location.
-
-### Three new stops
-
-- **[17 · Steveston Fisherman’s Wharf](https://zhiyaowen999.github.io/vancouver-trails/#steveston)** — Start on Moncton Street at Nikaido. Open **Shops** (**G**) to find the village businesses, the fishing boats or Pajo’s separate floating restaurant. Choose **Free walk** on the sales float to go about 50 m farther along the outer dock. Look for seals between the boats. Switch to spring to see spot prawns on ice.
-- **[18 · White Rock Pier](https://zhiyaowen999.github.io/vancouver-trails/#whiterock)** — Walk the pier, watch the anglers and try **Lift crab trap** to see a Dungeness crab up close.
-- **[19 · Golden Ears](https://zhiyaowen999.github.io/vancouver-trails/#golden)** — Follow the 286 m forest path to Alouette Lake or choose **Lakeside camp**. Pitch a tent at North Beach, light the lantern, stow food and watch dawn break by the canoe. **Back to trail** restores your earlier position and time.
-
-### Inside Nikaido
-
-Select the shop door, choose **Enter Nikaido** or press **E** near the entrance. You can also use **F** and walk forward through the door. Inside, drag to look around and use **W A S D** or the touch arrows to move.
-
-- Use **Next display** (**Q**) to visit 12 displays. Look for fountain pens, a sample book, cards and journals, craft supplies, pencils, washi tape, cutting tools, stamps, loose leaf tea, teaware, the counter and the drawer cabinet.
-- Pick a pen from the trays or select **Inspect pen** on the writing page. Drag to turn it or use the arrow keys. **Nib close-up** shows the split tip and the feed underneath.
-- Click the open notebook or press **I**. Draw with a mouse, finger or stylus in five ink colours. **Save PNG** downloads your page at 1656 × 1176. **View on desk** transfers the marks to the 3D notebook. They last until you leave the Steveston scene.
-- Pick a stamp at the display or use **J**. Choose a paw print, maple leaf, mountain or fishing boat, then tap the page to stamp it. You can switch back to the pen on the same page.
-- Select **Meet Billy** or press **H** to look at the brown dachshund by the door. Use **N** to switch between the window, the mat and a portrait. Scroll or pinch to zoom. Tap Billy or press **H** again to watch him get up, walk over and sniff. Use the camera or press **P** to save a PNG without controls. Photo resolution depends on the device.
-- At the back, select the Sencha sample drawer or use **T** to open and close it. Walk back onto the street or choose **Exit shop** (**E** or **Escape**).
-
-### Paddling at Golden Ears
-
-Choose **Canoe** or press **C** from the trail or the dawn campsite. Use **W** to paddle, **S** to brake and reverse and **A/D** to steer. The on-screen controls also work by touch. **Q** changes the camera and **Space** follows a loop. Steering takes back control. **C** or **Escape** returns you to land.
-
-## Build from source
-
-Run `node build.cjs index.html` from the repository root. No package installation is required for this step. The individual modules, compressed elevation samples, map images and vendored Three.js build are in [dist](dist). Run `node check-experiences.cjs` for map, doorway, furniture, pier and canoe checks. For an optional check of the terrain, run `python validate.py` with NumPy and Pillow. With Playwright and Chromium installed, `node verify.cjs` exercises the interface. Set `TRAIL_SMOKE=1` for an on-demand WebGL pass through all locations and `TRAIL_CHROME` to use an existing Chromium executable. See the [technical notes in Chinese](NOTES.zh-CN.md).
+| Data processing | Python / NumPy |
 
 ## Terrain and credits
 

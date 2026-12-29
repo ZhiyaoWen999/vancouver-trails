@@ -71,6 +71,7 @@ const ppt=$('#precip'),ctx=ppt.getContext('2d');
 let language='en';
 const tr=(zh,en)=>language==='en'?en:zh;
 const villageUI=villageGuide({$,all,icon,tr,st,view:()=>viewer,show,tell,
+  shareRoom(inside){if(!loading)sharePlace(inside?'nikaido':'steveston')},
   refresh(){updateMapUI();progress();weather()},stop:()=>setWalking(false),leave:leaveExtra,release:releaseControls});
 // Audio unlocks on a purposeful gesture. An explicit mute survives travel, restart
 // and reload. The volume changes the application's output only.
@@ -656,15 +657,24 @@ function picker(saved){
 }
 selector.onclick=()=>picker();
 panel.addEventListener('close',()=>{if(dismissAtlas)dismissAtlas()});
-// A link such as #golden names a place, never a camera or an external asset.
-function linkedSite(){
- return location.hash?places.findIndex(p=>p.id===location.hash.slice(1)):0
+// Nikaido shares Steveston's terrain. The address records the room, never the
+// player's position, photos or writing. Switching doors keeps the same scene.
+function sharePlace(id){
+ if(!started||!/^https?:$/.test(location.protocol)||location.hash.slice(1)===id)return;
+ try{history.replaceState(history.state,'',location.href.split('#')[0]+(id?'#'+id:''))}catch{}
 }
-window.addEventListener('hashchange',()=>{
- const next=linkedSite();
- if(started&&next>=0&&next!==site)travel(next)
-});
-async function travel(i){
+function followAddress(){
+ const name=location.hash.slice(1),shop=name==='nikaido';
+ const next=name?places.findIndex(p=>p.id===(shop?'steveston':name)):0;
+ if(next<0||loading||testing)return;
+ if(next!==site)return travel(next,shop);
+ if(here().id==='steveston'&&shop!==villageUI.indoor()){
+   if(st.mode!=='b')setMode('b');
+   villageUI.toggle()
+ }
+}
+window.addEventListener('hashchange',()=>{if(started)followAddress()});
+async function travel(i,shop=false){
  if(loading||testing)return;
  loading=true;setWalking(false);keys.clear();panel.close();rateList(false);
  const p=places[i];$('#loading span').textContent='Traveling to '+englishName(p)+'…';$('#loading').hidden=false;
@@ -673,11 +683,10 @@ async function travel(i){
   leaveExtra();site=i;length=p.len;st.bike=false;
   Object.assign(st,pose(),terrainPose(),{t:0,eventTime:0,mode:'b'});
   path.step='any';path.max=String(length);$('.readout small').textContent=' / '+Math.round(length)+' m';
-  setMode('b');progress();weather();viewer.render(st);
-  if(started&&/^https?:$/.test(location.protocol)){
-   // Let a copied address reopen this stop without creating a history entry per hop.
-   try{history.replaceState(history.state,'',location.href.split('#')[0]+(i?'#'+p.id:''))}catch{}
-  }
+  setMode('b');
+  if(shop)villageUI.toggle();
+  progress();weather();viewer.render(st);
+  sharePlace(shop?'nikaido':i?p.id:'')
   last=moment=performance.now();frames=0;
  }catch(e){console.error(e);tell(tr('地点加载失败，请检查浏览器是否支持 WebGL 2 和流式解压','Loading failed. Check WebGL 2 and decompression support.'))}
  finally{loading=false;$('#loading').hidden=true}
@@ -781,7 +790,7 @@ function moreInfo(){
  '<p>LidarBC · 2025-08-26 · 092G035_1_2_1 / 092G035_1_2_3 · DEM + DSM · NAD83(CSRS) / UTM 10N · CGVD2013</p>'+`<p><a href="https://lidar.gov.bc.ca/" target="_blank" rel="noopener">LidarBC</a>　<a href="https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services/LiDAR_BC_S3_Public/FeatureServer/5" target="_blank" rel="noopener">${tr("DEM 索引","DEM index")}</a>　<a href="https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services/LiDAR_BC_S3_Public/FeatureServer/1" target="_blank" rel="noopener">${tr("DSM 索引","DSM index")}</a>　<a href="https://cscehistory.ca/national/lions-gate-bridge-vancouver-british-columbia/" target="_blank" rel="noopener">${tr("桥梁资料","Bridge history")}</a></p>
 `;
  const note=tr('路线由测绘地形拟合或手工选点。远山与材质部分使用生成图像。吊桥、栈道、地标、动植物、船只和活动为模拟。空白区以水面及局部模拟岸线表现。仅供体验，请勿用于导航。','Routes are fitted to the terrain or sketched by hand. Some distant scenery and textures use generated imagery. Bridges, docks, landmarks, wildlife, vegetation, boats and activities are simulated. Water and modelled shorelines fill data gaps. For exploration only. Do not use for navigation.');
- show('<h2>'+label+'</h2><p>'+route+'</p>'+(d.id==='steveston'?'<p>'+tr('打开「商铺」查看位置。从街上点门或按 E 进文具店。用 W A S D 或触屏方向键走动，Q 看陈列，点笔架查看钢笔，点试写本或按 I 试写。按 J 盖章，T 查看茶样。H 找到 Billy，再按一次和它打招呼。N 切换三个拍摄角度，滚轮或双指缩放，P 保存照片。E 或 Esc 出店。店内与立面按公开照片和地图近似建模。','Open Shops for the village map. At Nikaido, select the door or press E to enter. Use W A S D or the touch arrows to walk. Q tours the displays. Select a pen to turn it over or use I to write. Use J to try the stamps or T to open the tea drawer. Press H to meet Billy and again to say hello. N cycles through three angles. Scroll or pinch to zoom and use P to save a photo. E or Escape takes you outside. The shop layout is based on public photos and maps.')+'</p><p>'+villageUI.credit+'</p>':'')+(d.id==='golden'?'<p>'+tr('在步道上或露营后看日出时选择「独木舟」。点一下划一桨，按住持续划行。拖动环视，双击回正。选择「自动划」可以沿北滩外侧巡游，转向就能接管。','Choose Canoe on the trail or at sunrise after camp. Tap Paddle for one stroke or hold to keep moving. Drag to look, double-click to face forward. Choose Auto paddle to tour North Beach. Steer to take over.')+'</p>':'')+'<table><tbody>'+keys.map(([a,b])=>'<tr><td>'+a+'</td><td>'+b+'</td></tr>').join('')+'</tbody></table><p>'+instructions+'</p><p>'+mapHelp+'</p>'+seawall+'<p>'+origin+'</p><p>'+details+'</p>'+(d.file?'<small>'+d.file+'</small>':'')+'<p>'+note+'</p><details><summary>'+tr('数据来源与许可','Sources and licences')+'</summary><p><a href="https://lidar.gov.bc.ca/" target="_blank" rel="noopener">LidarBC</a>　<a href="https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM" target="_blank" rel="noopener">Copernicus</a></p><small>Contains information licensed under the Open Government License – British Columbia.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.<br>Contains modified Copernicus Sentinel data (2024).<br>Poly Haven · CC0 textures and rock scans.</small><p><a href="./vendor/LICENSE" target="_blank" rel="noopener">Three.js</a></p></details>')
+ show('<h2>'+label+'</h2><p>'+route+'</p>'+(d.id==='steveston'?'<p>'+tr('在漫步模式按 E，或打开「商铺」选择「进 Nikaido 逛逛」，从码头也能直接进店。点地图上的 1 到店门外。用 W A S D 或触屏方向键走动，Q 看陈列，点笔架查看钢笔，点试写本或按 I 试写。按 J 盖章，T 查看茶样。H 找到 Billy，再按一次和它打招呼。N 切换三个拍摄角度，滚轮或双指缩放，P 保存照片。E 或 Esc 出店。店内与立面按公开照片和地图近似建模。','In Walk mode, press E from anywhere in Steveston or choose Shops → Enter Nikaido. Pin 1 takes you to the storefront. Use W A S D or the touch arrows to walk. Q tours the displays. Select a pen to turn it over or use I to write. Use J to try the stamps or T to open the tea drawer. Press H to meet Billy and again to say hello. N cycles through three angles. Scroll or pinch to zoom and use P to save a photo. E or Escape takes you outside. The shop layout is based on public photos and maps.')+'</p><p>'+villageUI.credit+'</p>':'')+(d.id==='golden'?'<p>'+tr('在步道上或露营后看日出时选择「独木舟」。点一下划一桨，按住持续划行。拖动环视，双击回正。选择「自动划」可以沿北滩外侧巡游，转向就能接管。','Choose Canoe on the trail or at sunrise after camp. Tap Paddle for one stroke or hold to keep moving. Drag to look, double-click to face forward. Choose Auto paddle to tour North Beach. Steer to take over.')+'</p>':'')+'<table><tbody>'+keys.map(([a,b])=>'<tr><td>'+a+'</td><td>'+b+'</td></tr>').join('')+'</tbody></table><p>'+instructions+'</p><p>'+mapHelp+'</p>'+seawall+'<p>'+origin+'</p><p>'+details+'</p>'+(d.file?'<small>'+d.file+'</small>':'')+'<p>'+note+'</p><details><summary>'+tr('数据来源与许可','Sources and licences')+'</summary><p><a href="https://lidar.gov.bc.ca/" target="_blank" rel="noopener">LidarBC</a>　<a href="https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM" target="_blank" rel="noopener">Copernicus</a></p><small>Contains information licensed under the Open Government License – British Columbia.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.<br>Contains modified Copernicus Sentinel data (2024).<br>Poly Haven · CC0 textures and rock scans.</small><p><a href="./vendor/LICENSE" target="_blank" rel="noopener">Three.js</a></p></details>')
 }
 
 function setMode(m){
@@ -1039,8 +1048,7 @@ async function start(){
   viewer=makeViewer(canvas);size();window.addEventListener('resize',()=>{if(testing)stopTest=true;size()});
  }catch(e){console.error(e);failed('WebGL 2 is unavailable. Open in Chrome or Edge with hardware acceleration enabled.');return}
  await viewer.create(localAssets);
- const destination=linkedSite();
- if(destination>0)await travel(destination);
+ await followAddress();
  if(!site){setMode('b');viewer.render(st)}
  await raf();
  performance.mark('frameReady');

@@ -101,11 +101,23 @@ await modal('travel');assert.equal(await p.locator('.choice img').count(),19);aw
    assert.equal(await p.isVisible('#canoe'),i===18);
    assert.equal(await p.isVisible('#shopMap'),i===16);
    if(i===16){
+    const hash=()=>new URL(p.url()).hash;
+    assert.equal(hash(),'#steveston');
+    assert(await p.isVisible('#enterShop'));
+    await press('e');assert((await step(0)).inside);assert.equal(hash(),'#nikaido');
+    await press('e');assert(!(await step(0)).inside);assert.equal(hash(),'#steveston');
+    await click('#reset');
     await click('#free');await p.keyboard.down('w');assert((await step(5.9)).inside);await p.keyboard.up('w');
+    assert.equal(hash(),'#nikaido');
     await p.keyboard.down('s');assert(!(await step(5.9)).inside);await p.keyboard.up('s');
+    assert.equal(hash(),'#steveston');
     await click('#reset');await frame(i);
     await press('g');assert.equal(await p.locator('[data-store]').count(),19);
     await click('[data-store="pajo"]');assert.match(await p.textContent('#sceneTitle'),/Pajo/);
+    // E works if only Shops is visible, including at a remote directory stop.
+    assert(!await p.isVisible('#enterShop'));
+    await press('e');assert((await step(0)).inside);assert.equal(hash(),'#nikaido');
+    await press('Escape');assert.equal(hash(),'#steveston');
     await click('#shopMap');await click('#insideNikaido');assert((await step(.3)).inside);
     await press('q');assert.equal(await p.textContent('#part'),'Fountain pens');
     await click('#language');assert.equal(await p.textContent('#part'),'钢笔与墨水');
@@ -207,6 +219,13 @@ await modal('travel');assert.equal(await p.locator('.choice img').count(),19);aw
   await p.reload({timeout:180000});await p.waitForSelector('#loading',{state:'hidden'});
   assert.equal(await p.textContent('#sceneTitle'),'Golden Ears');
   assert.equal(await p.getAttribute('html','lang'),'en');
+  await p.goto(offline+'#nikaido');
+  await p.waitForSelector('#lookCloser',{state:'visible'});
+  assert.equal(await p.textContent('#sceneTitle'),'Nikaido');
+  await p.reload({timeout:180000});await p.waitForSelector('#loading',{state:'hidden'});
+  assert.equal(await p.textContent('#sceneTitle'),'Nikaido');
+  assert.equal(await p.textContent('#idx'),'17 / 19');
+  await press('e');assert.equal(new URL(p.url()).hash,'#steveston');
   assert.equal(layers,8);assert.equal(distance.toFixed(3),'2331.849');assert.deepEqual(errors,[]);
   console.log('PASS',distance.toFixed(3),'m',layers,'surface layers');return;
  }

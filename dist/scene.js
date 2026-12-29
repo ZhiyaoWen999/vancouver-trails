@@ -1262,7 +1262,7 @@ export function makeViewer(canvas){
     if(k>0&&k<4.46&&Math.hypot(u+(i-u)*k-x0,1.36*(v+q.y*k-y0),w+(j-w)*k-z0)<.361)return 'dog'
   }
   const t=(-.777-w)/(j-w);
-  if(t>0&&t<10&&Math.abs(u+t*(i-u)+.425)<.664&&v+t*q.y>.016&&v+t*q.y<2.446)return 'door';
+  if(t>0&&(inside||room.atShopFront(o.x,o.z))&&Math.abs(u+t*(i-u)+.425)<.664&&v+t*q.y>.016&&v+t*q.y<2.446)return 'door';
   if(!inside)return '';
   const zDrawer=current.shop.drawer.open?-11.61:-11.964;
   const k=(zDrawer-w)/(j-w);
