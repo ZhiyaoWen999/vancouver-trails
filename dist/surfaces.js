@@ -615,10 +615,10 @@ function siteRocks({stone,d,ground,pos,roadDistance,width,waterY,L,glacier,has,o
     }
  }
  if(lynn){
-  for(let j=0;j<540;j++){
+  for(let j=0;j<260;j++){
     let x=R(-60,44),z=R(-44,41),y=ground(x,z);
-    if(y<90||y>124)continue;
-    group(x,z,R(.3,1.93),R(.51,1.06),0,true)
+    if(y<90||y>101)continue;
+    group(x,z,R(.2,1.23),R(.41,.87),0,true)
   }
  }
  if(!market&&!lynn&&!beach&&!has('cypress')){

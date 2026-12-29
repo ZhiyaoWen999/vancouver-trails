@@ -304,7 +304,7 @@ function createSiteWater(U,waterY,{d,ground}){
 // a smoothed low point from each cross section and advect foam downstream.
 function canyonRiver(U,path,ground){
   const line=new T.CatmullRomCurve3(path.map(([x,z,y])=>v(x,y,z)));
-  const n=Math.ceil(line.getLength()/.43),across=32,rows=[],xyz=[],stream=[],indices=[];
+  const n=Math.ceil(line.getLength()/.43),across=40,rows=[],xyz=[],stream=[],indices=[];
   let length=0;
   for(let j=0;j<=n;j++){
     const t=j/n,p=line.getPointAt(t),f=line.getTangentAt(t);
@@ -312,25 +312,39 @@ function canyonRiver(U,path,ground){
     if(j)length+=p.distanceTo(rows[j-1].p);
     let low=Infinity;
     for(let k=-7;k<=7;k++)low=min(low,ground(p.x+r.x*k,p.z+r.y*k)+.013*k*k);
-    rows.push({p,r,bed:low+.46,s:length});
+    rows.push({p,r,bed:low+.86,s:length});
   }
   for(let j=0;j<=n;j++){
     const row=rows[j];
     let y=0;
     for(let k=-5;k<=5;k++)y+=rows[clamp(j+k,0,n)].bed*(6-abs(k));
-    row.y=min(y/36,j?rows[j-1].y:Infinity);
+    row.y=y/36;
+    // The raster contains a transverse sill near the lower bend. Keep
+    // a continuous free surface over it, with a rapid below the lip.
+    if(row.p.x>-7){
+      const lower=mix(92.06,89.95,ease(35.8,40.8,row.p.x));
+      row.y=mix(row.y,lower,ease(-8.,-3.,row.p.x)*(1-ease(62,77,row.p.x)));
+    }
+    if(j)row.y=min(row.y,rows[j-1].y);
   }
   for(let j=0;j<=n;j++){
     const {p,r,s,y}=rows[j],grade=(rows[max(j-4,0)].y-rows[min(j+4,n)].y)/3.4;
-    const fall=ease(.018,.37,grade),width=10.6-.93*fall;
+    const fall=ease(.018,.37,grade),width=10.6-.93*fall+8.4*ease(60,79,p.x);
+    // The broad reach lies east of the bridge: align cross sections with
+    // the grid here, so the inside of a tight turn cannot fold over.
+    const reach=ease(4,23,p.x)*(1-ease(53,72,p.x));
     for(let k=0;k<=across;k++){
-      const u=k/across*2-1,side=width*u,x=p.x+side*r.x,z=p.z+side*r.y;
-      const high=y-1.95*ease(.66,1,abs(u));
+      const u=k/across*2-1,side=mix(width,20.,reach)*u;
+      const x=p.x+side*r.x*(1-reach),z=p.z+side*mix(r.y,1,reach);
+      const high=y-1.95*ease(.78,1,abs(u));
       const clearance=high-ground(x,z);
-      xyz.push(x,high,z);stream.push(side,s,fall,clamp(clearance,-.9,1.2));
+      xyz.push(x,high,z);stream.push(side,s,fall,min(clearance,1.2));
       if(j&&k){
         const i=j*(across+1)+k,upper=i-across-1;
-        indices.push(upper-1,i-1,i,upper-1,i,upper);
+        // Omit quads fully buried in the gorge. Leave a generous band
+        // behind the shoreline for wave crests and irregular cliffs.
+        const gap=max(stream[4*upper-1],stream[4*i-1],stream[4*i+3],stream[4*upper+3]);
+        if(gap>=-3.6)indices.push(upper-1,i-1,i,upper-1,i,upper);
       }
     }
   }
@@ -356,22 +370,34 @@ function canyonRiver(U,path,ground){
     void main(){
       float d=length(cameraPosition-world);
       float fall=river.z;
-      float edge=(1.-smoothstep(.01,.42,river.w))*(1.-smoothstep(7.,10.6,abs(river.x)));
-      vec2 flow=river.xy+vec2(.28*sin(.94*river.y+.96*river.x),-1.72*phase);
-      float f=fnoise(flow*vec2(1.87,.74));
-      float eddy=N(flow*vec2(2.46,.82)+vec2(.045,.37)*phase);
-      float small=N(flow*vec2(6.,3.72)+vec2(.26,-1.84)*phase);
-      float ripples=.5+.5*sin(flow.y*6.8+5.1*f+eddy*4.8);
-      float froth=smoothstep(.43,.79,f*.52+small*.23+eddy*.25+.19*fall);
-      float whitewater=(.074+.72*fall+.52*edge)*froth+.18*fall+.23*edge+.32*smoothstep(.71,.91,.73*f+.27*ripples);
-      float shadow=.69*siteSun(world)+.31*smoothstep(.35,.81,fnoise(world.xz*.103));
-      vec3 color=mix(vec3(.056,.205,.209),vec3(.248,.611,.546),.45*f+.31*edge+.24*fall);
-      color+=vec3(.083,.16,.193)*(.32+.68*ripples)*eddy;
-      // Streamwise filaments fan apart as the current leaves a rapid.
-      float streak=N(vec2(flow.x*5.2+f*1.3,flow.y*.71+eddy*.31));
-      whitewater+=.39*smoothstep(.65,.88,streak)*(.23+.77*fall);
-      color=mix(color,vec3(.843,.961,.94),clamp(whitewater,.0,.98));
-      color*=mix(vec3(.76,.86,.94),vec3(1.17,1.106,1.),shadow);
+      vec2 uv=river.xy;
+      // Foam accelerates through the steep reach. The wake decays downstream.
+      float spray=max(fall,smoothstep(120.,134.,uv.y)*(1.-smoothstep(136.,149.,uv.y)));
+      spray=max(spray,smoothstep(207.,214.,uv.y)*(1.-smoothstep(215.,226.,uv.y)));
+      float drift=phase*1.13;
+      float boil=fnoise(uv*.78-vec2(.15,1.5)*phase);
+      float eddy=fnoise(uv*.34+vec2(.32,-.51)*phase);
+      vec2 flow=vec2(uv.x+.59*eddy+.38*boil,uv.y-drift);
+      float streak=N((flow-vec2(0.,phase*1.4))*vec2(4.2,.66)+boil);
+      float ripple=N(flow*vec2(2.,8.1)+eddy*1.73);
+      float lace=fnoise(flow*vec2(2.9,1.76)+boil*2.);
+      float edge=1.-smoothstep(.015,.42,river.w);
+      float foam=smoothstep(.28,.81,.52*streak+.25*boil+.23*lace+.095*fall);
+      float white=(.12+.46*foam)*fall+.49*spray*foam+.36*edge*foam;
+      white+=.31*spray*smoothstep(.31,.83,lace*.7+boil*.3);
+      white+=.26*smoothstep(.66,.88,lace+.14*spray)*(.4+.6*streak);
+      float sun=siteSun(world+vec3(0.,.12,0.));
+      float bed=smoothstep(.07,.74,river.w);
+      float pool=smoothstep(137.,151.,uv.y)*(1.-smoothstep(172.,189.,uv.y))+.62*smoothstep(216.,228.,uv.y);
+      vec3 color=mix(vec3(.17,.466,.403),vec3(.017,.189,.176),bed);
+      color=mix(color,vec3(.012,.133,.169),pool*bed*.81);
+      color*=.59+.51*eddy+.20*boil;
+      color+=vec3(.099,.322,.263)*(.46*spray+.29*boil+.25*sun);
+      vec3 sky=mix(vec3(.032,.098,.112),vec3(.52,.729,.788),smoothstep(.35,.76,ripple*.58+eddy*.42));
+      color=mix(color,sky,.19+.13*pool);
+      color+=vec3(.62,.77,.83)*smoothstep(.75,.94,ripple*.69+lace*.31)*(.64+.4*sun);
+      color=mix(color,vec3(.81,.925,.962)*(.77+.32*ripple),clamp(white,0.,.98));
+      color*=mix(vec3(.69,.82,.89),vec3(1.14,1.12,1.05),sun);
       gl_FragColor=vec4(grade(color,d,world.y),1.);
     }`
   });

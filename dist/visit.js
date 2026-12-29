@@ -56,7 +56,6 @@ function enrichSite({d,decor,U,pos,basePath,width,head,L,ground,waterY,spanStart
      alloy.rod(p(j+k,top(j+k)),p(j+k,top(j+k)-.154),.022,gray,.021,8,true)
     }
     for(let h of [.15,.93]){pole(p(j,0),h,h+.072,.061,0x7f8a80);alloy.rod(p(j,h+.032,-.04),p(j,h+.032,-.078),.019,0xb5bfae,.019,6,true)}
-    for(let j2=0;j2<6;j2++)alloy.rod(p(j+j2*.215,1.153,-.007),p(j+j2*.215+.015,1.153,-.007),.065,0x9b7048,.065,8);
    }
    if(dock)for(let s=5;s<L-2;s+=14){
     const P=(u,h,w)=>pos(s+w,1.85+u,h);
@@ -340,7 +339,7 @@ async function visit(d,U,gl){
     if(i===x0||j===z0)continue;
     if(far&&abs(i-k/2)<(has('wedge')?224:168)&&abs(j-k/2)<(has('wedge')?224:168))continue;
     const a=ii-stride-1,b=a+1,c=ii-1;
-    if(max(y,landscape.vertices[a*3+1],landscape.vertices[b*3+1],landscape.vertices[c*3+1])>=waterY-.48)
+    if(has('lynn')||max(y,landscape.vertices[a*3+1],landscape.vertices[b*3+1],landscape.vertices[c*3+1])>=waterY-.48)
       landscape.ix.push(a,c,b,c,ii,b)
    }
  }
@@ -423,7 +422,7 @@ async function visit(d,U,gl){
  for(let s=0;s<L;s+=.5){
    let q=min(L,s+.5),w=width(s),w2=width(q);
    if(board){
-    let a=pos(s),b=pos(q),c=shade(has('market')?0xaa7950:0x916444,R(.83,1.22));
+    let a=pos(s),b=pos(q),c=shade(has('market')?0xaa7950:0x796652,R(.83,1.22));
     const g=(s,w,y=0)=>pos(s,w,y),k=q-.009;
     boards.quad(g(s,-w),g(s,w),g(k,w2),g(k,-w2),c,shade(c,.92));
     solids.quad(g(s,-w),g(s,w),g(s,w,-.13),g(s,-w,-.13),0x4b3224);
@@ -452,14 +451,12 @@ async function visit(d,U,gl){
   const p=(s,h)=>pos(s,w*side,h);
   for(let s=a;s<b-.01;s+=1.6){
     let q=min(b,s+1.6),color=bridge?0x334349:0x715139;
-    logs.rod(p(s,-.1),p(s,high),bridge?.045:.072,color,bridge?.042:.074,6);
-    logs.rod(p(s,high),p(q,high),bridge?.063:.073,bridge?0x70452b:0x946d43);
+    logs.rod(p(s,-.1),p(s,high),bridge?.029:.072,color,bridge?.027:.074,6);
+    if(!bridge)logs.rod(p(s,high),p(q,high),.073,0x946d43);
     if(bridge){
      let cable=t=>high+.12+3.4*(2*(t-a)/(b-a)-1)**2;
-     solids.rod(p(s,cable(s)),p(q,cable(q)),.059,0x4a5251);
-     solids.rod(p(s,0),p(s,cable(s)),.017,0x404d50,.014,4);
-     for(let f=1;f<6;f++)solids.rod(p(s,.17*f),p(q,.17*f),.009,0x67706a,.009,3);
-     for(let j=1;j<6;j++){const k=mix(s,q,j/6);solids.rod(p(k,0),p(k,high),.0095,0x65665a,.0095,3)}
+     solids.rod(p(s,cable(s)),p(q,cable(q)),.032,0x414a47);
+     solids.rod(p(s,0),p(s,cable(s)),.011,0x404d50,.009,5);
      solids.rod(p(s,-.12),p(q,-.12),.084,0x26383a);
     }else logs.rod(p(s,.49),p(q,.49),.042,0x695139)
   }
@@ -524,7 +521,9 @@ async function visit(d,U,gl){
     rail(0,spanStart,side,1.12,1.02);rail(spanEnd,L,side,1.12,1.02)
   }
   await upgradeLynn({decor,U,ground,pos,head,rail,spanStart,spanEnd,L,solids,logs,canyonRiver,T,mat,Batch,getSeed,setSeed,mix,sin,PI});
-  const path=[[-110,-89,109],[-95,-52,105],[-47,-25,100],[-20,-22,99.6],[-11,-16,95.7],[-5,-7,91.8],[1,0,91.75],[5,17,91.55],[18,30,90.36],[38,36,89.97],[68,51,88.71],[80,87,85.3]];
+  const path=[[-110,-89,109],[-95,-52,105],[-47,-25,100],[-20,-22,99.6],[-11,-16,95.7],[-5,-7,91.8],[1,0,91.75],[5,17,91.55],[18,30,90.36],[38,36,89.97],[68,51,88.71],[78,77,88.5],[91,88,88.2],[102,105,86.7],[109,116,86.5],[123,132,86.1],[131,150,84],[132,171,83.5],[130,191,81.7]];
+   lynnWalls({U,geom,decor,ground,roadDistance,Batch,T});
+   lynnWire({spanStart,spanEnd,pos,decor,U,T,Batch});
   decor.add(canyonRiver(U,path,ground));
  }
  if(has('light')){
@@ -815,6 +814,14 @@ async function visit(d,U,gl){
    if(has('lake')){eye.set(...pos(L*.745,0,1.47));yaw=-.92;pitch=.235}
    if(camp?.view){const c=camp.view(st);if(c){eye.set(...c.eye);look(...c.at)}}
   }
+   // Ease toward the rail only when the walker turns to look down.
+   if(has('lynn')&&!st.free&&!st.special){
+     const turn=sin(st.yaw),span=ease(spanStart,spanStart+4,s)*(1-ease(spanEnd-4,spanEnd,s));
+     let lean=ease(.43,.92,abs(turn))*ease(.07,.48,-pitch-st.pitch+.041)*span;
+     const offset=(Math.sign(turn)*.571-st.side)*lean;
+     const reach=.275*lean;
+     eye.x+=offset*cos(yaw)+reach*sin(yaw);eye.z+=offset*sin(yaw)-reach*cos(yaw);
+   }
   const a=yaw+st.yaw;
   return [eye,a,clamp(pitch+st.pitch-.041,-1.4,1.36),(st.special?(has('bay')?2.05:has('cypress')?2.65:has('light')?1.3:1):1)]
  }
@@ -843,5 +850,3 @@ async function visit(d,U,gl){
    for(let g of [scene,basicMap?.mscene])g?.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
  }}
 }
-
-

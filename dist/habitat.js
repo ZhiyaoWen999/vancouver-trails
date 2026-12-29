@@ -120,6 +120,23 @@ function plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,wat
     const R=min(cold?5.5:7,h*r(cold?.145:.17,cold?.219:.265));
     const xTilt=r(-.036,.037)*h,zTilt=r(-.028,.024)*h;
     const at=f=>[x+f*xTilt,y+f*h,z+f*zTilt];
+    if(has('lynn')&&Math.hypot(x+5,z+8)>79){
+      // Staggered branches instead of a single flat crown at the skyline.
+      const radius=Math.min(R,h*.177),distance=Math.hypot(x+5,z+8);
+      const step=distance>158?3:distance>107?2:1;
+      wood.rod([x,y-1,z],at(.91),Math.min(.41,h*.015),0x453c32,.07,3);
+      for(let i=0;i<23;i++){
+        const f=.13+.86*i/23,b=a+i*2.4,u=cos(b),v=sin(b);
+        const radiusAt=radius*(1.-f)**.78*r(.86,1.45);
+        const col=shade(base,r(.64,1.1)*(.82+.28*f));
+        if(i%step!==0)continue;
+        strip(pine?0:1,1,col,(j,k)=>{
+          const [px,py,pz]=at(f);
+          return [px+radiusAt*(u*j-v*k*(.55+.115*(step-1))),py+h*((.086+.024*(step-1))*k-.038*j),pz+radiusAt*(v*j+u*k*(.55+.115*(step-1)))]
+        });
+      }
+      return;
+    }
     if(!quality){
       const tile=choose(cold?[4,6,7]:[4,5,6]);
       for(let i=0;i<2;i++){
@@ -195,8 +212,33 @@ function plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,wat
     candidates.sort((a,b)=>a[4]-b[4]);
     candidates.forEach(([x,y,z,h,m],i)=>{
       const quality=i<84&&m<28?2:i<225&&m<(has('lynn')?68:53)?1:0;
-      conifer(x,y,z,h,quality,m)
+      if(has('lynn')&&Math.hypot(x+5,z+8)<146){
+        const steep=Math.hypot(ground(x+1,z)-ground(x-1,z),ground(x,z+1)-ground(x,z-1))*.5;
+        if(steep>3.45||y<109) return;
+        const size=h*(.41+.59*ease(115,142,y))*(1-.57*ease(.68,2.9,steep));
+        conifer(x,y-.37,z,size,Math.max(quality,1),m)
+      }else if(has('lynn')){
+        if(y>91)conifer(x,y-.42,z,Math.min(h,r(10,28)),1,m)
+      }else conifer(x,y,z,h,quality,m)
     });
+    if(has('lynn')){
+      for(let i=0;i<360;i++){
+        const x=r(46,181),z=r(42,178),y=ground(x,z);
+        if(y>91&&y<125)conifer(x,y-.62,z,r(5,23),1,58);
+      }
+      // Varied young hemlocks and salal on shelves, away from the channel.
+      for(let i=0;i<1250;i++){
+        const x=r(-77,103),z=r(-66,86),y=ground(x,z),gap=roadDistance(x,z);
+        if(y<103||y>159||gap<4.8)continue;
+        const slope=Math.hypot(ground(x+1,z)-ground(x-1,z),ground(x,z+1)-ground(x,z-1))*.5;
+        if(slope>3.1||slope<.38)continue;
+        if(i%3===0&&y>110)conifer(x,y-.54,z,r(2.7,11.6),1,gap);
+        else{
+          fern(x,y-.14,z,r(.85,2.52));
+          tuft(x,y-.14,z,r(.95,2.16),11)
+        }
+      }
+    }
     if(glacier){
       const rawBase=typeof location!=='undefined'&&location.search.includes('base=1');
       if(has('panorama')){
@@ -374,4 +416,3 @@ function plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,wat
   // atlas alive between sites because its lifetime matches the common grain.
   return {dispose(){}}
 }
-
