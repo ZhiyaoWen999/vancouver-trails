@@ -127,7 +127,7 @@ const Life = (()=>{
        uniforms:{...U,poseMatrix:uniform(this.joints),wink:uniform(0),smile:uniform(0),complexion:uniform(options.map||null),
          features:uniform(options.features||null),
          occlusion:uniform(options.shade??1),waterline:uniform(options.level??-100),ivory:uniform(options.tint??1)},
-       defines:{BONE_COUNT:this.joints.length,...(this.delta?{HAS_BLINK:1}:{}),...(options.map?{FACE_UV:1}:{}),
+       defines:{BONE_COUNT:this.joints.length,...(options.cedar?{CEDAR:1}:{}),...(this.delta?{HAS_BLINK:1}:{}),...(options.map?{FACE_UV:1}:{}),
          ...(options.feathers?{PLUMAGE:1}:{}),...(options.shellfish?{PRAWN:1}:{}),...(options.pelt?{SEAL_FUR:1}:{}),...(options.crab?{CARAPACE:1}:{}),...(options.cloth?{WORKWEAR:1}:{})},
        vertexShader:vertex,fragmentShader:GLSL+fragment
      });
@@ -198,6 +198,19 @@ const Life = (()=>{
      float noiseFine=grain3(q*485.),noiseMid=grain3(q*86.);
      float spec=.054, gloss=23.,rim=.03,scatter=.0;
      if(mode==1){spec=.34;gloss=106.;rim=.10;}
+     #ifdef CEDAR
+      if(mode==14){
+        // Thin strips follow the length of the hull or the paddle's shaft.
+        float band=uvLife.y*17.;
+        float grain=uvLife.y*267.+.15*sin(q.z*12.+band)+.22*noiseMid;
+        float stripe=min(fract(band),1.-fract(band));
+        float edge=1.-smoothstep(.006,.034+fwidth(band),stripe);
+        float tone=.854+.174*N(vec2(floor(band),2.46))+.126*noiseFine;
+        tone+=.059*cos(6.28*grain)*(1.-smoothstep(.08,.76,fwidth(grain)));
+        albedo*=tone*(1.-.32*edge);
+        spec=.14;gloss=58.;rim=.037;
+      }
+     #endif
      if(mode==4){spec=.68;gloss=145.;rim=.18;}
      if(mode==6){spec=.48;gloss=127.;rim=.22;}
      if(mode==7){spec=.099;gloss=37.;scatter=.32;albedo*=.9+.13*noiseFine+.08*noiseMid;}

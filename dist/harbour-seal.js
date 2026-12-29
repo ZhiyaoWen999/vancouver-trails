@@ -126,7 +126,13 @@ function harbourSeal(decor,U,animations,level,x,z,phase){
    for(const [id,s] of whiskers)bend(animal.set(id),[s*.029,.098,.167],[.045*sin(3.18*u)+.12*dip,.073*s*cos(2.64*u),s*.053*sin(2.23*u)]).premultiply(skull);
    for(const [id,s] of front)bend(animal.set(id),[s*.148,-.161,-.32],[.39*sin(3*u+s),s*.17*sin(3*u),0]);
    const surface=1-ease(.12,.76,dip);
-   wake.set(mesh.position.x-.047*sin(yaw),mesh.position.z-.047*cos(yaw),surface,.3+.7*look);
-   trail.set(sin(yaw),cos(yaw),cos(w)*.217+.10*sin(1.09*u),-.123*sin(w-.36));
+   // The Steveston floats follow the angle of the quay. Position and
+   // velocity in the water material are always expressed in world metres.
+   const a=decor.rotation.y,heading=yaw+a;
+   const px=mesh.position.x,pz=mesh.position.z;
+   const dx=cos(w)*.217+.10*sin(1.09*u),dz=-.123*sin(w-.36);
+   wake.set(decor.position.x+px*cos(a)+pz*sin(a)-.047*sin(heading),
+     decor.position.z-px*sin(a)+pz*cos(a)-.047*cos(heading),surface,.3+.7*look);
+   trail.set(sin(heading),cos(heading),dx*cos(a)+dz*sin(a),-dx*sin(a)+dz*cos(a));
  });
 }

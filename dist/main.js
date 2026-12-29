@@ -1,7 +1,15 @@
+import {villageGuide} from './village-guide.js';
 import {createSoundscape} from './soundscape.js';
 import {makeViewer,places,clamp,surveyAt} from './scene.js';
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const icons={
+view:'<path d="M2 12C6 4 18 4 22 12 18 20 6 20 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+canoe:'<path d="M2 10c5 2 15 2 20 0-1.1 3-3.2 5.5-6 6H8c-2.8-.5-5-3-6-6ZM3 20q2-1.6 4.5 0t4.5 0q2-1.6 4.5 0t4.5 0M7 3l8 8M5.6 4.4 8.4 1.6"/>',
+paddle:'<path d="m3.5 20.5 2.4-6L10 12l2 2-2.5 4.1-6 2.4ZM11 13l8.5-8.5m-1.7-1.7 3.4 3.4M12 20h9"/>',
+turn:'<path d="m9.2 4-6 6 6 6M4 10h10a6 6 0 0 1 6 6v4"/>',
+backwater:'<path d="M12 3v12m-5-5 5 5 5-5M3 20q2-1.5 4.5 0t4.5 0q2-1.5 4.5 0t4.5 0"/>',
+land:'<path d="M21 6H8.5a5 5 0 1 0 0 10H20M16 12l4 4-4 4"/>',
+compass:'<path d="M12 2 20 21l-8-5-8 5L12 2Z" fill="currentColor"/>',
 speaker:'<path d="M11 4v16l-6-5H2V9h3zM15 8a5 5 0 0 1 0 8M18.5 4.8a9.5 9.5 0 0 1 0 14.4"/>',
 quiet:'<path d="M11 4v16l-6-5H2V9h3zM16 9l6 6M22 9l-6 6"/>',
 layers:'<path d="m12 3 10 5-10 5L2 8 12 3ZM2 12l10 5 10-5M2 16l10 5 10-5"/>',
@@ -13,6 +21,12 @@ full:'<path d="M8.5 4H4v4.5M15.5 4H20v4.5M4 15.5V20h4.5M15.5 20H20v-4.5"/>',
 pin:'<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/>',
 sun:'<circle cx="12" cy="12" r="4.5"/><path d="M12 1v2.7M12 20.3V23M1 12h2.7M20.3 12H23M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/>',
 sunset:'<path d="M2 17h20M5 21h14M5 14a7 7 0 0 1 14 0M12 1v2M3 5l2 2M21 5l-2 2"/>',
+stamp:'<path d="M4 18v-2a3 3 0 0 1 3-3h2l1-3-1.2-3a3.4 3.4 0 1 1 6.4 0L14 10l1 3h2a3 3 0 0 1 3 3v2zM5 21h14M9 13h6"/>',
+paw:'<ellipse cx="4.15" cy="10" rx="1.84" ry="2.65"/><ellipse cx="9.15" cy="5.8" rx="2.02" ry="2.9"/><ellipse cx="14.85" cy="5.8" rx="2.02" ry="2.9"/><ellipse cx="19.85" cy="10" rx="1.84" ry="2.65"/><path d="M5.4 17.8c0-2 1.2-2.5 2.9-4.8 1.4-2.4 2-2.5 3.7-2.5s2.3.1 3.7 2.5c1.7 2.3 2.9 2.8 2.9 4.8 0 3.8-3.7 3.3-6.6 2.2-2.9 1.1-6.6 1.6-6.6-2.2Z"/>',
+drawer:'<path d="M3 4h18v16H3zM3 12h18M9 8h6M9 16h6"/>',
+door:'<path d="M3 21h18M5 21V3h13v18M6 3l8 3v15M11 13v1"/>',
+nib:'<path d="m3 21 4-13 9-4 4 4-4 9-13 4Zm0 0 7-7M15 5l4 4"/><circle cx="12" cy="12" r="2"/>',
+store:'<path d="m2 9 2.4-5h15.2L22 9a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1-5 0ZM4 12v8h16v-8M9 20v-5h6v5"/>',
 home:'<path d="M3 11a8.7 8.7 0 1 1 2.65 7M3 5v6h6"/>',
 camera:'<path d="M3 7h4l1.6-3h6.8L17 7h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/>',
 play:'<path d="M6.4 4.7a.85.85 0 0 1 1.34-.75L20 11.22a.93.93 0 0 1 0 1.56L7.74 20.05a.85.85 0 0 1-1.34-.75Z"/>',
@@ -56,6 +70,8 @@ const ppt=$('#precip'),ctx=ppt.getContext('2d');
 // Each new page starts in English. The language toggle applies to this session.
 let language='en';
 const tr=(zh,en)=>language==='en'?en:zh;
+const villageUI=villageGuide({$,all,icon,tr,st,view:()=>viewer,show,tell,
+  refresh(){updateMapUI();progress();weather()},stop:()=>setWalking(false),leave:leaveExtra,release:releaseControls});
 // Audio unlocks on a purposeful gesture. An explicit mute survives travel, restart
 // and reload. The volume changes the application's output only.
 const soundButton=$('#sound'),soundPanel=$('#volumeLevel'),volumeField=$('#volume');
@@ -84,7 +100,7 @@ function soundTick(motion=0){
  const active=soundOn&&!document.hidden&&!testing&&started;
  const modal=panel.open;
  field.update({
-   ...st,site,length,volume:volume*(st.mode==='map'?.27:modal?.55:loading?.31:1),active,
+   ...st,site,length,indoors:villageUI.indoor(),drawer:!!viewer?.area?.shop?.drawer.open,volume:volume*(st.mode==='map'?.27:modal?.55:loading?.31:1),active,
    motion:modal||st.mode==='map'||loading?0:motion,pace:rate,
    inland:st.free&&!site?viewer.coastDistance(st.free):0
  },audioCtx.currentTime)
@@ -228,7 +244,7 @@ function timeStep(dt){
 }
 function weather(){
  if(ppt.width!==innerWidth||ppt.height!==innerHeight){ppt.width=innerWidth;ppt.height=innerHeight}
- if(st.weather<2||st.mode==='map'){
+ if(st.weather<2||st.mode==='map'||villageUI.indoor()){
    if(ppt.style.display!=='none'){ctx.clearRect(0,0,ppt.width,ppt.height);ppt.style.display='none'}return
  }
  ppt.style.display='block';const w=ppt.width,h=ppt.height;ctx.clearRect(0,0,w,h);
@@ -263,7 +279,143 @@ function campStep(){
  if(here().id==='golden'&&n===4)st.s=length;
  st.hr=m[0];st.clockSpeed=n===4?300:0;c.set(n,st.t);tell(tr(m[1],m[2]))
 }
+// A second activity at Golden Ears. Keep the original campsite state and
+// its pre-camp snapshot intact when launching from the sunrise view.
+const launchBtn=$('#canoe'),helm=$('#helm'),autoBtn=$('#pilot'),holds=new Map();
+const paddles=all('[data-stroke]');
+const strokes={KeyW:[1,0],KeyS:[-1,0],KeyA:[0,-1],KeyD:[0,1]};
+const paddleCode=code=>({ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD'})[code]||code;
+const nav=()=>viewer.area.camp().canoe;
+let boarding=null;
+function releaseControls(){
+ keys.clear();holds.clear();
+ for(const b of paddles)b.classList.remove('down')
+}
+function land(){
+ releaseControls();st.canoe=null;
+ if(boarding)Object.assign(st,boarding);
+ boarding=null
+}
+function board(){
+ if(loading||testing||!started||launchBtn.hidden)return;
+ if(st.canoe){
+   const meters=Math.round(st.canoe.distance);
+   land();updateMapUI();progress();
+   tell(tr('已回到北滩 · 划行 '+meters+' 米','Back at North Beach · '+meters+' m paddled'));
+   return
+ }
+ setWalking(false);rateList(false);releaseControls();
+ boarding=st.special?{yaw:st.yaw,pitch:st.pitch,zoom:st.zoom,clockSpeed:st.clockSpeed}:null;
+ Object.assign(st,pose(),{s:length,free:null,canoe:nav().launch(st.t)});
+ if(st.special)st.clockSpeed=1;
+ updateMapUI();progress();
+ tell(matchMedia('(pointer:coarse),(max-width:740px)').matches?
+   tr('按住划桨前进 · 拖动环视','Hold Paddle to move · Drag to look'):
+   tr('W 划桨 · A D 转向 · S 倒划 · 空格自动划','W paddle · A D steer · S reverse · Space for auto'))
+}
+launchBtn.onclick=board;
+function syncPilot(){
+ const on=!!st.canoe.auto;
+ const label=on?tr('手动','Manual'):tr('自动划','Auto paddle');
+ autoBtn.setAttribute('aria-pressed',String(on));
+ autoBtn.title=(on?tr('切换手动划桨','Take control'):tr('自动环湖划行','Auto paddle'))+tr(' · 空格',' · Space');
+ autoBtn.querySelector('span').textContent=label;
+ autoBtn.querySelector('i').innerHTML=icon(on?'paddle':'play')
+}
+autoBtn.onclick=()=>{
+ if(!st.canoe)return;
+ releaseControls();nav().pilot(st.canoe,!st.canoe.auto);syncPilot();
+ tell(st.canoe.auto?tr('自动划行 · 随时转向接管','Auto paddle · Steer to take over'):tr('已切换手动划桨','Manual paddling'))
+};
+function pressStroke(code){
+ if(!st.canoe||panel.open||loading)return;
+ const b=st.canoe,on=b.auto;
+ nav().push(b,...strokes[code]);
+ if(on)syncPilot()
+}
+for(const btn of paddles){
+ const key=btn.dataset.stroke;
+ btn.onpointerdown=e=>{
+   if(!st.canoe||e.button!==0)return;
+   e.preventDefault();btn.setPointerCapture(e.pointerId);
+   holds.set(e.pointerId,key);btn.classList.add('down');pressStroke(key)
+ };
+ btn.onpointerup=btn.onpointercancel=btn.onlostpointercapture=e=>{
+   holds.delete(e.pointerId);
+   if(![...holds.values()].includes(key))btn.classList.remove('down')
+ };
+ btn.onclick=e=>{if(!e.detail)pressStroke(key)};
+ btn.oncontextmenu=e=>e.preventDefault()
+}
+const boatView=$('#boatView');
+function viewLabel(){
+ const label=st.canoe.chase?tr('船内视角','First person'):tr('跟随视角','Chase view');
+ boatView.title=label+' · Q';
+ boatView.setAttribute('aria-label',label);
+ boatView.querySelector('span').textContent=label
+}
+boatView.onclick=()=>{
+ if(!st.canoe)return;
+ st.canoe.chase=!st.canoe.chase;
+ Object.assign(st,{yaw:0,pitch:.041,zoom:1});viewLabel()
+};
+function canoeUI(){
+ const sailing=!!st.canoe;
+ $('#app').classList.toggle('afloat',sailing);
+ $('#app').classList.toggle('northBeach',here().id==='golden');
+ launchBtn.hidden=st.mode==='map'||here().id!=='golden'||!!(st.special&&campNext());
+ const label=sailing?tr('返回岸边','Back to shore'):tr('独木舟','Canoe');
+ launchBtn.title=label+' · C';launchBtn.querySelector('span').textContent=label;
+ launchBtn.querySelector('i').innerHTML=icon(sailing?'land':'canoe');
+ canvas.classList.remove('boardable');
+ helm.hidden=boatView.hidden=!sailing;
+ $('#transport').hidden=sailing;
+ if(!sailing)return;
+ $('#part').textContent=tr('阿卢埃特湖','Alouette Lake');
+ $('#method').textContent=tr('独木舟','Canoe');
+ canvas.setAttribute('aria-label',tr('划独木舟。W 前进，S 倒划，A D 转向，空格自动划，C 返回岸边','Canoe. W to paddle, S to reverse, A and D to steer, Space for auto, C to return to shore'));
+ helm.setAttribute('aria-label',tr('独木舟操控','Canoe controls'));
+ const names={KeyW:tr('划桨','Paddle'),KeyS:tr('倒划','Reverse'),KeyA:tr('左转','Left'),KeyD:tr('右转','Right')};
+ for(const btn of paddles){
+   const k=btn.dataset.stroke;
+   btn.title=names[k]+' · '+k.slice(-1);
+   btn.querySelector('span').textContent=names[k];
+   btn.setAttribute('aria-label',names[k])
+ }
+ syncPilot();viewLabel()
+}
+function canoeInstruments(){
+ const b=st.canoe,kmh=(Math.abs(b.speed)*3.6).toFixed(1);
+ const deg=(b.a*180/Math.PI+360)%360;
+ const compass=tr(['北','东北','东','东南','南','西南','西','西北'],['N','NE','E','SE','S','SW','W','NW'])[Math.round(deg/45)%8];
+ const read=(el,s)=>{if(el.textContent!==s)el.textContent=s};
+ read($('#high'),kmh+' km/h');
+ read($('#inland'),tr('离起点 '+Math.round(b.range)+' m',Math.round(b.range)+' m from launch'));
+ read($('#logbook b'),compass);
+ read($('#logbook span'),Math.round(b.distance)+' m');
+ $('#logbook i').style.transform='rotate('+deg.toFixed(1)+'deg)'
+}
+function steerCanoe(dt){
+ const b=st.canoe,wasAuto=b.auto,notice=b.notice;
+ const pressed=code=>keys.has(code)||[...holds.values()].includes(code);
+ const f=Number(pressed('KeyW')||keys.has('ArrowUp'))-Number(pressed('KeyS')||keys.has('ArrowDown'));
+ const r=Number(pressed('KeyD')||keys.has('ArrowRight'))-Number(pressed('KeyA')||keys.has('ArrowLeft'));
+ nav().advance(b,dt,f,r);
+ if(wasAuto!==b.auto)syncPilot();
+ for(const btn of paddles){
+   const [v,w]=strokes[btn.dataset.stroke];
+   btn.classList.toggle('down',!!(v&&f===v||w&&r===w))
+ }
+ if(b.notice>notice)tell({
+   shore:tr('前方浅滩 · 请转向或倒划','Shallows · Turn or reverse'),
+   limit:tr('已到划行边界 · 请转向','Edge of paddling area · Turn back'),
+   traffic:tr('请给另一艘船让行','Give the other canoe room')
+ }[b.obstacle]);
+ canoeInstruments()
+}
 function leaveExtra(){
+ villageUI.closeTour();
+ if(st.canoe)land();
  if(st.special){
   if(st.prior){Object.assign(st,st.prior);st.prior=null}
   st.special=false;st.eventTime=0
@@ -274,12 +426,13 @@ function syncActions(){
  const m=st.mode==='map',d=here(),back=tr('返回步道','Back to trail');
  canvas.setAttribute('aria-label',placeLabel(d)+tr('，拖动环视，W 和 S 移动，空格自动行走',', drag to look around, W and S to move, Space for auto walk'));
  $('#idx').textContent=String(site+1).padStart(2,'0')+' / '+places.length;
- experience.hidden=roam.hidden=m;
+ experience.hidden=roam.hidden=m||!!st.canoe;
  bikeBtn.hidden=m||!isBikeSite();
  bikeBtn.setAttribute('aria-pressed',String(!!st.bike));
  bikeBtn.querySelector('span').textContent=st.bike?tr('下车步行','Walk'):tr('骑 Mobi','Ride Mobi');
  bikeBtn.title=(st.bike?tr('下车步行','Walk'):tr('骑 Mobi','Ride Mobi'))+' · B';
  experience.querySelector('span').textContent=st.special?(campNext()||back):placeAction(d);
+ experience.setAttribute('aria-label',experience.querySelector('span').textContent);
  roam.setAttribute('aria-pressed',String(!!st.free));
  roam.title=(st.free?back:tr('自由移动','Free walk'))+' · F';
  roam.setAttribute('aria-label',roam.title);
@@ -291,6 +444,7 @@ function syncActions(){
  $('#tops').hidden=!(m&&(!site||d.top));
  $('#sceneTitle').textContent=placeLabel(d);
  $('#method').textContent=d.src;
+ canoeUI();villageUI.sync(true);
  const route=site?tr('示意路线','Trail'):tr('海堤路线','Seawall');
  const ticks=site?[tr('低处','Low'),tr('高处','High')]:['0 m','20','40','60+'];
  $('#legend').innerHTML='<div class="legendKey"><b></b>'+route+'　'+Math.round(length)+' m</div><div class="mapRamp"></div><div class="levels">'+ticks.map(t=>'<span>'+t+'</span>').join('')+'</div><div>'+tr('源网格 '+d.res+'　·　等高距 5 m',placeResolution(d)+' grid · 5 m contours')+'</div>';
@@ -594,6 +748,19 @@ function moreInfo(){
  const d=here(),label=placeLabel(d),part=placePart(d),action=placeAction(d);
  const route=tr(part+'，约 '+Math.round(length)+' 米。点击「'+action+'」进入自动演示，可拖动环视，再次点击返回步道。',part+' · '+Math.round(length)+' m. Select “'+action+'” for a guided view. Drag to look around, then select “Back to trail” to return.');
  const keys=[
+  ...(d.id==='steveston'?[
+   [tr('商铺地图','Village directory'),'G'],
+   [tr('进出文具店','Enter / exit Nikaido'),'E'],
+   [tr('下一组陈列','Next display'),'Q'],
+   [tr('钢笔试写','Try ink'),'I'],
+   [tr('试茶抽屉','Tea sample drawer'),'T']
+  ]:[]),
+  ...(d.id==='golden'?[
+   [tr('独木舟 / 返回岸边','Canoe / back to shore'),'C'],
+   [tr('切换划船视角','Change canoe view'),'Q'],
+   [tr('划桨 / 减速倒划','Paddle / brake and reverse'),'W / S'],
+   [tr('转向 / 自动划行','Steer / auto paddle'),tr('A D / 空格','A D / Space')]
+  ]:[]),
   [tr('地图与快速旅行','Map and fast travel'),tr('M 或地点按钮','M or Places')],
   [tr('声音开关 / 音量','Sound / volume'),tr('V 或喇叭按钮，拖动音量条','V or speaker, drag slider')],
   [tr('自动行走 / 暂停','Auto walk / pause'),tr('空格或播放按钮','Space or Play')],
@@ -614,18 +781,18 @@ function moreInfo(){
  '<p>LidarBC · 2025-08-26 · 092G035_1_2_1 / 092G035_1_2_3 · DEM + DSM · NAD83(CSRS) / UTM 10N · CGVD2013</p>'+`<p><a href="https://lidar.gov.bc.ca/" target="_blank" rel="noopener">LidarBC</a>　<a href="https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services/LiDAR_BC_S3_Public/FeatureServer/5" target="_blank" rel="noopener">${tr("DEM 索引","DEM index")}</a>　<a href="https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services/LiDAR_BC_S3_Public/FeatureServer/1" target="_blank" rel="noopener">${tr("DSM 索引","DSM index")}</a>　<a href="https://cscehistory.ca/national/lions-gate-bridge-vancouver-british-columbia/" target="_blank" rel="noopener">${tr("桥梁资料","Bridge history")}</a></p>
 `;
  const note=tr('路线由测绘地形拟合或手工选点。远山与材质部分使用生成图像。吊桥、栈道、地标、动植物、船只和活动为模拟。空白区以水面及局部模拟岸线表现。仅供体验，请勿用于导航。','Routes are fitted to the terrain or sketched by hand. Some distant scenery and textures use generated imagery. Bridges, docks, landmarks, wildlife, vegetation, boats and activities are simulated. Water and modelled shorelines fill data gaps. For exploration only. Do not use for navigation.');
- show('<h2>'+label+'</h2><p>'+route+'</p><table><tbody>'+keys.map(([a,b])=>'<tr><td>'+a+'</td><td>'+b+'</td></tr>').join('')+'</tbody></table><p>'+instructions+'</p><p>'+mapHelp+'</p>'+seawall+'<p>'+origin+'</p><p>'+details+'</p>'+(d.file?'<small>'+d.file+'</small>':'')+'<p>'+note+'</p><details><summary>'+tr('数据来源与许可','Sources and licences')+'</summary><p><a href="https://lidar.gov.bc.ca/" target="_blank" rel="noopener">LidarBC</a>　<a href="https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM" target="_blank" rel="noopener">Copernicus</a></p><small>Contains information licensed under the Open Government License – British Columbia.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.<br>Contains modified Copernicus Sentinel data (2024).<br>Poly Haven · CC0 textures and rock scans.</small><p><a href="./vendor/LICENSE" target="_blank" rel="noopener">Three.js</a></p></details>')
+ show('<h2>'+label+'</h2><p>'+route+'</p>'+(d.id==='steveston'?'<p>'+tr('打开「商铺」查看位置。从街上点门或按 E 进文具店。用 W A S D 或触屏方向键走动，Q 看陈列，点笔架查看钢笔，点试写本或按 I 试写。按 J 盖章，T 查看茶样。H 找到 Billy，再按一次和它打招呼。N 切换三个拍摄角度，滚轮或双指缩放，P 保存照片。E 或 Esc 出店。店内与立面按公开照片和地图近似建模。','Open Shops for the village map. At Nikaido, select the door or press E to enter. Use W A S D or the touch arrows to walk. Q tours the displays. Select a pen to turn it over or use I to write. Use J to try the stamps or T to open the tea drawer. Press H to meet Billy and again to say hello. N cycles through three angles. Scroll or pinch to zoom and use P to save a photo. E or Escape takes you outside. The shop layout is based on public photos and maps.')+'</p><p>'+villageUI.credit+'</p>':'')+(d.id==='golden'?'<p>'+tr('在步道上或露营后看日出时选择「独木舟」。点一下划一桨，按住持续划行。拖动环视，双击回正。选择「自动划」可以沿北滩外侧巡游，转向就能接管。','Choose Canoe on the trail or at sunrise after camp. Tap Paddle for one stroke or hold to keep moving. Drag to look, double-click to face forward. Choose Auto paddle to tour North Beach. Steer to take over.')+'</p>':'')+'<table><tbody>'+keys.map(([a,b])=>'<tr><td>'+a+'</td><td>'+b+'</td></tr>').join('')+'</tbody></table><p>'+instructions+'</p><p>'+mapHelp+'</p>'+seawall+'<p>'+origin+'</p><p>'+details+'</p>'+(d.file?'<small>'+d.file+'</small>':'')+'<p>'+note+'</p><details><summary>'+tr('数据来源与许可','Sources and licences')+'</summary><p><a href="https://lidar.gov.bc.ca/" target="_blank" rel="noopener">LidarBC</a>　<a href="https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM" target="_blank" rel="noopener">Copernicus</a></p><small>Contains information licensed under the Open Government License – British Columbia.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.<br>Contains modified Copernicus Sentinel data (2024).<br>Poly Haven · CC0 textures and rock scans.</small><p><a href="./vendor/LICENSE" target="_blank" rel="noopener">Three.js</a></p></details>')
 }
 
 function setMode(m){
  if((m!=='b'&&m!=='map')||testing||!viewer?.bank.b)return;
- if(m!==st.mode&&(st.free||st.special)){leaveExtra();progress()}
+ if(m!==st.mode&&(st.free||st.special||st.canoe)){leaveExtra();progress()}
 
  st.mode=m;updateMapUI();all('[data-mode]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.mode===m)));
  moment=performance.now();frames=0;$('#fps').textContent='–'
 }
 function setWalking(on){
- if(on&&(st.free||st.special)){leaveExtra();updateMapUI();progress()} walking=on;if(on&&st.s>=length){st.s=0;progress()}
+ if(on&&(st.free||st.special||st.canoe)){leaveExtra();updateMapUI();progress()} walking=on;if(on&&st.s>=length){st.s=0;progress()}
  play.querySelector('i').innerHTML=icon(on?'pause':'play');
  refreshPlayLabel()
 }
@@ -634,6 +801,8 @@ function refreshPlayLabel(){
  play.setAttribute('aria-label',label);play.title=label+tr(' · 空格',' · Space');
 }
 function heightUI(){
+ if(villageUI.height())return;
+ if(st.canoe){canoeInstruments();return}
  if(st.special){$('#high').textContent=placeAction(here());$('#inland').textContent=tr('模拟体验','Simulation');return}
  if(site){const d=here(),H=st.free?st.free[1]:viewer.area?.height(st.s);$('#high').textContent=(d.coarse?tr('地表约 ','Surface ≈ '):st.free?tr('地面约 ','Ground ≈ '):d.id==="lynn"||d.id==="market"||d.id==="steveston"||d.id==="whiterock"?tr('模拟路面 ','Deck ≈ '):tr('步道约 ','Trail ≈ '))+(Number.isFinite(H)?H.toFixed(d.coarse?0:1):'—')+' m';$('#inland').textContent=tr('源网格 '+d.res,placeResolution(d)+' grid');return}
  if(st.free){$('#high').textContent=tr('地面约 ','Ground ≈ ')+(st.free[1]+3).toFixed(1)+' m';$('#inland').textContent=tr('源网格 1 m','1 m grid');return}
@@ -688,34 +857,97 @@ $('#reset').onclick=()=>{leaveExtra();Object.assign(st,pose(),terrainPose());upd
 $('#sun').onclick=environment;
 if(!document.fullscreenEnabled)$('#full').hidden=true;
 $('#full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{tell(tr('请使用浏览器全屏模式','Use your browser’s fullscreen mode'))}};
+// Re-render the portrait from the same camera before encoding. A phone
+// or a small window should not set the resolution of the saved photo.
+function photographBilly(){
+ const [w,h]=viewer.size;
+ const limit=navigator.deviceMemory<=4?2600000:4200000;
+ const factor=Math.max(1,Math.min(2560/Math.max(w,h),Math.sqrt(limit/(w*h)),
+   viewer.gl.capabilities.maxTextureSize/Math.max(w,h)));
+ const angle=['window','mat','portrait'][st.dogAngle]||'window';
+ try{
+   if(factor>1)viewer.resize(w,h,factor);
+   viewer.render(st);
+   const pixels=canvas.width+' × '+canvas.height;
+   canvas.toBlob(blob=>{
+     if(!blob){tell(tr('无法保存照片','Could not save the photo'));return}
+     const a=document.createElement('a');
+     a.download='Billy-Nikaido-'+angle+'.png';
+     a.href=URL.createObjectURL(blob);a.click();
+     setTimeout(()=>URL.revokeObjectURL(a.href),45000);
+     tell(tr('Billy 的照片 · ','Billy · ')+pixels+' PNG')
+   },'image/png');
+   $('#flash').animate([{opacity:.49},{opacity:0}],{duration:280})
+ }finally{
+   if(factor>1){viewer.resize(w,h);viewer.render(st)}
+ }
+}
 $('#shot').onclick=()=>{
  if(!started||testing)return;
+ if(st.dogView&&villageUI.indoor())return photographBilly();
  viewer.render(st);const link=document.createElement('a');
  let snap=canvas;if(st.weather>=2&&st.mode!=='map'){weather();snap=document.createElement('canvas');snap.width=canvas.width;snap.height=canvas.height;const c=snap.getContext('2d');c.drawImage(canvas,0,0);c.drawImage(ppt,0,0,snap.width,snap.height)}
- link.href=snap.toDataURL('image/jpeg',.96);link.download='Vancouver-'+here().id+'-'+(st.mode==='map'?'terrain':'walk')+'-'+Math.round(st.s)+'m.jpg';link.click();
+ link.href=snap.toDataURL('image/jpeg',.96);link.download='Vancouver-'+here().id+'-'+(st.mode==='map'?'terrain':st.canoe?'canoe':'walk')+'-'+Math.round(st.canoe?.distance??st.s)+'m.jpg';link.click();
  $('#flash').animate([{opacity:.66},{opacity:0}],{duration:350});tell(tr('已拍摄当前视角','Photo captured'))
 };
 function pinch(){let [a,b]=[...pointers.values()];return b?Math.hypot(a.x-b.x,a.y-b.y):0}
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})};
+function atCanoe(e){
+ if(st.canoe||launchBtn.hidden||loading||!started||testing)return false;
+ const r=canvas.getBoundingClientRect();
+ return viewer.hitCanoe((e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height)
+}
+canvas.onpointerdown=e=>{
+ canvas.setPointerCapture(e.pointerId);
+ for(const p of pointers.values()){p.board=false;p.shop=''}
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY,shop:!pointers.size&&e.button===0&&villageUI.target(e),board:!pointers.size&&e.button===0&&atCanoe(e)})
+};
 canvas.onpointermove=e=>{
- let q=pointers.get(e.pointerId);if(!q||testing)return;
+ let q=pointers.get(e.pointerId);
+ if(!q&&e.pointerType==='mouse'&&here().id==='steveston')canvas.classList.toggle('visitable',!!villageUI.target(e));
+ if(!q&&e.pointerType==='mouse'&&!launchBtn.hidden)canvas.classList.toggle('boardable',atCanoe(e));
+ if(!q||testing)return;
+ if(Math.hypot(e.clientX-q.ox,e.clientY-q.oy)>6){q.board=false;q.shop=''}
  let before=pinch(),dx=e.clientX-q.x,dy=e.clientY-q.y;q.x=e.clientX;q.y=e.clientY;
  if(st.mode==='map'){
    if(before>1){st.scale=clamp(st.scale*pinch()/before,.8,3.2);return}
    st.orbit+=dx*.005;st.tilt=clamp(st.tilt+dy*.004,.24,1.55);return
  }
- if(before>1){st.zoom=clamp(st.zoom*pinch()/before,.83,2.6);return}
+ if(before>1){st.zoom=clamp(st.zoom*pinch()/before,.83,st.dogView?5:2.6);return}
  st.yaw-=dx*.0036/st.zoom;st.pitch=clamp(st.pitch+dy*.0036/st.zoom,-1.13,1.03)
 };
-canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>pointers.delete(e.pointerId);
-canvas.onwheel=e=>{e.preventDefault();if(st.mode==='map'){st.scale=clamp(st.scale*Math.exp(-e.deltaY*.0014),.8,3.2);return}st.zoom=clamp(st.zoom*Math.exp(-e.deltaY*.0011),.83,2.6) };
-canvas.ondblclick=()=>Object.assign(st,st.mode==='map'?{orbit:0,tilt:.805,scale:1}:{yaw:0,pitch:.041,zoom:1});
+canvas.onlostpointercapture=canvas.onpointercancel=e=>pointers.delete(e.pointerId);
+canvas.onpointerup=e=>{
+ const p=pointers.get(e.pointerId);pointers.delete(e.pointerId);
+ if(p?.shop&&Math.hypot(e.clientX-p.ox,e.clientY-p.oy)<=6&&villageUI.target(e)===p.shop)villageUI.select(p.shop);
+ if(p?.board&&Math.hypot(e.clientX-p.ox,e.clientY-p.oy)<=6&&atCanoe(e))board()
+};
+canvas.onwheel=e=>{e.preventDefault();if(st.mode==='map'){st.scale=clamp(st.scale*Math.exp(-e.deltaY*.0014),.8,3.2);return}st.zoom=clamp(st.zoom*Math.exp(-e.deltaY*.0011),.83,st.dogView?5:2.6) };
+canvas.ondblclick=()=>{
+ const zoom=st.dogView?viewer.area.village.dogAngles[st.dogAngle||0].zoom:1;
+ Object.assign(st,st.mode==='map'?{orbit:0,tilt:.805,scale:1}:{yaw:0,pitch:.041,zoom})
+};
 document.addEventListener('keydown',e=>{
  if(e.ctrlKey||e.altKey||e.metaKey)return;
  if(testing){if(e.key==='Escape')stopTest=true;return}
  if(panel.open&&e.code==='KeyM'&&panel.classList.contains('dest')&&!e.repeat){panel.close();return}
  if(panel.open||!started||loading)return;
  if(e.target===volumeField||(e.target===path&&e.key.startsWith('Arrow')))return;
+ if(villageUI.action(e)){e.preventDefault();return}
+ if(!e.repeat&&e.code==='KeyC'&&!launchBtn.hidden){board();return}
+ if(st.canoe){
+   if(e.code==='Escape'){e.preventDefault();board();return}
+   if(e.code==='KeyQ'){if(!e.repeat)boatView.click();return}
+   if(e.code==='Space'&&!e.target.matches('button:focus-visible:not(#canoe,#pilot)')){
+     e.preventDefault();if(!e.repeat)autoBtn.click();return
+   }
+   const key=paddleCode(e.code);
+   if(strokes[key]){
+     e.preventDefault();
+     if(!e.repeat){keys.add(e.code);pressStroke(key)}
+     return
+   }
+   if(e.code==='KeyF'||e.code==='KeyB')return
+ }
  if(e.code==='Space'&&e.target.matches('button:focus-visible')&&e.target!==play&&e.target.dataset.mode==null&&e.target.closest('#rates')==null)return;
  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
  if(e.repeat)return;
@@ -728,27 +960,35 @@ document.addEventListener('keydown',e=>{
  if(e.code==='Digit2')setMode('b');if(e.code==='Digit4')setMode('map')
 });
 document.addEventListener('keyup',e=>keys.delete(e.code));
-window.addEventListener('blur',()=>keys.clear());
-document.addEventListener('visibilitychange',()=>{last=performance.now();moment=last;frames=0;if(document.hidden&&testing)stopTest=true});
-function tick(ts){
- const dt=clamp((ts-last)*.001,0,.15);last=ts;
- if(started&&!loading&&!testing&&!panel.open&&!document.hidden){
+window.addEventListener('blur',releaseControls);
+document.addEventListener('visibilitychange',()=>{last=performance.now();moment=last;frames=0;if(document.hidden)releaseControls();if(document.hidden&&testing)stopTest=true});
+function advanceSimulation(dt){
+ let motion=0;
+ if(st.canoe)steerCanoe(dt);
+ else{
   let f=Number(keys.has('KeyW')||keys.has('ArrowUp')||walking)-Number(keys.has('KeyS')||keys.has('ArrowDown'));
   let side=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
   const prev=st.free,oldS=st.s,oldSide=st.side;
   const mul=st.bike&&isBikeSite()?3.3:1;
   if(st.free){if(f||side){let k=1.4*mul*dt*rate/Math.max(1,Math.hypot(f,side));viewer.movePlayer(st,k*f,k*side);heightUI()}}else if(!st.special){if(f)updateTravel(st.s+1.4*mul*dt*rate*f);st.side=clamp(st.side+side*dt*1.6,-.65,.65)}
   st[st.mode==='map'?'orbit':'yaw']+=dt*1.18*(Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')));
-  const motion=st.free?Number(prev!==st.free):Number(oldS!==st.s||oldSide!==st.side);
+  motion=st.free?Number(prev!==st.free):Number(oldS!==st.s||oldSide!==st.side);
   movetime+=dt;st.pace=(motion?Math.sin(movetime*(st.bike?6.8:9.3))*(st.bike?.019:.011):0);
-  st.t+=dt;st.eventTime+=dt;timeStep(dt);weather();
+ }
+ st.t+=dt;st.eventTime+=dt;timeStep(dt);weather();
+ return motion
+}
+function tick(ts){
+ const dt=clamp((ts-last)*.001,0,.15);last=ts;
+ if(started&&!loading&&!testing&&!panel.open&&!document.hidden){
+  const motion=advanceSimulation(dt);
   viewer.render(st);frames++;if(soundOn)soundTick(motion);
   if(ts-moment>=710){$('#fps').textContent=Math.round(frames*1000/(ts-moment));frames=0;moment=ts}
  }else if(soundOn&&!document.hidden)soundTick();
  requestAnimationFrame(tick)
 }
 function show(html){
- keys.clear();body.innerHTML=html;if(!panel.open)panel.showModal();panel.scrollTop=0
+ releaseControls();body.innerHTML=html;if(!panel.open)panel.showModal();panel.scrollTop=0
 }
 panel.onclick=e=>{if(e.target===panel){const r=panel.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)panel.close()}};
 panel.onclose=()=>{last=moment=performance.now();frames=0};$('#close').onclick=()=>panel.close();

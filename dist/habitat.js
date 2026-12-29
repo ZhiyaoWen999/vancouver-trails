@@ -95,7 +95,7 @@ function habitatSheet(key){
   return atlas
 }
 
-function plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,waterY,L,has,one,forest,glacier,town,alpine,outlierTrees=[]}){
+function plantHabitat({d,decor,U,ground,at,top,village,roadDistance,treeOK,pos,width,waterY,L,has,one,forest,glacier,town,alpine,outlierTrees=[]}){
   const atlas=habitatSheet(U.grain.value);
   const wood=new Batch(),leaves=new Batch(),petals=new Batch();
   const r=habitatRandom(3197+d.id.charCodeAt(1)*17+d.id.length),choose=a=>a[Math.floor(r(0,a.length))];
@@ -522,6 +522,19 @@ function plantHabitat({d,decor,U,ground,at,top,roadDistance,treeOK,pos,width,wat
   if(has('bay'))for(let i=0;i<9;i++){
     const s=i*8.25+1,[x,,z]=pos(s,-r(5.9,9.2));
     if(ground(x,z)>waterY+1)maple(x,ground(x,z),z,r(6.7,10.5))
+  }
+  if(village){
+    for(const [x,z] of village.trees)maple(x,village.street(x,z),z,r(4.59,7.394));
+    for(const [x,z] of village.planters){
+      const y=village.street(x,z);
+      wood.rod([x,y,z],[x,y+.605,z],.291,0x755043,.397,16,true);
+      for(const k of [.161,.491])wood.rod([x,y+k,z],[x,y+k+.052,z],.307+k*.207,0x383631,.321+k*.206,16);
+      for(let j=0;j<14;j++){
+        const a=j*2.399,l=r(.049,.353),tx=x+l*cos(a),tz=z+l*sin(a);
+        tuft(tx,y+.59,tz,r(.183,.443),10);
+        bloom(tx,y+.53,tz,r(.354,.647),choose([0xc73e52,0xde3f71,0xffd968,0xfff2db]))
+      }
+    }
   }
   if(has('market')){
     for(let i=0;i<10;i++)maple(i*18-85,1.23,-157,r(8,14));

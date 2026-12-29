@@ -58,8 +58,11 @@ def bake(output='dist/places.js'):
    sx,sy=r['sx'].item(),r['sy'].item();ux,uy=r['ux'].item()-m,r['uy'].item()-m
    fil=str(r['fname']);info={'src':'Copernicus','res':'约 30 m','date':'GLO-30','file':fil}
   else:
-   z=r['z'][225:626,225:626].copy()
-   sx=sy=1;ux=uy=200
+   # Include Moncton Street, First Avenue and No. 1 Road in the
+   # Steveston crop. Its central 401 samples and cell spacing are unchanged.
+   half=312 if name=='steveston' else 200
+   z=r['z'][425-half:426+half,425-half:426+half].copy()
+   sx=sy=1;ux=uy=half
    fil=next(Path("data").glob(name+"_dem*"+("170713" if name in ('cypress','golden') else "20231124" if name=="whiterock" else "20240217" if name=="steveston" else "20250826")+".npz")).stem.split('_dem_')[1]+'.tif'
    info={'src':'LidarBC '+('2016' if name in ('cypress','golden') else '2025'),'res':'1 m','date':'2016' if name in ('cypress','golden') else '2025-08-26','file':fil,'E':float(r['e']),'N':float(r['n'])}
   if name=="whiterock": info.update(src="LidarBC 2023",date="2023-11-24")
@@ -71,7 +74,7 @@ def bake(output='dist/places.js'):
   blob=encode(raw.astype('<i2'))
   tops=None
   if q is not None:
-   s=q['z'][225:626,225:626].copy()
+   s=q['z'][425-half:426+half,425-half:426+half].copy()
    tops=encode(np.where(np.isfinite(s),np.rint((s-offset)*100),-32768).astype('<i2'))
   print(name,round(length,1),len(blob),float(np.isfinite(z).mean().round(3)),fil,flush=True)
   d.update(**info,lon=lon,lat=lat,sz=len(z),sx=sx,sy=sy,ux=ux,uy=uy,offset=offset,quant=quant,dem=blob,top=tops,coarse=coarse)

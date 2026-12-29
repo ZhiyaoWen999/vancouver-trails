@@ -66,7 +66,16 @@ async function alouetteRange({decor,U,d,ground,waterY,firTree}){
    relief[2*i+1]=clamp(.5+curvature)
  }
  geo.setAttribute('relief',new T.BufferAttribute(relief,2));
- mesh.userData.noBake=true
+ mesh.userData.noBake=true;
+ // Canoe travel is confined to the 1 m crop and the adjoining 5 m ring.
+ // Continue across the same one metre seam used by the rendered mesh.
+ return (x,z)=>{
+   const edge=max(abs(x),abs(z));
+   if(edge<=199)return ground(x,z);
+   if(edge>=200)return rings[0].read(x,z);
+   const line=k=>[clamp(x,-k,k),clamp(z,-k,k)];
+   return mix(ground(...line(199)),rings[0].read(...line(200)),edge-199)
+ }
 }
 
 async function northBeach(ctx){
@@ -178,10 +187,11 @@ async function northBeach(ctx){
  snag(156.88,51.31,2.98,-7.02,.17);
  snag(149.26,74.92,-4.35,5.78,.194);
  deadfall.build(decor,U);
- lakeCanoes(ctx);
+ const canoe=lakeNavigation(ctx.lakeFloor,waterY);
+ const launchBoat=lakeCanoes(ctx,canoe);
  campingSeat(ctx);
  const signs=beachWayfinding(ctx),camp=goldenCamp(ctx);
- return {...camp,dispose(){camp.dispose();signs()}}
+ return {...camp,canoe,launchBoat,lakeFloor:ctx.lakeFloor,dispose(){camp.dispose();signs()}}
 }
 
 function goldenCamp({decor,ground,U,animations}){
@@ -419,9 +429,10 @@ function forestPath(pos,L){
 
 // A cedar-strip hull lofted from the keel to the two gunwales. Local +Z
 // is the bow. The boat sits in the water, with only the painter ashore.
-function lakeCanoes({decor,U,ground,waterY,animations,setMoving}){
+function lakeCanoes({decor,U,ground,waterY,animations,setMoving},navigation){
  const {Shape,matte,canvas,skin,knit,wet,bend,span,add,mul,sub,unit}=Life;
  const silver=0xbaad89,wood=0xc48a4b,navy=0x173131;
+ let spare;
  function hull(free){
    const root=new T.Group();decor.add(root);
    const boat=new Shape(),deck=new Batch();
@@ -433,10 +444,10 @@ function lakeCanoes({decor,U,ground,waterY,animations,setMoving}){
    for(const side of [-1,1]){
      const at=(s,u,i=false)=>{let p=shell(s,u,i);p[0]*=side;return p};
      boat.grid(44,13,(u,s)=>({p:at(s,u),c:shade(free?0x86412c:0x9e3924,.68+s*.52+.06*sin(u*31))}),0x87311f,wet,false);
-     boat.grid(44,22,(u,s)=>({p:at(s,u,true),c:shade(wood,.44+.36*s+.137*sin(55*s)+.04*sin(u*11))}),wood,matte,false);
+     boat.grid(56,24,(u,s)=>({p:at(s,u,true),c:shade(wood,.43+.46*s+.078*sin(55*s)+.055*sin(u*11))}),wood,free?matte:14,false);
      for(const s of [.84,.892,1]){
        const points=Array.from({length:33},(_,j)=>at(s,j/32));
-       boat.tube(points,s===1?.025:.006,s===1?0x482e1e:silver,matte,8,48)
+       boat.tube(points,s===1?.025:.006,s===1?0x482e1e:silver,free?matte:14,10,48)
      }
      for(let j=1;j<14;j++){
        const u=j/14;
@@ -454,27 +465,30 @@ function lakeCanoes({decor,U,ground,waterY,animations,setMoving}){
    if(!free){
      // A paddle resting across the seat and a strapped dry bag.
      const a=[-.285,.327,-1.02],b=[.267,.32,.655];
-     boat.tube([a,b],.019,wood,matte,10);
-     boat.ell(a,[.057,.025,.029],0x995333);
-     boat.ell([.189,.325,.417],[.089,.017,.28],0xc47a36,matte,10,12,[0,.32,0]);
+     const oar=new Shape();
+     oar.tube([a,b],.019,wood,matte,10);
+     oar.ell(a,[.057,.025,.029],0x995333);
+     oar.ell([.189,.325,.417],[.089,.017,.28],0xc47a36,matte,10,12,[0,.32,0]);
+     spare=oar.build(root,U);
      boat.tube([[.068,.083,-.68],[.064,.094,-.61],[.049,.074,-.26],[.066,.073,-.227]],
                 t=>.127+.022*sin(PI*t),0xcc7b20,canvas,16,8);
      for(const z of [-.217,-.67])boat.ell([.067,.078,z],[.13,.126,.025],navy,canvas);
      for(const z of [-.57,-.316])boat.tube([[.06,.079,z-.014],[.06,.079,z+.014]],.157,navy)
    }
-   boat.build(root,U);
+   boat.build(root,U,{cedar:!free,cloth:!free});
    deck.bake(root,mat(U,'PLACE',true));
    root.traverse(o=>o.userData.noBake=true);
    return root
  }
  const tied=hull(false),free=hull(true),line=new Shape();
+ const paddler=outfitCanoe(tied,U);
  const pin=[152.34,ground(152.34,64.47),64.47];
  line.tube([[pin[0],pin[1]-.28,pin[2]],[pin[0]-.06,pin[1]+.293,pin[2]]],.036,0x5f4330);
- line.tube([[pin[0]-.045,pin[1]+.22,pin[2]],[153.84,123.899,64.514],[155.52,124.14,64.274]],
-   .009,0xd9c18e,canvas,6,19);
  line.build(decor,U);
- tied.position.set(157.68,waterY,63.39);
- tied.rotation.y=1.952;
+ const cord=new Shape();
+ cord.tube([[pin[0]-.045,pin[1]+.22,pin[2]],[153.84,123.899,64.514],[155.52,124.14,64.274]],
+   .009,0xd9c18e,canvas,6,19);
+ const painter=cord.build(decor,U);
  setMoving(free);
  // Two opposite paddle strokes. Each oar stays rigid, both elbows solve
  // for the moving grips and the torso pivots about the seat.
@@ -524,14 +538,23 @@ function lakeCanoes({decor,U,ground,waterY,animations,setMoving}){
    })
  }
  crew.build(free,U,{cloth:true});
- animations.push(t=>{
-   const a=t*.047-.54;
-   tied.position.y=waterY+.015*sin(1.67*t);
-   tied.rotation.z=.021*sin(1.138*t);
-   free.position.set(182+28*(1-cos(a)),waterY+.011*sin(t*1.91),43+28*sin(a));
+ animations.push((t,st)=>{
+   const b=st.canoe;
+   spare.visible=painter.visible=!b;
+   if(b){
+     tied.position.set(b.x,waterY+.012*sin(t*1.67)+.009*cos(t*1.19),b.z);
+     tied.rotation.set(.009*sin(1.58*t),-b.a,.013*sin(1.138*t)-.016*b.side*b.force+.015*b.turn,'YXZ')
+   }else{
+     tied.position.set(157.68,waterY+.015*sin(1.67*t),63.39);
+     tied.rotation.set(0,1.952,.021*sin(1.138*t),'YXZ')
+   }
+   paddler(b);
+   const {x,z,a,beat}=navigation.neighbour(t);
+   free.position.set(x,waterY+.011*sin(t*1.91),z);
    free.rotation.set(.011*cos(t*1.73),a,.019*sin(2.58*t),'YXZ');
-   for(const pose of poses)pose(t)
- })
+   for(const pose of poses)pose(beat)
+ });
+ return tied
 }
 
 // Hand-painted wayfinding, set back from the trail. The lettering is on

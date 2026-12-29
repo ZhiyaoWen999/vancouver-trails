@@ -534,6 +534,31 @@ function siteSurface(U,type){
     color*=.784+.23*direct;
     color=mix(color,vec3(.75,.812,.837),ice*.58);
   #endif
+  #ifdef MASONRY
+    vec2 wallUV=vec2(wp.x+wp.z,wp.y);
+    float frequency=1.-smoothstep(18.,73.,d);
+    vec2 brick=wallUV/vec2(.219,.078);
+    brick.x+=mod(floor(brick.y),2.)*.5;
+    vec2 rib=min(fract(brick),1.-fract(brick))*vec2(.219,.078);
+    float joint=1.-smoothstep(.002,.008,min(rib.x,rib.y));
+    color*=.785+.128*direct+.215*N(floor(brick))+.111*N(wallUV*78.);
+    color=mix(color,vec3(.645,.587,.529)*(.78+.19*direct),frequency*.72*joint);
+    color*=.9+.2*fnoise(wallUV*.837);
+  #endif
+  #ifdef FOOTWAY
+    float crack=fnoise(wp.xz*2.43);
+    float dust=.771+.168*crack+.161*N(wp.xz*132.)+.103*N(wp.xz*28.);
+    color*=dust*(.887+.12*direct);
+    color*=.817+.321*min(1.,1.2*N(wp.xz*.25));
+    if(hue.r>.45&&hue.r<.93&&norm.y>.7){
+      vec2 p=fract(wp.xz/1.432);
+      vec2 edge=min(p,1.-p);
+      float seam=1.-smoothstep(.001,.006+min(.01,d*.00018),min(edge.x,edge.y));
+      color*=1.-.37*seam*(1.-smoothstep(13.,49.,d));
+    }
+    color=mix(color,vec3(.94,.94,.91),.51*ice);
+    color=mix(color,color*.734+vec3(.067,.105,.115)*pow(1.-abs(dot(norm,normalize(cameraPosition-wp))),3.),rain);
+  #endif
   #ifdef BARK
     vec2 ax=abs(norm.xz);ax/=max(.01,ax.x+ax.y);
     vec2 uv=vec2(dot(ax,wp.zx)+wp.y*.58,wp.y*.61+dot(wp.xz,vec2(.223,.197)));
@@ -701,7 +726,9 @@ function siteSurface(U,type){
 
  #ifdef STEVESTON
   // Diffuse fill under the shaded stern canopies.
-  float bounce=wp.x>12.8&&wp.x<14.5&&wp.z>38.&&wp.z<58.&&wp.y>2.1&&wp.y<3.61?.53:0.;
+  vec2 dWharf=wp.xz-vec2(46.24,26.06);
+  vec2 localWharf=vec2(18.,17.)+mat2(.978239,-.207482,.207482,.978239)*dWharf;
+  float bounce=localWharf.x>12.8&&localWharf.x<14.5&&localWharf.y>38.&&localWharf.y<58.&&wp.y>2.1&&wp.y<3.61?.53:0.;
  #else
   float bounce=0.;
  #endif

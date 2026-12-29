@@ -6,10 +6,10 @@ const media = (name,mime) => 'data:'+mime+';base64,'+fs.readFileSync('dist/'+nam
 const webp = name => media(name+'.webp','image/webp');
 const models = ['market','marine','overlook','alpine','panorama','gorge','sea2sky','camps','urban'];
 const layers = [
- 'city-scan','city','indian-arm','inlet','alouette','golden','outcrops','lake-peaks','range',
+ 'city-scan','city','indian-arm','inlet','alouette','canoe','paddler','golden','outcrops','lake-peaks','range',
  'upgrade-marine','upgrade-overlook','upgrade-alpine','upgrade-gorge','upgrade-sea2sky','upgrade-urban',
  'fireworks','camp','waterfront-life','harbour-heads','harbour-people','market-visitors',
- 'harbour-shrimp','harbour-gulls','wharf-gelato','harbour-seal','dungeness','whiterock','steveston',
+ 'harbour-shrimp','harbour-gulls','wharf-gelato','harbour-seal','dungeness','whiterock','steveston-map','village','village-windows','streets','shop-materials','shop-art','stationery','shop-wares','shop-pen','shop-dog','nikaido','steveston',
  'visit','forest','coastal','tidal','watershed','habitat','surfaces','landmarks','narrows'
 ];
 const engine = [
@@ -65,8 +65,10 @@ const logic=[
  'const {makeViewer,places,clamp,surveyAt}=await loadTrailEngine();',
  'const localAssets='+JSON.stringify(assets)+';',
  read('soundscape.js'),
+ read('village-guide.js'),
  read('main.js')
    .replace("import {createSoundscape} from './soundscape.js';",'')
+   .replace("import {villageGuide} from './village-guide.js';",'')
    .replace("import {makeViewer,places,clamp,surveyAt} from './scene.js';",'')
    .replace('window.VIEW_THUMBS||[]',()=>thumbs)
    .replace('./vendor/LICENSE',media('vendor/LICENSE','text/plain'))

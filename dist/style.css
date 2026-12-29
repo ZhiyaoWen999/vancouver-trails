@@ -247,3 +247,328 @@ html[lang=en] #sceneTitle{font-family:Georgia,"Times New Roman",serif;letter-spa
 @media(max-width:740px){#volumeLevel{right:-87px;top:calc(100% + 5px)}#volume{width:96px}.tools{gap:6px}.tools .circle{width:36px;height:36px}}
 @media(max-width:485px){.tools .metric{display:none}}
 @media(max-width:361px){#volumeLevel{right:-91px}.tools{gap:4px}}
+
+/* Boat controls replace the trail scrubber, with separate hands for
+   steering and propulsion on narrow, touch-first screens. */
+#canoe{width:auto;border-radius:24px;padding:0 16px;height:44px;flex:none;color:#ffe2a6;border-color:#ffdf9c85}
+#canoe svg{stroke-width:1.8}
+.afloat #canoe{color:#153333;background:var(--gold)}
+#boatView{height:44px;padding:0 16px;border-radius:24px;width:auto}
+@media(max-width:1140px),(max-height:550px){
+ #boatView{width:38px;min-width:38px;height:38px;padding:0}#boatView span{display:none}
+}
+#game.boardable{cursor:pointer}
+.afloat footer{bottom:max(17px,env(safe-area-inset-bottom))}
+.afloat #info{bottom:max(94px,calc(84px + env(safe-area-inset-bottom)))}
+.afloat .hints,.afloat .touchHints,.afloat #reset{display:none}
+.afloat #info h1{font-size:clamp(24px,2.6vw,38px);margin-top:5px}
+.afloat #veil{background:linear-gradient(180deg,#071e255c,transparent 27%,transparent 67%,#071b1e8f)}
+.afloat #ground{font-variant-numeric:tabular-nums}
+#helm{pointer-events:auto;display:flex;gap:7px;padding:7px;align-items:center;width:min(100%,1020px);border-radius:36px;
+ background:#0b2226d6;border-color:#ffffff4f;font-variant-numeric:tabular-nums}
+#helm button{height:46px;border-radius:28px;padding:0 18px;gap:9px;touch-action:none;user-select:none;-webkit-touch-callout:none}
+#helm [data-stroke]{flex:1;background:#ffffff12}
+#helm [data-stroke=KeyD] i{transform:scaleX(-1)}
+#helm [data-stroke=KeyW],#pilot[aria-pressed=true]{background:var(--gold);color:#143534}
+#helm kbd{border-color:currentColor;opacity:.7;font-weight:500;font-size:11px}
+#logbook{display:flex;align-items:center;gap:9px;margin-inline:auto;justify-content:center;font-size:14px;white-space:nowrap}
+#logbook i{color:var(--gold)}
+#logbook i svg{width:15px;height:15px;stroke-width:1}
+#logbook b{min-width:26px}
+#logbook span{margin-left:2px;padding:0 8px 0 14px;border-left:1px solid #ffffff55;min-width:66px}
+#pilot{color:#ffdb94;border:1px solid #f3d28673;margin-inline:8px}
+#pilot i svg{width:16px;height:16px}
+#pilot[aria-pressed=false] svg{fill:currentColor}
+@media(hover:hover){#helm [data-stroke]:hover{background:#325554}#helm [data-stroke=KeyW]:hover{background:#ffe3ab}#pilot:hover{border-color:var(--gold)}}
+#helm [data-stroke].down,#helm [data-stroke]:active{background:#f6f2df;color:#173431;transform:scale(.96)}
+@media(max-width:1140px){
+ #helm button{padding:0 12px}
+ #helm kbd{display:none}
+ .northBeach #free span,.northBeach #sun span{display:none}
+ .northBeach #free,.northBeach #sun{min-width:39px;width:39px;padding:0}
+ .northBeach #info h1{font-size:clamp(23px,2.9vw,31px)}
+}
+@media(max-width:885px){
+ #logbook{display:none}
+ #pilot{min-width:126px;margin:0}
+ #canoe{padding:0 12px}
+ .northBeach #reset{display:none}
+}
+@media(max-width:740px){
+ #canoe{height:38px;font-size:13px;gap:5px;padding:0 11px}
+ .afloat #info{gap:11px;bottom:max(87px,calc(78px + env(safe-area-inset-bottom)))}
+ .afloat #info>div:first-child{display:none}
+ .afloat #sun{margin-left:auto}
+ .afloat #shot{margin-left:0}
+ .afloat .quick{width:100%}
+ .afloat #ground{font-size:12px}
+ #helm{gap:5px;padding:5px}
+ #helm button{height:48px;padding:0 11px;font-size:13px;gap:5px}
+ #pilot{flex-direction:column;font-size:12px;min-width:87px;gap:3px}
+ .northBeach #info .quick{gap:6px}
+}
+@media(max-width:610px){
+ #helm button{padding:0 3px;font-size:11.5px;flex-direction:column;gap:2px;border-radius:20px;height:53px}
+ #helm button i svg{width:19px;height:19px}
+ #helm #pilot{min-width:83px}
+ #helm{border-radius:25px;gap:4px}
+ .afloat footer{bottom:max(10px,env(safe-area-inset-bottom))}
+ .afloat #info{bottom:max(85px,calc(75px + env(safe-area-inset-bottom)))}
+ .northBeach #experience i{display:none}
+ .northBeach #experience{max-width:calc(100% - 212px);overflow:hidden}
+ .northBeach #experience span{overflow:hidden;text-overflow:ellipsis}
+ .northBeach #experience:has(+ #canoe[hidden]){max-width:none}
+}
+@media(max-width:407px){
+ .northBeach #experience,#canoe{padding:0 10px}
+ .northBeach #info .quick{gap:5px}
+ .northBeach #free,.northBeach #sun,.northBeach #shot{min-width:35px;width:35px;height:36px}
+ .northBeach #experience{max-width:calc(100% - 199px)}
+ .northBeach:not(.afloat) #canoe i{display:none}
+}
+@media(max-width:365px){
+ .northBeach #info .quick{gap:4px}
+ .northBeach #experience,#canoe{padding:0 8px;font-size:12px}
+ .northBeach #experience{max-width:calc(100% - 171px)}
+ .northBeach #info .quick button{height:34px}
+ .afloat #info .quick button{height:40px}
+ #helm button{font-size:10.5px}
+ #helm #pilot{min-width:68px}
+}
+@media(max-height:550px){
+ .northBeach #info h1{font-size:21px}
+ #canoe{height:35px;width:auto}
+ .afloat #info{bottom:auto;top:max(67px,env(safe-area-inset-top));justify-content:flex-end;pointer-events:none}
+ .afloat #info>div:first-child{display:none}
+ .afloat #info .quick{gap:6px;width:auto}
+ .afloat #ground{top:68px}
+ .afloat footer{bottom:max(9px,env(safe-area-inset-bottom))}
+ #helm{gap:6px;padding:4px;max-width:770px}
+ #helm button{height:40px;font-size:12px;padding:0 8px}
+ #helm kbd,#logbook{display:none}
+}
+@media(max-height:550px) and (max-width:650px){
+ .northBeach #info>div:first-child,.afloat #ground{display:none}
+ .afloat #info{top:97px}
+ .afloat #info .quick{margin-left:auto}
+ #helm button{height:44px}
+}
+
+
+/* Steveston village • street directory, walking tour and sample book */
+#game.visitable{cursor:pointer}
+#enterShop,#lookCloser,#shopMap,#writeInk,#meetDog{
+ flex:none;width:auto;height:44px;gap:7px;border-radius:28px;padding:0 15px;white-space:nowrap
+}
+#shopMap,#writeInk,#meetDog{color:#ffe4ae;border-color:#f2cd9199}
+#enterShop,.inShop #lookCloser{background:#ffd37c;color:#142f2d}
+.inShop #enterShop,.nearShop #experience{background:#102928de;color:#fff6df;border-color:#fff8db69}
+.village #info>div:first-child{min-width:0;max-width:100%}
+.village #info h1,.village #info #sceneTitle{min-width:0;max-width:100%}
+.village #sceneTitle,.village #part{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#panel.villagePanel{width:min(914px,96vw);padding:17px 21px 21px;max-height:94dvh}
+#panel.villagePanel .dialogTop,#panel.scriptPanel .dialogTop{position:static;padding-left:2px}
+.villageBody{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(251px,1fr);gap:24px}
+.villageMap{position:relative}.villageMap h2,.inkBody h2{font-family:Georgia,serif;font-size:35px;letter-spacing:-.4px;margin:4px 0 14px}
+.mapKey{display:flex;align-items:center;gap:6px;font-size:12px;color:#3c5a56;margin-bottom:10px}
+.mapKey i{display:block;width:9px;height:9px;border-radius:50%;background:#176aa6}
+.mapKey i+i{width:18px;height:0;border:1px dashed #b76d32;margin-left:12px;background:none;border-radius:0}
+.villageMap .stevePlan{width:100%;height:auto;display:block;border-radius:14px;overflow:hidden;max-height:49vh;background:#e6e6d6}
+#panel .villageMap small{margin:8px 0 0;font-size:11.5px;line-height:1.5}
+.storePin{cursor:pointer}.storePin .marker{fill:#205146}.storePin text{fill:#fffbee}
+.storePin.hot .marker,.storePin:focus-visible .marker{fill:#ffc86b;stroke:#253c36}
+.storePin.hot text,.storePin:focus-visible text{fill:#153632}
+.storeDirectory{display:flex;flex-direction:column;min-height:0;gap:9px;padding-top:6px}
+.storeList{display:flex;flex:1 1 0;flex-direction:column;min-height:201px;overflow-y:auto;padding-right:5px;scrollbar-width:thin;overscroll-behavior:contain}
+.storeDirectory button{flex:none;display:flex;gap:13px;width:100%;align-items:center;justify-content:start;min-height:59px;text-align:left;color:#173832;background:transparent;border-radius:11px;padding:8px 11px}
+.storeDirectory button+button{box-shadow:0 -1px 0 #455c5330}
+.storeDirectory button.hot{background:#e2e8dd}
+.storeDirectory em,.storeDirectory i{width:29px;height:29px;display:grid;place-items:center;border-radius:50%;background:#205146;font:650 13px system-ui;color:#fffaeb;flex:none}
+.storeDirectory .hot em{color:#143630;background:#ffce78}
+.storeDirectory b{font-size:15px;display:block;line-height:1.2}
+#panel .storeDirectory small{margin:3px 0 0;font-size:12px;color:inherit;line-height:1.26;opacity:.86}
+.storeDirectory strong{margin-left:auto;font:24px Georgia,serif;align-self:center}
+#insideNikaido{color:#fffbe9;background:#14443e;min-height:68px;padding-left:14px}
+#insideNikaido i{background:#ffce78;color:#1d312d}
+#insideNikaido:hover{background:#24584e}
+#panel.scriptPanel{width:min(627px,94vw);padding:16px 23px 22px;max-height:94dvh}
+.inkTitle{display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:6px}
+#inspectPen{font:600 13px system-ui,sans-serif;color:#1d4339;border:1px solid #95a99e;background:transparent;border-radius:24px;padding:7px 15px;min-height:34px}
+#inspectPen:hover{background:#e4e8dc}
+#penSample{position:static;display:block;width:100%;height:auto;aspect-ratio:1.72;transform:scaleY(-1);border-radius:9px;cursor:grab;box-shadow:0 2px 12px #382d1d29}
+#penSample:active{cursor:grabbing}
+#penSample:focus-visible{outline:3px solid #f4bd66;outline-offset:2px}
+.inkBody h2{margin:1px 0 5px}.inkBody p{font-size:14px;line-height:1.45;margin:0 0 11px}
+.inkColours,.penActions{display:flex;align-items:center;gap:9px;margin:12px 0}
+.inkColours span{margin-left:auto;color:#47584f;font-size:13px}
+.inkColours button{width:33px;height:33px;border:3px solid #f6f5ef;box-shadow:0 0 0 1px #c5c6b6;border-radius:50%;background:var(--swatch)}
+.inkColours [aria-pressed=true]{box-shadow:0 0 0 2px var(--swatch)}
+#tryPage canvas{display:block;position:static;width:100%;height:auto;max-width:79vh;margin:auto;border-radius:5px;box-shadow:0 2px 12px #382d1d29;cursor:crosshair;touch-action:none}
+.penActions{margin-bottom:0;justify-content:space-between}
+.penActions button{font-size:14px;padding:11px 22px;border-radius:22px;background:#e1e7db;color:#19423b}
+#saveInk{background:transparent;box-shadow:inset 0 0 0 1px #95a99e;margin-right:auto}
+#saveInk:hover{background:#e4e8dc}
+#doneInk{background:#16463d;color:#fdf6e2}
+@media(max-width:1210px){
+ .village #info{gap:9px}.village #info .quick{gap:6px}
+ .village #enterShop,.village #lookCloser,.village #writeInk,.village #shopMap,.village #experience{padding:0 12px;gap:5px}
+ .village #sun span,.village #free span{display:none}
+ .village #free,.village #sun{width:42px;min-width:42px;padding:0}
+}
+@media(max-width:1040px){
+ .village #enterShop i,.village #lookCloser i,.village #writeInk i,.village #shopMap i,.village #experience i{display:none}
+ .village #experience,.village #enterShop,.village #shopMap,.village #writeInk,.village #lookCloser{font-size:13px;min-width:0;padding:0 11px}
+}
+@media(max-width:900px){
+ .village #info .quick{gap:5px}
+ .village.inShop #reset,.village.nearShop #reset{display:none}
+ .village #info .quick button{height:39px}
+ .village #sceneTitle{font-size:25px}
+}
+@media(max-width:740px),(max-height:550px){
+ .village #info .quick{gap:5px}
+ .village #info .quick button{height:37px;font-size:13px}
+ .village #experience,.village #enterShop,.village #shopMap,.village #writeInk,.village #lookCloser{padding:0 10px;width:auto}
+ .village #info #free,.village #info #sun,.village #shot,.village #reset{flex:none;width:37px;padding:0;min-width:37px}
+ .village.nearShop #experience span,.village.inShop #enterShop span{display:none}
+ .village.nearShop #experience i,.village.inShop #enterShop i{display:flex}
+ .village.nearShop #experience,.village.inShop #enterShop{width:37px;min-width:37px;padding:0}
+ .village #info #part{max-width:61vw}
+}
+@media(max-width:660px){
+ #panel.villagePanel,#panel.scriptPanel{padding:12px 15px 17px;max-height:92dvh}
+ .villageBody{display:flex;flex-direction:column;gap:4px}
+ .villageMap h2,.inkBody h2{font-size:25px;margin:0 0 8px}
+ .mapKey{margin-bottom:7px;font-size:11px}
+ .villageMap .stevePlan{max-height:32dvh}
+ #panel .villageMap small{font-size:10px;line-height:1.31;margin-top:4px}
+ .storeList{height:clamp(120px,calc(60dvh - 267px),310px);min-height:0;flex:none}
+ .storeDirectory button{min-height:52px}
+ .storeDirectory b{font-size:14px}
+ #insideNikaido{min-height:55px}
+ .inkBody p{font-size:13px}.penActions button{padding:10px 16px}
+}
+@media(max-width:528px){
+ .village.inShop #info #sun{display:none}
+ .village #info .quick{gap:4px}
+ .village.inShop #info .quick button,.village.nearShop #info .quick button{font-size:12px}
+ .village #experience,.village #enterShop,.village #shopMap,.village #writeInk,.village #lookCloser{padding:0 9px}
+}
+@media(max-width:396px){
+ .village #info #free,.village #info #sun,.village #info #reset,.village #shot,.village.nearShop #experience,.village.inShop #enterShop{min-width:33px;width:33px}
+ .village #info .quick button{height:34px;font-size:12px}
+ .village #info .quick{gap:3px}
+ .village #experience,.village #enterShop,.village #shopMap,.village #writeInk,.village #lookCloser{padding:0 8px}
+ .village.inShop #info #shopMap span{display:none}
+ .village.inShop #info #shopMap i{display:flex}
+ .village.inShop #info #shopMap{width:33px}
+}
+@media(max-width:365px){
+ .village.inShop #info #free{display:none}
+ .village.nearShop #info #sun,.village #info #reset{display:none}
+ .village #sceneTitle{font-size:22px}
+ .village #info .quick{gap:3px}
+ .village #enterShop,.village #writeInk,.village #lookCloser,.village #experience,.village #shopMap{padding:0 7px}
+}
+@media(max-height:550px){
+ .village #info #experience,.village #info #enterShop,.village #info #lookCloser,.village #info #writeInk,.village #info #shopMap{font-size:12px}
+ .village #info .quick button{height:34px}
+ .village #info h1{font-size:21px}
+ .village #info {gap:6px}
+ .village #info #sceneTitle{font-size:21px;line-height:1.22}
+ #panel.villagePanel{padding:9px 14px 14px}
+ .villageMap .stevePlan{max-height:50dvh}
+ .villageMap h2{font-size:22px;margin:0 0 5px}
+ #panel .villageMap small{font-size:10px}
+ #panel .storeDirectory{gap:5px}
+ .storeList{min-height:123px}
+ .storeDirectory button,#insideNikaido{min-height:48px}
+ #panel.scriptPanel{width:min(94vw,730px);padding:8px 17px 12px}
+ .inkBody{display:grid;grid-template-columns:.89fr 1.25fr;column-gap:18px;grid-template-rows:auto auto 1fr auto}
+ .inkTitle,.inkBody p,.inkColours,.penActions{grid-column:1}
+ #inkDesk{grid-area:1/2/5/3;align-self:center}
+ .inkTitle{margin-bottom:4px}#inspectPen{font-size:12px;min-height:30px;padding:5px 11px}
+ .inkBody h2{font-size:22px}
+ .inkBody p{font-size:12px}
+ .inkColours{gap:6px;margin:7px 0}
+ .inkColours button{width:29px;height:29px}
+ .inkColours span{display:none}
+ .penActions button{font-size:12px;padding:9px 13px}
+}
+@media(max-width:490px),(max-height:550px){
+  .penActions:has(#saveInk:not([hidden])){gap:5px;flex-wrap:wrap}
+  .penActions:has(#saveInk:not([hidden])) button{padding:10px clamp(6px,2.2vw,10px);font-size:12px;white-space:nowrap}
+}
+@media(max-height:550px) and (max-width:699px){
+  .penActions:has(#saveInk:not([hidden])) button{padding:9px 6px;font-size:11px}
+}
+/* Give the dog a reachable paw button on narrow screens. */
+@media(max-width:1320px){
+  .inShop #free span,.inShop #sun span{display:none}
+  .inShop #free,.inShop #sun{width:42px;min-width:42px;padding:0}
+}
+@media(max-width:1170px){
+  .inShop #info #meetDog{padding:0 11px;font-size:13px}
+  .inShop #info #meetDog span{display:none}
+  .inShop #info #meetDog{width:42px;min-width:42px;padding:0}
+}
+@media(max-width:830px){
+  .inShop #info #meetDog{width:37px;min-width:37px}
+  .inShop #info #reset{display:none}
+}
+@media(max-width:555px){
+  .inShop #info #shopMap span{display:none}
+  .inShop #info #shopMap i{display:flex}
+  .inShop #info #shopMap{width:37px;min-width:37px}
+  .inShop #info #free{display:none}
+}
+@media(max-width:396px){
+  .inShop #info #meetDog,.inShop #info #shopMap{width:33px;min-width:33px}
+}
+@media(max-width:355px){
+ .inShop:not(.dogPhoto) #info #writeInk{width:33px;min-width:33px;padding:0;justify-content:center}
+ .inShop:not(.dogPhoto) #info #writeInk span{display:none}
+ .inShop:not(.dogPhoto) #info #writeInk i{display:flex}
+}
+#inkTool{font:600 13px system-ui,sans-serif;height:35px;min-width:101px;padding:0 10px;color:#1a4339;background:#fffef5;border:1px solid #95a99e;border-radius:18px}
+.inkColours button{flex:none}
+@media(max-width:520px),(max-height:550px){
+  .inkColours:has(#inkTool:not([hidden])) span{display:none}
+  #inkTool{margin-left:auto;min-width:0;padding:0 4px;font-size:12px;height:32px;max-width:112px}
+  .inkColours{gap:6px}
+  .inkColours button{width:28px;height:28px}
+}
+@media(max-width:351px),(max-height:550px) and (max-width:726px){
+  .inkColours button{width:25px;height:25px}
+  #inkTool{font-size:11px}
+}
+/* Leave room for Billy's paws. Keep a visible way out, even at 320 px. */
+.dogPhoto footer,.dogPhoto #steer:not([hidden]),.dogPhoto #ground,
+.dogPhoto #info #free,.dogPhoto #info #shopMap,.dogPhoto #info #reset{display:none}
+.dogPhoto #info{bottom:max(20px,env(safe-area-inset-bottom));gap:10px}
+.dogPhoto #info h1{font-size:clamp(24px,2.8vw,42px)}
+.dogPhoto #info #shot{display:flex;color:#18332b;background:#ffdc94;border-color:#ffe2ac;flex:none}
+.dogPhoto #info #lookCloser{color:#fffbe8;border:1px solid #fff4cc66;background:#102723ba}
+.dogPhoto #info #meetDog{display:flex;gap:7px;background:#173d32e8}
+.dogPhoto #info #meetDog i{display:flex}
+.dogPhoto #toast{bottom:max(86px,calc(68px + env(safe-area-inset-bottom)))}
+@media(max-width:980px){
+ .dogPhoto #info #sun{display:none}
+}
+@media(max-width:740px){
+ .dogPhoto #info{align-items:flex-start;flex-direction:column}
+ .dogPhoto #info .quick{align-self:flex-start;gap:6px}
+ .dogPhoto #info #writeInk{font-size:12px}
+ .dogPhoto #toast{bottom:140px}
+}
+@media(max-height:550px){
+ .dogPhoto #info{bottom:max(9px,env(safe-area-inset-bottom));flex-direction:row;align-items:flex-end}
+ .dogPhoto #info>div:first-child{display:none}
+ .dogPhoto #info .quick{align-self:flex-end;margin-left:auto}
+ .dogPhoto #toast{bottom:59px}
+}
+@media(max-width:396px){
+ .dogPhoto #info .quick{gap:4px}
+ .dogPhoto #info #writeInk,.dogPhoto #info #lookCloser,.dogPhoto #info #enterShop{padding:0 6px;font-size:11px}
+ .dogPhoto #info #shot{padding:0;width:33px;min-width:33px}
+}

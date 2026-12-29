@@ -30,7 +30,7 @@ function marketHair(m,role,id){
    }
  }
 }
-function marketVisitors({decor,U,animations,portraits,beach=null}){
+function marketVisitors({decor,U,animations,portraits,beach=null,ice=null,cafe=null,street=null}){
  // Keep the middle of the float open and the gaps between boats clear.
  // x, z, heading, height factor, face, hair / hat, coat, action, accessories
  const people=beach?[
@@ -70,7 +70,7 @@ function marketVisitors({decor,U,animations,portraits,beach=null}){
  // Evaluate a soft projected silhouette on the horizontal deck. It follows
  // each knee, hand and foot without rerendering the harbour's shadow map.
  const shadowPlane=new T.PlaneGeometry(3.35,2.72);
- function deckShadow(){
+ function deckShadow(parent){
    const body=Array.from({length:11},()=>new T.Vector2());
    const material=new T.ShaderMaterial({transparent:true,depthWrite:false,
      uniforms:{night:U.night,haze:U.haze,body:uniform(body)},vertexShader:`
@@ -103,17 +103,35 @@ function marketVisitors({decor,U,animations,portraits,beach=null}){
        }`});
    const cover=new T.Mesh(shadowPlane,material);
    cover.rotation.x=-PI/2;cover.userData.noBake=true;
-   cover.renderOrder=5;decor.add(cover);
+   cover.renderOrder=5;parent.add(cover);
    return {cover,body}
+ }
+ if(street){
+   people.splice(0,people.length,
+     [78.26,-124.74,2.976,.974,1,8,0x963f35,'look','tote'],
+     [77.278,-124.636,-2.938,1.037,2,9,0x344750,'phone',''],
+     [65.27,-125.63,-1.418,.957,0,4,0x3f6568,'look','tote'],
+     [66.34,-125.925,-1.697,1.052,3,12,0xd1963e,'look','pack'],
+     [46.84,-119.2,.111,1.015,2,0,0x3d6055,'walk','pack'],
+     [59.887,-103.28,.13,.972,1,3,0x8c4f56,'walk','tote'],
+     [59.711,-79.71,.263,1.04,0,12,0x374e61,'walk',''],
+     [62.561,-58.33,1.396,.975,3,11,0xb56834,'phone',''],
+     [62.434,-56.903,1.945,1.003,1,14,0x3f6876,'cone',''],
+     [41.229,-19.128,2.955,.966,3,7,0x6f4536,'look','pack'],
+     [43.631,-19.266,2.923,1.02,0,4,0x335061,'look','tote'],
+     [55.219,7.761,1.798,.951,1,2,0xcc6541,'phone','tote'],
+     [55.267,8.937,1.731,1.049,2,10,0x37574c,'look','']
+   )
  }
  for(let i=0;i<people.length;i++)visitor(i,...people[i]);
  function visitor(id,x,z,yaw,scale,role,style,coat,act,extra){
    const {Shape,bend,span,canvas,knit,metal,matte,skin,rubber,zero,X,spline,add,sub,mul,unit}=Life;
    const node=new T.Group(),head=new T.Group();
-   node.position.set(x,(beach?beach(x,z):wharfHeight(z))+.003,z);node.rotation.y=yaw;
+   node.position.set(x,street?street(x,z)+.037:(beach?beach(x,z):wharfHeight(z))+.003,z);node.rotation.y=yaw;
    node.scale.set(.84+scale*.12+(role===1?-.076:.038),scale,scale);
-   node.add(head);decor.add(node);
-   const shadow=deckShadow();
+   const parent=beach||street?decor:z>66?cafe:z<8?ice:decor;
+   node.add(head);parent.add(node);
+   const shadow=deckShadow(parent);
    function project(i,p){
      let s=sin(node.rotation.y),c=cos(node.rotation.y),x=p[0]*node.scale.x,z=p[2]*node.scale.z;
      const h=p[1]*scale;
@@ -248,7 +266,8 @@ function marketVisitors({decor,U,animations,portraits,beach=null}){
      let stride=0,gait=0,bob=0;
      if(walk){
        const a=(t*.208+id*1.124)%TAU,radius=4.74;
-       node.position.set(x+.39*sin(a),1.552,z+radius*(1-cos(a)));
+       const X=x+.39*sin(a),Z=z+radius*(1-cos(a));
+       node.position.set(X,street?street(X,Z)+.037:1.552,Z);
        node.rotation.y=atan2(.39*cos(a),radius*sin(a));
        const distance=radius*(a<PI?1-cos(a):3+cos(a));
        gait=TAU*(distance/1.15+.073*id);

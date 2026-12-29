@@ -141,18 +141,45 @@ export function createSoundscape(ctx,destination){
   [.6,.04,.13,.95,0,.55,.19],
   [.41,.97,0,.58,.21,0,.48]
  ];
- let at=-1,prevAction=false,last=-1,nextStep=0,nextCall=0,nextDrop=0,nextLick=0,
-  nextClick=0,nextBoom=0,blade=-1,lastPaddle=-1,lastVolume=-1,wasMoving=false,kind='paving',steps=0,strokes=0;
+ let at=-1,prevAction=false,inside=false,drawer=false,last=-1,nextStep=0,nextCall=0,nextDrop=0,nextLick=0,
+  nextClick=0,nextBoom=0,blade=-1,lastPaddle=-1,lastContact=null,lastVolume=-1,wasMoving=false,kind='paving',steps=0,strokes=0;
  function update(s,t=ctx.currentTime){
    const loc=s.site||0,action=!!s.special,u=cl((s.s||0)/(s.length||1)),yaw=s.yaw||0,
      active=s.active!==false,vol=active?cl(s.volume??.7):0,night=s.night||0,windy=s.weather===2,
      cold=s.weather===3||s.season===3&&!windy,raining=s.weather===2,
-     clock=s.eventTime??t,move=!!(s.motion&&!action&&active),newScene=loc!==at||action!==prevAction;
+     clock=s.eventTime??t,move=!!(s.motion&&!action&&!s.canoe&&active),newScene=loc!==at||action!==prevAction;
    if(vol!==lastVolume){
      master.gain.setTargetAtTime(vol*1.62,t,vol===0?.019:.045);
      lastVolume=vol
    }
-   if(!active){wasMoving=false;return}
+   if(!active){wasMoving=false;lastContact=s.canoe?.contacts?.[0]?.t??null;return}
+   const entering=loc===16&&!!s.indoors;
+   const open=entering&&!!s.drawer;
+   if(open!==drawer){
+     if(entering&&inside&&!newScene){
+       // Wooden runners with a brief rattle of the brass pull and a stop.
+       const p=open?-.13:.04;
+       burst(t,.176,352,.81,.018,p,.023,197,.034);
+       burst(t+.047,.145,735,1.34,.009,p,.036,548,.024);
+       burst(t+.014,.087,1741,13,.005,p,.002,1643);
+       burst(t+.188,.092,open?176:127,4.17,.019,p,.002,93);
+       burst(t+.196,.076,744,4.91,.008,p,.001,595)
+     }
+     drawer=open
+   }
+   if(inside!==entering){
+     if(!newScene){
+       // A spring-loaded door bell. Its rim has two short inharmonic
+       // resonances, followed by a much softer strike as the leaf closes.
+       const a=entering?.026:.014;
+       burst(t,.087,315,3.6,a,-.24,.003,148);
+       for(let [f,level] of [[1318,1],[2079,.49],[2975,.17]]){
+         burst(t+.056,.51,f,141,a*level,.31,.004,f*.992,.021);
+         burst(t+.216,.34,f*.997,132,a*.39*level,.25,.004,f,.023)
+       }
+     }
+     inside=entering
+   }
    if(newScene){
      nextCall=t+range(1.33,3.9);nextStep=t;nextLick=t+.18;nextDrop=t;nextClick=t+.22;nextBoom=t+.55;
      lastPaddle=-1;at=loc;prevAction=action;wasMoving=false;
@@ -161,10 +188,16 @@ export function createSoundscape(ctx,destination){
    if(!newScene&&move===wasMoving&&t-last<.039)return;
    last=t;
    let [air,woods,surf,lake,run,city,direction]=mix[loc];
+   if(loc===16){
+     const west=s.free?s.free[0]<-78:false;
+     const shore=inside?.035:action?1:s.free?cl((s.free[2]+(west?37:12))/32):cl((u-.402)*3.75);
+     air*=inside?.073:1;lake*=shore;surf*=shore;city*=inside?.21:1;woods*=inside?.02:1
+   }
    if(loc===18){
-     const shore=action?(s.hr<11?1:0):cl((u-.61)*2.61);
+     const shore=s.canoe?1:action?(s.hr<11?1:0):cl((u-.61)*2.61);
      lake=.045+.91*shore;woods=.94-.63*shore;run=.09+.24*(1-shore);
-     air=.27+.25*shore
+     air=.27+.25*shore;
+     if(s.canoe){woods*=.72;lake+=.15*abs(s.canoe.speed)}
    }
    const storm=windy?1.21:s.weather===3?1.12:s.weather===1?.72:1;
    const exposure=1-cos(PI*u)*.19;
@@ -181,7 +214,7 @@ export function createSoundscape(ctx,destination){
        rustle=(.66+.141*sin(t*2.16)+.18*cos(t*1.35-.12)+.24*breeze)*woods*(cold?.66:1)*(1-.23*night),
        p=.58*sin(direction-yaw),rise=.49+.31*sin(1.438*t+.67*sin(.47*t))+.18*sin(2.41*t+.91),
        crest=.54*rise+.72*rise**3,swash=surf*(.34+.87*crest)*storm,lap=lake*(.7+.23*sin(t*2.7)+.13*cos(t*3.9)),
-       rush=run*(.955+.05*sin(2.8*t)),rainfall=(raining?1:0)*(.981+.088*cos(t*.77));
+       rush=run*(.955+.05*sin(2.8*t)),rainfall=(raining?(inside?.138:1):0)*(.981+.088*cos(t*.77));
    rumble(.023*breeze+.0035,.27*sin(.47*t-yaw),t,.29);
    gust(.0185*breeze,.41*sin(.64*t-yaw),t,.22);
    tree(.0094*rustle,-.48*sin(1.35+yaw),t,.17);
@@ -192,7 +225,7 @@ export function createSoundscape(ctx,destination){
    brook(.029*rush+.006*lap,p*.82,t,.196);
    mist(.0102*rush,p*.66,t,.166);
    traffic(.018*city*(.83+.238*cos(.843*t))*(1-.6*night),-.29*sin(.46+yaw),t,.39);
-   rain(.0178*rainfall+.0021*(s.weather===3?1:0),0,t,.22);
+   rain(.0178*rainfall+.0021*(s.weather===3&&!inside?1:0),0,t,.22);
    drizzle(.009*rainfall*(.91+.09*sin(t*3.31)),.1,t,.18);
    // Tug, gondola drive, ferry and seaplane: different engine spectra and pass-by speeds.
    const fly=(clock+(action?0:7))%24,pass=exp(-((fly-10)**2)/35);
@@ -216,10 +249,10 @@ export function createSoundscape(ctx,destination){
        }
        nextStep=t+range(.12,.17)/max(.9,min(1.6,(s.pace||1)**.2))
      }else{
-       kind=cold?'snow':loc===1||loc===7||loc===16||loc===17?'wood':loc===6&&(s.free||u>.89)?'sand':loc===0||loc===6||loc===4?'paving':
+       kind=inside?'wood':cold?'snow':loc===16&&((s.free&&s.free[2]<-18)||(!s.free&&u<.604))?'paving':loc===1||loc===7||loc===16||loc===17?'wood':loc===6&&(s.free||u>.89)?'sand':loc===0||loc===6||loc===4?'paving':
          (loc===2&&u>.42)||loc===5||((loc===8||loc===9)&&u>.81)?'rock':'dirt';
        if(loc===0&&s.inland>4.6&&!cold)kind='dirt';
-       step(t+.003,kind,raining);steps++;
+       step(t+.003,kind,raining&&!inside);steps++;
        nextStep=t+.524/max(.9,min(1.73,(s.pace||1)**.23))+range(-.019,.021)
      }
    }
@@ -231,6 +264,14 @@ export function createSoundscape(ctx,destination){
      nextBoom=t+1.2
    }
    wasMoving=move;
+   const hit=s.canoe?.contacts?.[0];
+   if(loc===18&&hit&&hit.t!==lastContact&&s.canoe.clock-hit.t<.2){
+     const pan=hit.side*.68*cos(yaw);
+     if(hit.catch){
+       paddle(t+.005,pan);strokes++
+     }else for(let i=0;i<5;i++)drop(t+range(.01,.18),pan,range(.005,.011))
+   }
+   lastContact=hit?.t??null;
    if(action&&loc===2){
      const hand=floor(clock*2.9/PI-.5);
      if(hand!==lastPaddle){blade=hand%2===0?-1:1;paddle(t+.005,blade*.66*cos(yaw));lastPaddle=hand;strokes++}
@@ -256,8 +297,8 @@ export function createSoundscape(ctx,destination){
      for(let k=0;k<6;k++)drop(t+range(.03,.35),b,range(.007,.022)*a);
      nextLick=t+range(.35,1.45)/(a+.25)
    }
-   if(t>=nextCall&&night<.32&&!windy&&!cold){
-     call(t,[0,5,6,7].includes(loc));nextCall=t+range(6.9,18.7)*(woods>.6?.71:1)
+   if(t>=nextCall&&night<.32&&!windy&&!cold&&!inside){
+     call(t,[0,5,6,7,16].includes(loc));nextCall=t+range(6.9,18.7)*(woods>.6?.71:1)
    }
  }
  return {update,get stats(){return {site:at,kind,steps,strokes,channels:beds.length}}}

@@ -37,7 +37,7 @@ for p in places[1:]:
     for entry,obj in [('dem',de),('top',ds)]:
         if obj is None:continue
         raw=np.frombuffer(zlib.decompress(base64.b64decode(p[entry])),dtype='<i2').reshape(width,width)
-        margin=(len(obj['z'])-width)//2 if coarse else 225
+        margin=(len(obj['z'])-width)//2 if coarse else 425-int(p['ux'])
         src=obj['z'][margin:margin+width,margin:margin+width]
         ok=raw!=-32768
         assert np.array_equal(ok,np.isfinite(src)), (key,entry)
@@ -55,7 +55,9 @@ for p in places[1:]:
         assert np.isfinite(surface).all(),key
     elif key=='steveston':
         # The floating market has no ground returns on the water.
-        assert np.isfinite(zz[(m>=11)&(m<=78)]).all(),key
+        assert p['sz']==625 and p['ux']==p['uy']==312
+        # Village route, up to the deck. The low sales float is simulated.
+        assert np.isfinite(zz[nn>0]).all(),key
     else:
         assert np.isfinite(zz).all(),key
     if key=='golden':

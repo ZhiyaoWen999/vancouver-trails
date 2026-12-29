@@ -8,6 +8,23 @@
 - 在第 18 景白石栈桥选择“提起蟹笼”观看珍宝蟹。模型只作展示，出行前请查询当地的捕捞规定和开放情况。
 - 第 19 景金耳省立公园参考 [BC Parks](https://bcparks.ca/golden-ears-park/) 的照片和北滩营地图。由林下营地沿小径下降约 38 米到阿卢埃特湖。点“湖畔露营”后，可依次搭帐篷、点亮营灯、收好食物、去湖边看日出。退出时会恢复进入体验前的位置和时间。
 
+## 史蒂夫斯顿商店街
+
+路线从 Moncton Street 上的 Nikaido 出发，沿 Second Avenue 走到 Bayview Street，再下坡道到渔船市集。Pajo’s 位于 Third Avenue 附近，有独立的水上平台。按 G 打开「商铺」地图，点击编号或列表可直接到店前。渔市外的浮桥可以自由步行约 50 米，这段不计入 225 米的主线路。
+
+- 在 Nikaido 门前点门或按 E。也可以按 F 进入自由走，按住 W 穿过门口。入店后用 W A S D 或触屏方向键走动，拖动环视。按 Q 可以轮流看 12 处陈列，包括钢笔、试写本、贺卡与手账、绘画与手作、彩铅、和纸胶带、裁切工具、橡皮章、茶叶、茶具、柜台和抽屉柜。
+- 点击笔架里的钢笔或在试写页选择「看钢笔」。拖动或按方向键转动，切到「看笔尖」可观察笔尖和背面的供墨器。点击本子或按 I 试写，五种墨色可选。点「保存图片」下载 1656 × 1176 的 PNG。关掉试写页后，字迹留在桌上的本子上，离开史蒂夫斯顿场景后清空。
+- 点击印章或按 J，可以在试写页上盖爪印、枫叶、山脉或渔船，和手写笔迹一起保存。
+- 进店按 H 找到棕色腊肠犬 Billy，再按 H 或点它，就能看它起身、走近、嗅闻，再绕回地垫。按 N 在门边、站姿和近照之间切换。滚轮或双指缩放，按 P 或点相机按钮保存无界面的 PNG。分辨率依设备而定。
+- Billy 的轮廓、毛色、项圈和地垫参考店方的[门边照](https://nikaidotea.com/cdn/shop/files/billy.jpg?v=1666564739)和[地垫上的站姿](https://www.instagram.com/p/B_iIru4hNXM/)。后者也由[温哥华钢笔俱乐部](https://www.vancouverpenclub.com/2020/08/newest-acquisitions-virtual-show-tell.html)提及。正面细节和动作是根据参考资料制作的三维模拟。游戏中没有嵌入这些照片。
+- 在店后方点击 Sencha 茶样抽屉或按 T 拉开和关上。可从门口走回街上，也可以按 E 或 Esc 出店。
+- [Nikaido 门面](https://nikaidotea.com/pages/contact)、[店内照片](https://nikaidotea.com/pages/about-us)及[文具品类](https://nikaidotea.com/pages/pen-stationery-brands)用于参考。室内布局、陈列和商品款式为推测建模。其余店铺提供外观或柜台视角。
+- 商铺位置、建筑轮廓和街道参考 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。[内置地图数据](dist/steveston-map.js)按 ODbL 1.0 提供。用 `python bake_steveston.py steveston.osm` 可从脚本所列范围的 OSM 数据重新生成。地形扩至 625 × 625 个 1 米采样点，原有居中 401 × 401 个高程样本不变。街面、坡道与店内地板单独建模。
+
+## 金耳省立公园划船
+
+在步道或露营日出时选择「独木舟」，也可按 C 上船。W 前划，S 刹停后倒划，A 和 D 转向。Q 切换船上和跟随视角，空格开启自动划行，手动操纵即可接管。触屏可用屏幕上的按键，C 或 Esc 返回岸上。路线和划行边界仅供游戏使用。
+
 ## 这版的声音和画面
 
 打开游戏后点右上角的喇叭，或在初次进入时开始行走。按 V 或点喇叭静音和恢复。把鼠标移到喇叭上可以调音量，触屏点亮喇叭后拖动滑块。浏览器允许本地存储时会记住音量和手动静音。切换标签页时声音会暂停。声音只在本机生成，页面无需访问麦克风。
@@ -61,7 +78,7 @@ dist/habitat.js 生成近景植物与远景树丛，dist/surfaces.js 在切换�
 
 ## 范围
 
-19 段独立的示意路线合计 2,241.806 米。各场景使用米制地形，保持垂直比例。步道按选点估算平面长度。林恩峡谷吊桥和格兰维尔岛栈道使用单独的桥面模型。线路不代表官方步道和实时通行状况。仅供体验，请勿用于导航。
+19 段独立的示意路线合计 2,331.849 米。各场景使用米制地形，保持垂直比例。步道按选点估算平面长度。林恩峡谷吊桥和格兰维尔岛栈道使用单独的桥面模型。线路不代表官方步道和实时通行状况。仅供体验，请勿用于导航。
 
 | 地点 | 长度 m | 高程数据 | 体验 |
 | --- | ---: | --- | --- |
@@ -81,9 +98,9 @@ dist/habitat.js 生成近景植物与远景树丛，dist/surfaces.js 在切换�
 | Stawamus Chief | 83.3 | GLO-30 地表 | 望向豪湾 |
 | Wedgemount Lake | 91.6 | GLO-30 地表 | 高山露营 |
 | Train Wreck | 128.0 | GLO-30 地表 | 林间车厢 |
-| Steveston Fisherman’s Wharf | 134.6 | LidarBC 2024 DEM | 渔港与鱼市 |
+| Steveston Fisherman’s Wharf | 224.6 | LidarBC 2024 DEM | 文具店、商店街与渔市 |
 | White Rock Pier | 168.0 | LidarBC 2023 DEM 与 DSM | 提起蟹笼 |
-| Golden Ears | 286.1 | LidarBC 2016 DEM 与 DSM | 湖畔露营 |
+| Golden Ears | 286.1 | LidarBC 2016 DEM 与 DSM | 湖畔露营、划独木舟 |
 
 LidarBC 地面模型网格 1 米，按 1 厘米步长存储高程。Copernicus GLO-30 是约 30 米地表模型，含植被或建筑影响，按 10 厘米步长存储。量化步长不代表实际精度。地形视图保留测绘起伏，水面和部分空缺区作了模拟。地标、桥梁、船只、活动、建筑、植物与灯光是程序模型，远景与材质部分使用生成图像。自由行走对坡度、水面与边界作简化限制，部分模型可穿过。相邻地点没有连成开放地图。天气和时刻为视觉模拟。
 
@@ -108,6 +125,7 @@ LidarBC 地面模型网格 1 米，按 1 厘米步长存储高程。Copernicus G
 - `python validate.py` 检验五处海堤高程、桥塔、数据编码、无效值、长度和缆车净空。缆车中心线 400 个采样点离地最小模型间隙为 8.85 米。它只用于检查画面穿模。
 - 已附原海堤 GeoTIFF，新增地点附重建所需的局部 NPZ。若要重新从原图提取，把 sources.txt 所列源文件放入 LIDAR_ROOT 环境变量指向的目录。默认检索用户的 Downloads。运行 `python extract.py` 和 `python globe.py` 再生成地形。
 - 重建区域地图无需在游戏中联网。将 sources.txt 所列四幅 N49/N50、W123/W124 的 GLO-30 图幅放入 LIDAR_ROOT 目录后，依次运行 `python atlas.py`、`node render-atlas.cjs`（需安装 sharp）、`node build.cjs index.html`。项目已包含打包所需的两张制图结果。
+- 运行 `node check-experiences.cjs` 离线检查商铺、通道、门框、陈列柜、浮桥坡道与独木舟的浅滩和避让逻辑。
 - 安装 Playwright 与本机 Chrome 后运行 `node verify.cjs`。可用环境变量 TRAIL_BENCH=yes 加跑海堤性能测试。做过桌面 1320 × 776、手机尺寸 390 × 844 和横屏 824 × 390 测试。测试尺寸模拟无法代表手机 GPU 实测。
 
 ### 画面与声音复核
@@ -115,7 +133,7 @@ LidarBC 地面模型网格 1 米，按 1 厘米步长存储高程。Copernicus G
 - 在项目根目录生成 `index.html` 后，运行 `node verify.cjs` 测试交互。设置 `TRAIL_CHROME` 可指定 Chromium 路径。设置 `TRAIL_SMOKE=1` 可按需绘制每一景的漫步和地形画面，检查露营流程、地图和中英文切换。在使用 Mesa 软件渲染的 Linux 环境可另设 `TRAIL_SOFTWARE=1`。
 - `node check-field.cjs` 用 48 kHz 立体声离线音频上下文测试 19 景、雨雪、静音和动作触发。导出的试听文件为 16 kHz 单声道 16 位 PCM。
 - `node make-thumbs.cjs frames` 读取目录内按路线编号排列的 `01.jpg` 至 `19.jpg`，需要 sharp。更新缩略图后再次执行 `node build.cjs index.html`。
-- `node film-all.cjs <工作目录>` 用 Playwright 逐帧渲染，调用 sharp 与 FFmpeg 生成含 19 个章节的 79.5 秒视频。需要可用的中英文字体和 libx264。原有十景及十六景视频脚本保留作历史参考。
+- `node film-all.cjs <工作目录>` 用 Playwright 逐帧渲染，调用 sharp 与 FFmpeg 生成含 19 个章节的 96 秒视频。需要可用的中英文字体和 libx264。原有十景及十六景视频脚本保留作历史参考。
 
 ### 地形和资源重建
 

@@ -27,7 +27,7 @@ const ff=(args)=>new Promise((done,fail)=>{
  p.once('exit',code=>code===0?done():fail(Error("encoder "+code)));
 });
 const sum=xs=>xs.reduce((a,b)=>a+b,0);
-const seconds=names.map((_,i)=>({4:3.5,6:4.5,14:5,16:11.5,17:7,18:9}[i]||3));
+const seconds=names.map((_,i)=>({4:3.5,6:4.5,14:5,16:24,17:7,18:13}[i]||3));
 const clips=names.map((name,i)=>{
  const key='tour'+pad(i)+(seconds[i]===3?'':seconds[i]);
  const root=dir+'frames/';
@@ -39,14 +39,23 @@ fs.mkdirSync(dir+'share',{recursive:true});
 // independent of the computer's display speed or rendering performance.
 async function direct(key,elapsed,width){
  const dst=Number(key.slice(4,6));
- // Change the sequence at North Beach to paddling, camp, lantern and sunrise.
+ // Start on the shore and move through camp and dawn to a paddle.
  const f=Math.round(elapsed*20);
  const t=dst===18&&f<123?(f<25?f+98:f-25)/20:elapsed;
  if(site!==dst){await travel(dst);if(site!==dst)throw Error('failed to load '+dst)}
- if(st.special)leaveExtra();
- Object.assign(st,pose(),{weather:0,season:1,hr:14,clockSpeed:0,eventTime:t,sun:0,night:0,t,free:null,special:false});
- const cam=(x,z,ax,az,h,zoom)=>{const y=site===16?1.55:viewer.area.height(84+z); st.free=[x,y,z];st.face=Math.atan2(ax-x,z-az);st.pitch=Math.atan2(h-y-1.67,Math.hypot(az-z,ax-x))+.096;st.zoom=zoom;st.yaw=0};
- const shopcam=(x,z,X,Z,h,k)=>{cam(x,z,X,Z,h-2.63,k);st.free[1]=4.18};
+ if(st.special||st.canoe)leaveExtra();
+ Object.assign(st,pose(),{weather:0,season:1,hr:14,clockSpeed:0,eventTime:t,sun:0,night:0,t,free:null,special:false,dogView:false});
+ const cam=(x,z,ax,az,h,zoom,local)=>{
+   const g=viewer.area.village;
+   if(g){
+     const frame=local||g.wharf;
+     [x,z]=frame.world(x,z);[ax,az]=frame.world(ax,az)
+   }
+   const y=g?g.level(x,z):viewer.area.height(84+z);
+   st.free=[x,y,z];st.face=Math.atan2(ax-x,z-az);
+   st.pitch=Math.atan2(h-y-1.67,Math.hypot(az-z,ax-x))+(g?.041:.096);
+   st.zoom=zoom;st.yaw=0
+ };
  {
    const i=site,sec=+(key.slice(6)||3),u=Math.min(1,t/sec),ease=u*u*(3-2*u);
    const feature=[3,4,10,12,15].includes(i)||i===14&&t>=2.85;
@@ -73,19 +82,41 @@ async function direct(key,elapsed,width){
    }
    if(i===15)route(length*.48,-.09+.213*ease,.043+.019*ease,14.8);
    if(i===16){
-     if(t<1.65){shopcam(10.7+.76*t,8.62-.18*t,12,.34,6.1,1.07+.046*t);st.t=2+t}
-     else if(t<3.85){
-       let dt=t-1.65;
+     const shop=viewer.area.village.tea;
+     if(t<1.8){
+       cam(-1.24+.354*t,6.152-2.606*t,-.425,-.75,4.134-.199*t,.93+.038*t,shop)
+     }else if(t<3.6){
+       const dt=t-1.8;
+       cam(-.426+.068*dt,-1.68-.687*dt,.386,-9.42,2.881,1+.03*dt,shop)
+     }else if(t<4.95){
+       const dt=t-3.6;
+       cam(-.463-.073*dt,-2.53-.274*dt,-1.87,-3.51,2.812,1.418+.077*dt,shop)
+     }else if(t<6.75){
+       const dt=t-4.95;
+       cam(.355+.093*dt,-5.291+.044*dt,1.82,-5.235,2.729,1.31+.061*dt,shop)
+     }else if(t<8.15){
+       const dt=t-6.75;
+       cam(.801+.068*dt,-5.612+.047*dt,1.508,-5.624,2.791,1.93+.137*dt,shop)
+     }else if(t<9.35){
+       const dt=t-8.15;
+       cam(.116+.112*dt,-6.798-.328*dt,1.821,-7.11,2.855,1.267+.041*dt,shop)
+     }else if(t<14.15){
+       const {dog}=viewer.area.shop,spot=viewer.area.village.dog;
+       st.free=[spot.x,viewer.area.village.level(spot.x,spot.z),spot.z];
+       st.dogView=true;st.dogAngle=0;st.zoom=spot.zoom;st.pitch=.041;st.yaw=0;
+       dog.hello(13.68)
+     }else if(t<16.35){
+       const dt=t-14.15;
        cam(18.3-.18*dt,37.94+.85*dt,15.65-.2*dt,46.7+.42*dt,2.74,1.011+.025*dt);
        st.t=2.78+dt
-     }else if(t<5.45){
-       const dt=t-3.85;
+     }else if(t<17.95){
+       const dt=t-16.35;
        cam(15.76-.062*dt,47.79+.065*dt,14.71,47.96,2.541,1.63+.18*dt);st.season=0;st.t=1.09+dt
-     }else if(t<7.95){
-       const dt=t-5.45;
+     }else if(t<20.45){
+       const dt=t-17.95;
        cam(15.961-.075*dt,41.04+.11*dt,13.55,40.81,2.913+.057*dt,1.73+.056*dt);st.t=.27+dt
-     }else if(t<9.35){cam(17.38,50.12-.21*(t-7.95),20.89,49.2,2.82,2.41);st.t=5.98+t-7.95}
-     else{cam(15.715,44.47,13.76,44.43,.819,2.55);st.t=.78+t-9.35}
+     }else if(t<21.85){cam(17.38,50.12-.21*(t-20.45),20.89,49.2,2.82,2.41);st.t=5.98+t-20.45}
+     else{cam(15.715,44.47,13.76,44.43,.819,2.55);st.t=.78+t-21.85}
    }
    if(i===18){
      if(t<2.45){
@@ -99,11 +130,20 @@ async function direct(key,elapsed,width){
      }else if(t<6.15){
        const s=t-4.9;
        route(.958*length+2.24*s,.17-.093*s,.091-.041*s,15.34,1+.026*s);
-     }else{
+     }else if(t<9){
        const s=t-6.15,k=s/2.85;
        for(let n=0;n<5;n++)experience.click();
        st.t=4.5+s;st.eventTime=9+s;
-       route(length,.106-.154*k,-.011+.062*k,5.81+.92*k,1.023+.055*k);
+       route(length,.106-.154*k,-.011+.062*k,5.81+.61*k,1.023+.055*k);
+     }else{
+       // Reconstruct from a fixed launch time even on a resumed render.
+       const s=t-9,nav=viewer.area.camp().canoe;
+       route(length,0,.041,6.42);
+       const b=st.canoe=nav.launch(6.61);
+       nav.advance(b,.4);nav.push(b,1,0);nav.advance(b,.858+s,1);
+       st.t=b.clock;st.eventTime=.858+s;
+       b.chase=s>=2;
+       if(b.chase){st.yaw=-.42-.33*(s-2);st.pitch=.062-.033*(s-2)}
      }
    }
    if(i===17){
@@ -116,7 +156,8 @@ async function direct(key,elapsed,width){
  timeStep(0);
  if(canvas.width!==width)viewer.resize(width,Math.round(width*9/16),1);
  const faces=viewer.render(st),mem=viewer.gl.info.memory,gl=viewer.gl.getContext();
- const report=[key,elapsed,site,st.s,faces,mem.textures,mem.geometries,gl.getError(),viewer.gl.info.render.calls,{site,s:st.s,length,night:st.night,season:st.season,weather:st.weather,hr:st.hr,pace:st.bike?3.3:1,special:st.special,bike:st.bike,yaw:st.yaw,t:st.t,eventTime:st.eventTime}];
+ const report=[key,elapsed,site,st.s,faces,mem.textures,mem.geometries,gl.getError(),viewer.gl.info.render.calls,{site,s:st.s,length,night:st.night,season:st.season,weather:st.weather,hr:st.hr,pace:st.bike?3.3:1,special:st.special,bike:st.bike,yaw:st.yaw,t:st.t,eventTime:st.eventTime,
+   free:st.free,indoors:villageUI.indoor(),canoe:st.canoe||undefined}];
  return [canvas.toDataURL('image/jpeg',.963).split(',')[1],report];
 }
 async function capture(){
@@ -171,7 +212,7 @@ async function encode(c,force=false){
  const tmp=c.clip+'.new.mp4';
  await ff(['-filter_complex_threads','2','-framerate','20','-threads','1','-i',folder+'/%04d.jpg','-i',c.overlay,
   '-filter_complex','[0:v]scale=1280:720:in_range=full:out_range=full,format=rgba[bg];[bg][1:v]overlay=format=rgb,scale=out_range=tv:out_color_matrix=bt709,format=yuv420p[v]',
-  '-map','[v]','-frames:v',String(c.frames),'-an','-c:v','libx264','-threads','2','-preset','medium','-crf','18','-maxrate','8900k','-bufsize','7600k','-g','60','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-movflags','+faststart',tmp]);
+  '-map','[v]','-frames:v',String(c.frames),'-an','-c:v','libx264','-threads','2','-preset','medium','-crf',c.i===16?'19':'18','-maxrate',c.i===16?'8100k':'8900k','-bufsize','7600k','-g','60','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-movflags','+faststart',tmp]);
  fs.renameSync(tmp,c.clip);
  return true;
 }
@@ -187,7 +228,7 @@ async function audio(selected){
  const states=selected.flatMap(c=>Array.from({length:c.frames},(_,i)=>{
   const s=data.get(c.key+'-'+i);
   if(!s||s.site!==c.i)throw Error('missing state '+c.key+' '+i);
-  return {...s,motion:!s.special&&([0,1,2,5,7,8,9,11,14,18].includes(c.i)||c.i===17&&i<25)};
+  return {...s,motion:!s.special&&!s.canoe&&([0,1,2,5,7,8,9,11,14,18].includes(c.i)||c.i===17&&i<25||c.i===16&&i<72)};
  }));
  const b=await chromium.launch({executablePath,args:['--disable-gpu','--disable-dev-shm-usage']});
  try{

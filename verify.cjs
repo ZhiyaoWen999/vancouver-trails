@@ -22,6 +22,13 @@ if(smoke){
  const marker='requestAnimationFrame(tick);\n\n}';
  if(!html.includes(marker))throw Error('Cannot find the animation loop');
  html=html.replace('viewer.resize(w,h,px)','viewer.resize(512,288,1)').replace(marker,`
+  window.simulateForTest=seconds=>{
+    const samples=Math.ceil(seconds*30);
+    for(let k=0;k<samples;k++)advanceSimulation(seconds/samples);
+    return {inside:villageUI.indoor(),drawer:!!viewer.area?.shop?.drawer.open,free:st.free,
+      dog:!!st.dogView,angle:st.dogAngle,pet:viewer.area?.shop?.dog.root.position.x,
+      chase:!!st.canoe?.chase,auto:!!st.canoe?.auto,distance:st.canoe?.distance,strokes:st.canoe?.strokes}
+  };
   window.renderTestFrame=()=>{
    timeStep(0);weather();viewer.render(st);
    const gl=viewer.gl.getContext();gl.finish();
@@ -79,6 +86,8 @@ await modal('travel');assert.equal(await p.locator('.choice img').count(),19);aw
     await p.setViewportSize({width,height});await wait(280);await checkMap();
     await click('#atlasLanguage');await wait(120);await checkMap();await click('#atlasLanguage');
   }
+  const step=seconds=>p.evaluate(n=>window.simulateForTest(n),seconds);
+  const press=key=>p.keyboard.press(key);
   let layers=0,distance=0;
   for(let i=0;i<19;i++){
    if(i===0)await click('#close');
@@ -89,6 +98,81 @@ await modal('travel');assert.equal(await p.locator('.choice img').count(),19);aw
    }
    assert.equal(await p.textContent('#idx'),String(i+1).padStart(2,'0')+' / 19');
    const meters=Number(await p.getAttribute('#path','max'));distance+=meters;
+   assert.equal(await p.isVisible('#canoe'),i===18);
+   assert.equal(await p.isVisible('#shopMap'),i===16);
+   if(i===16){
+    await click('#free');await p.keyboard.down('w');assert((await step(5.9)).inside);await p.keyboard.up('w');
+    await p.keyboard.down('s');assert(!(await step(5.9)).inside);await p.keyboard.up('s');
+    await click('#reset');await frame(i);
+    await press('g');assert.equal(await p.locator('[data-store]').count(),19);
+    await click('[data-store="pajo"]');assert.match(await p.textContent('#sceneTitle'),/Pajo/);
+    await click('#shopMap');await click('#insideNikaido');assert((await step(.3)).inside);
+    await press('q');assert.equal(await p.textContent('#part'),'Fountain pens');
+    await click('#language');assert.equal(await p.textContent('#part'),'钢笔与墨水');
+    await click('#language');await click('#writeInk');
+    await click('#inspectPen');
+    const sample=p.locator('#penSample');
+    assert.equal(await p.isVisible('#saveInk'),false);
+    await p.waitForFunction(()=>document.querySelector('#penSample')?.width>300);
+    const shape=()=>sample.evaluate(c=>c.toDataURL());
+    const whole=await shape();
+    await click('#penDetail');
+    const drawn=()=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+    await drawn();const nib=await shape();assert.notEqual(whole,nib);
+    await sample.focus();await press('ArrowLeft');await drawn();assert.notEqual(nib,await shape());
+    await click('#inspectPen');
+    const paper=p.locator('#tryPage canvas'),start=await paper.evaluate(c=>c.toDataURL());
+    assert.deepEqual(await paper.evaluate(c=>[c.width,c.height]),[1656,1176]);
+    assert(await p.isVisible('#saveInk'));
+    const rect=await paper.boundingBox();
+    await click('[data-ink="1"]');
+    await p.mouse.move(rect.x+rect.width*.12,rect.y+rect.height*.79);
+    await p.mouse.down();await p.mouse.move(rect.x+rect.width*.31,rect.y+rect.height*.88,{steps:8});await p.mouse.up();
+    const marked=await paper.evaluate(c=>c.toDataURL());
+    assert.ok(marked!==start);
+    const [inkFile]=await Promise.all([p.waitForEvent('download'),click('#saveInk')]);
+    assert.equal(inkFile.suggestedFilename(),'Steveston-Ink.png');
+    assert.ok(fs.readFileSync(await inkFile.path()).toString('base64')===marked.split(',')[1]);
+    await click('#doneInk');await frame(i);await click('#writeInk');
+    assert.equal(await p.getAttribute('[data-ink="1"]','aria-pressed'),'true');
+    assert.ok((await paper.evaluate(c=>c.toDataURL()))===marked);
+    await click('#eraseInk');assert.ok((await paper.evaluate(c=>c.toDataURL()))===start);
+    await click('#doneInk');await press('t');assert((await step(.5)).drawer);
+    await frame(i);await click('#writeInk');assert.equal((await step(.5)).drawer,false);
+    await press('j');
+    assert.equal(await p.inputValue('#inkTool'),'1');
+    assert.equal(await p.locator('#inkTool option').count(),5);
+    const stampRect=await paper.boundingBox();
+    for(let j=0;j<4;j++){
+      const oldPage=await paper.evaluate(c=>c.toDataURL());
+      await p.selectOption('#inkTool',String(j));
+      await p.mouse.click(stampRect.x+stampRect.width*(.21+j*.185),stampRect.y+stampRect.height*.392);
+      assert.notEqual(await paper.evaluate(c=>c.toDataURL()),oldPage);
+    }
+    await click('#doneInk');await press('h');await frame(i);
+    const seated=await step(0);
+    assert(seated.dog&&seated.angle===0&&seated.pet>.1);
+    await press('n');assert.equal((await step(.5)).angle,1);await frame(i);
+    await click('#writeInk');assert.equal((await step(.5)).angle,2);await frame(i);
+    // Capture at camera resolution, not at the smoke test's tiny viewport.
+    // Restoring the old drawing buffer must leave the scene interactive.
+    const bufferSize=()=>p.locator('#game').evaluate(g=>[g.width,g.height]);
+    const baseSize=await bufferSize();
+    const [photo]=await Promise.all([p.waitForEvent('download'),click('#shot')]);
+    assert.equal(photo.suggestedFilename(),'Billy-Nikaido-portrait.png');
+    const png=fs.readFileSync(await photo.path());
+    assert.equal(png.toString('ascii',1,4),'PNG');
+    const w=png.readUInt32BE(16),h=png.readUInt32BE(20);
+    assert(w>=2048&&Math.abs(w/h-baseSize[0]/baseSize[1])<.004);
+    assert.deepEqual(await bufferSize(),baseSize);await frame(i);
+    await click('#meetDog');await step(3.52);await frame(i);
+    const greeted=await step(0);
+    assert(greeted.dog&&greeted.angle===0&&greeted.pet<-.3);
+    await step(6.1);await frame(i);
+    assert(Math.abs((await step(0)).pet-seated.pet)<.0001);
+    await press('q');assert.equal((await step(.1)).dog,false);
+    await press('Escape');assert(!(await step(.2)).inside);await click('#free');await click('#reset')
+   }
    await go(.53);
    const start=await frame(i);
    assert.ok(Math.abs(start[1]-meters*.53)<.1);
@@ -101,6 +185,13 @@ await modal('travel');assert.equal(await p.locator('.choice img').count(),19);aw
       const state=await frame(i);assert.equal(state[3],true);
       if(en==='Dawn at the lake'){assert.equal(state[1],meters);assert.equal(state[2],5.81)}
     }
+    await press('c');assert(await p.isVisible('#helm'));
+    await p.keyboard.down('w');const paddled=await step(3);await p.keyboard.up('w');
+    assert(paddled.distance>1.8&&paddled.strokes>=2);await frame(i);
+    await press('q');assert((await step(.2)).chase);await frame(i);
+    await click('#pilot');assert((await step(1)).auto);
+    await press('a');assert.equal((await step(.5)).auto,false);
+    await press('Escape');assert(!await p.isVisible('#helm'));
    }else if(i===11||i===14){
     for(let j=0;j<4;j++)await click('#experience');
    }
@@ -116,7 +207,7 @@ await modal('travel');assert.equal(await p.locator('.choice img').count(),19);aw
   await p.reload({timeout:180000});await p.waitForSelector('#loading',{state:'hidden'});
   assert.equal(await p.textContent('#sceneTitle'),'Golden Ears');
   assert.equal(await p.getAttribute('html','lang'),'en');
-  assert.equal(layers,8);assert.equal(distance.toFixed(3),'2241.806');assert.deepEqual(errors,[]);
+  assert.equal(layers,8);assert.equal(distance.toFixed(3),'2331.849');assert.deepEqual(errors,[]);
   console.log('PASS',distance.toFixed(3),'m',layers,'surface layers');return;
  }
  assert.equal(await p.getAttribute('html','lang'),'en');assert.equal(await p.title(),'Vancouver Trails');await p.click('[data-extent="1"]');

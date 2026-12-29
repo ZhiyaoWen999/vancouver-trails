@@ -992,6 +992,33 @@ export function makeViewer(canvas){
  const finish=postMat(`
    uniform sampler2D nearGlow,wideGlow;
    uniform float grade;
+   #ifdef DOG_PORTRAIT
+     uniform sampler2D portraitDepth;
+     uniform vec3 lens;  // near, far, distance to subject
+     float distanceAt(vec2 p){
+       float z=texture2D(portraitDepth,p).r;
+       return 1./mix(1./lens.x,1./lens.y,z);
+     }
+     // Focus past the back of the dog. Never pull the silhouette or
+     // whiskers into the background samples, even on the dark door.
+     vec3 background(vec3 original){
+       float focus=lens.z+.234;
+       float z=distanceAt(v);
+       float radius=min(21.,.015*max(0.,1.-focus/z)/px.y);
+       if(radius<.55)return original;
+       vec2 dir=vec2(.0,1.);
+       vec3 sum=original;
+       float weights=1.;
+       for(int i=0;i<24;i++){
+         vec2 at=v+px*dir*radius*sqrt((float(i)+.5)/24.);
+         float weight=smoothstep(focus,focus+.093,distanceAt(at));
+         sum+=weight*texture2D(src,at).rgb;
+         weights+=weight;
+         dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
+       }
+       return mix(original,sum/weights,smoothstep(.52,1.57,radius));
+     }
+   #endif
    // Natural-look grade: calmer saturation, olive greens, firmer midtone contrast,
    // cool shadows / warm highlights and a soft vignette that holds the eye on the subject.
    vec3 naturalGrade(vec3 c){
@@ -1010,7 +1037,11 @@ export function makeViewer(canvas){
      vec3 c=tap(vec2(0.));
      vec3 avg=.25*(tap(vec2(1,0))+tap(vec2(-1,0))
                   +tap(vec2(0,1))+tap(vec2(0,-1)));
-     c+=.25*clamp(c-avg,vec3(-.10),vec3(.10));
+     #ifdef DOG_PORTRAIT
+       c=background(c+.41*clamp(c-avg,vec3(-.071),vec3(.071)));
+     #else
+       c+=.25*clamp(c-avg,vec3(-.10),vec3(.10));
+     #endif
      vec3 x=clamp(c/.85,0.,1.);
      c+=.065*x*(1.-x)*(2.*x-1.);
      float l=dot(c,vec3(.2126,.7152,.0722));
@@ -1022,6 +1053,13 @@ export function makeViewer(canvas){
      if(grade>0.)c=mix(c,naturalGrade(c),grade);
      gl_FragColor=vec4(max(c,0.),1.);
    }`);
+ // Keep regular scenery on its original, single-tap final pass.
+ const portraitFinish=new T.ShaderMaterial({
+   vertexShader:finish.vertexShader,fragmentShader:finish.fragmentShader,
+   depthWrite:false,depthTest:false,blending:T.NoBlending,toneMapped:false,
+   defines:{DOG_PORTRAIT:1},uniforms:{...finish.uniforms,
+     portraitDepth:uniform(null),lens:uniform(v())}
+ });
  const postQuad=new T.Mesh(new T.PlaneGeometry(2,2),down);
  postQuad.frustumCulled=false;
  postScene.add(postQuad);
@@ -1031,6 +1069,19 @@ export function makeViewer(canvas){
    const {x:pw,y:ph}=postSize;
    if(!pw||!ph)return;
    hdrRT.setSize(pw,ph);
+   const portrait=st?.dogView&&current?.shop?.dog;
+   if(portrait){
+     // Reuse the HDR colour buffer. Request a readable depth layer only
+     // when visiting Billy, and free it with the Steveston scene.
+     if(!hdrRT.depthTexture){
+       hdrRT.dispose();
+       hdrRT.depthTexture=new T.DepthTexture(pw,ph,T.UnsignedIntType)
+     }
+     const [u,h,w]=portrait.target,[a,c]=current.village.tea.world(u,w);
+     const distance=targetCam.position.distanceTo(v(a,current.village.street(a,c)+h,c));
+     portraitFinish.uniforms.lens.value.set(targetCam.near,targetCam.far,distance);
+     portraitFinish.uniforms.portraitDepth.value=hdrRT.depthTexture
+   }
    finish.uniforms.grade.value=(['panorama','porteau','brandywine','chief','wedge','wreck','joffre','lake'].includes(current?.d?.id)&&!(typeof location!=='undefined'&&location.search.includes('base=1')))?.72:0;
    gl.setRenderTarget(hdrRT);
    gl.render(targetScene,targetCam);
@@ -1040,7 +1091,7 @@ export function makeViewer(canvas){
      const dst=bloom[i]??null;
      dst?.setSize(Math.max(1,pw>>(i+1)),Math.max(1,ph>>(i+1)));
      const passSrc=dst?src:hdrRT;
-     postQuad.material=dst?down:finish;
+     postQuad.material=dst?down:portrait?portraitFinish:finish;
      const u=postQuad.material.uniforms;
      u.src.value=passSrc.texture;
      u.px.value.set(1/passSrc.width,1/passSrc.height);
@@ -1095,6 +1146,11 @@ export function makeViewer(canvas){
    U.solarDir.value.set(...(k==='golden'?(st.hr<12?[.71,-.704]:[-.86,.51]):k==='bay'?[-.92,.39]:k==='light'?[.71,.70]:k==='cypress'?[-.2,.98]:k==='panorama'?[.78,-.62]:k==='porteau'?[-.86,.42]:k==='brandywine'?[.66,-.74]:k==='chief'?[-.82,-.46]:k==='wedge'?[.72,.58]:k==='wreck'?[.45,-.84]:[.86,-.52]))
  }
  async function switchTo(i){
+   if(hdrRT.depthTexture){
+     hdrRT.dispose();
+     hdrRT.depthTexture=null;
+     portraitFinish.uniforms.portraitDepth.value=null
+   }
    if(!i){current?.dispose();current=null;return}
    const B=bank.b.U,U={};for(const [key,o] of Object.entries(B))if(!/^(coast|tide|mineral)/.test(key))U[key]=uniform(o.value);
    U.density.value=places[i].id==='golden'?.000131:places[i].id==='cove'?.000144:places[i].id==='cypress'?.00024:['panorama','chief','wedge','brandywine'].includes(places[i].id)?.00018:places[i].coarse?.00042:.00082;
@@ -1183,6 +1239,47 @@ export function makeViewer(canvas){
   draw(state);
   return gl.info.render.triangles
  }
- return {gl,bank,create,resize,render,switchTo,movePlayer,coastDistance:q=>outer(-q[2])-q[0],get area(){return current},get size(){return [ww,hh]}}
+ const boatRay=new T.Raycaster();boatRay.far=24;
+ function hitCanoe(x,y){
+  const hull=current?.camp()?.launchBoat;
+  if(!hull||cam.position.distanceToSquared(hull.position)>26*26)return false;
+  boatRay.setFromCamera({x,y},cam);
+  return boatRay.intersectObjects(hull.children.filter(o=>o.visible),false).length>0
+ }
+ function hitShop(x,y){
+  const room=current?.village;
+  if(!room)return '';
+  boatRay.setFromCamera({x,y},cam);
+  const {origin:o,direction:q}=boatRay.ray;
+  const [u,w]=room.tea.local(o.x,o.z);
+  const [i,j]=room.tea.local(o.x+q.x,o.z+q.z);
+  const y0=room.street(o.x,o.z),v=o.y-y0;
+  // A dog in front of the glass must win the hit test over the door.
+  const inside=room.inside(o.x,o.z),dog=current.shop.dog;
+  if(inside&&dog?.root.visible){
+    const [x0,y0,z0]=dog.target;
+    const k=(x0-u)*(i-u)+(y0-v)*q.y+(z0-w)*(j-w);
+    if(k>0&&k<4.46&&Math.hypot(u+(i-u)*k-x0,1.36*(v+q.y*k-y0),w+(j-w)*k-z0)<.361)return 'dog'
+  }
+  const t=(-.777-w)/(j-w);
+  if(t>0&&t<10&&Math.abs(u+t*(i-u)+.425)<.664&&v+t*q.y>.016&&v+t*q.y<2.446)return 'door';
+  if(!inside)return '';
+  const zDrawer=current.shop.drawer.open?-11.61:-11.964;
+  const k=(zDrawer-w)/(j-w);
+  if(k>0&&k<3.66&&Math.abs(u+k*(i-u)+2.164)<.183&&Math.abs(v+k*q.y-1.055)<.144)return 'drawer';
+  const stamps=(1.003-v)/q.y;
+  if(stamps>0&&stamps<2.63){
+    const dx=u+stamps*(i-u)-1.643,dz=w+stamps*(j-w)+4.841;
+    if(abs(dx)<.122&&abs(dz)<.19)return 'stamp-'+clamp(Math.floor(dz/.091+2),0,3)
+  }
+  const a=(.946-v)/q.y;
+  if(a>0&&a<2.63&&Math.abs(u+a*(i-u)+1.616)<.25&&Math.abs(w+a*(j-w)+4.181)<.31)return 'paper';
+  // The velvet trays and the row of raised pens behind them.
+  const tray=room.tables[1],b=(1.222-v)/q.y;
+  if(a>0&&a<2.63&&Math.abs(u+a*(i-u)-tray.x-.312)<.292&&Math.abs(w+a*(j-w)-tray.z-.671)<.534||
+    b>0&&b<2.63&&Math.abs(u+b*(i-u)-tray.x+.241)<.257&&Math.abs(w+b*(j-w)-tray.z-.067)<.394)return 'pen';
+  return ''
+ }
+ return {gl,bank,create,resize,render,switchTo,movePlayer,hitCanoe,hitShop,coastDistance:q=>outer(-q[2])-q[0],get area(){return current},get size(){return [ww,hh]}}
 }
 

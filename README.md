@@ -6,7 +6,7 @@ Walk the Stanley Park Seawall, kayak through Deep Cove, visit the fishing boats 
 
 Built with Three.js and real-world elevation data.
 
-**[Play in your browser](https://zhiyaowen999.github.io/vancouver-trails/)** · [Watch the 19-stop tour (1:20)](https://zhiyaowen999.github.io/vancouver-trails/Vancouver-Trails.mp4) · [Download the offline game](https://raw.githubusercontent.com/ZhiyaoWen999/vancouver-trails/master/index.html)
+**[Play in your browser](https://zhiyaowen999.github.io/vancouver-trails/)** · [Watch the 19-stop tour (1:36)](https://zhiyaowen999.github.io/vancouver-trails/Vancouver-Trails.mp4) · [Download the offline game](https://raw.githubusercontent.com/ZhiyaoWen999/vancouver-trails/master/index.html)
 
 [![All 19 locations in Vancouver Trails](Vancouver-Trails.jpg)](https://zhiyaowen999.github.io/vancouver-trails/)
 
@@ -16,7 +16,8 @@ Built with Three.js and real-world elevation data.
 - Real-world terrain using LiDAR and Copernicus DEM
 - Dynamic weather, seasons, wet rain reflections, and day-night cycles
 - Mobi waterfront biking (**B** key), three interactive campsites, and English Bay night fireworks
-- Interactive activities and spatial audio
+- A walkable stationery and tea shop in Steveston, with a writing desk and a tea sample drawer
+- Manual canoeing on Alouette Lake with first-person and chase views, paddle strokes and positional sound
 - Free exploration and adjustable walking speed
 - Default English interface with a Chinese language toggle
 - Fully offline, no installation required
@@ -35,23 +36,38 @@ Built with Three.js and real-world elevation data.
 
 [Play online](https://zhiyaowen999.github.io/vancouver-trails/) or download [index.html](https://github.com/ZhiyaoWen999/vancouver-trails/blob/master/index.html) with GitHub's **Download raw file** button and open it in Chrome or Edge. All runtime assets are embedded. The interface opens in English by default. Use the language button in the top-right corner to switch to Chinese.
 
-Drag to look around. Press **Space** to walk, **B** to ride a Mobi bike on waterfront routes, **M** to change locations, **F** for free movement and **V** to toggle sound. The sun button controls weather, rain reflections, and time of day (try night at English Bay for fireworks). Try the yellow action button at each location, including three interactive campsites spots.
+Drag to look around. Press **Space** to walk, **B** to ride a Mobi bike on waterfront routes, **M** to change locations, **F** for free movement and **V** to toggle sound. The sun button controls weather, rain reflections, and time of day (try night at English Bay for fireworks). Try the yellow action button at each location, including three interactive campsites.
 
 When you select a place online, the address updates. Copy the URL to send someone straight to that location.
 
 ### Three new stops
 
-- **[17 · Steveston Fisherman’s Wharf](https://zhiyaowen999.github.io/vancouver-trails/#steveston)** — Visit the seafood boats and shops. Switch the season to spring to see spot prawns on ice. Look for harbour seals in the water between the boats.
+- **[17 · Steveston Fisherman’s Wharf](https://zhiyaowen999.github.io/vancouver-trails/#steveston)** — Start on Moncton Street at Nikaido. Open **Shops** (**G**) to find the village businesses, the fishing boats or Pajo’s separate floating restaurant. Choose **Free walk** on the sales float to go about 50 m farther along the outer dock. Look for seals between the boats. Switch to spring to see spot prawns on ice.
 - **[18 · White Rock Pier](https://zhiyaowen999.github.io/vancouver-trails/#whiterock)** — Walk the pier, watch the anglers and try **Lift crab trap** to see a Dungeness crab up close.
 - **[19 · Golden Ears](https://zhiyaowen999.github.io/vancouver-trails/#golden)** — Follow the 286 m forest path to Alouette Lake or choose **Lakeside camp**. Pitch a tent at North Beach, light the lantern, stow food and watch dawn break by the canoe. **Back to trail** restores your earlier position and time.
 
+### Inside Nikaido
+
+Select the shop door, choose **Enter Nikaido** or press **E** near the entrance. You can also use **F** and walk forward through the door. Inside, drag to look around and use **W A S D** or the touch arrows to move.
+
+- Use **Next display** (**Q**) to visit 12 displays. Look for fountain pens, a sample book, cards and journals, craft supplies, pencils, washi tape, cutting tools, stamps, loose leaf tea, teaware, the counter and the drawer cabinet.
+- Pick a pen from the trays or select **Inspect pen** on the writing page. Drag to turn it or use the arrow keys. **Nib close-up** shows the split tip and the feed underneath.
+- Click the open notebook or press **I**. Draw with a mouse, finger or stylus in five ink colours. **Save PNG** downloads your page at 1656 × 1176. **View on desk** transfers the marks to the 3D notebook. They last until you leave the Steveston scene.
+- Pick a stamp at the display or use **J**. Choose a paw print, maple leaf, mountain or fishing boat, then tap the page to stamp it. You can switch back to the pen on the same page.
+- Select **Meet Billy** or press **H** to look at the brown dachshund by the door. Use **N** to switch between the window, the mat and a portrait. Scroll or pinch to zoom. Tap Billy or press **H** again to watch him get up, walk over and sniff. Use the camera or press **P** to save a PNG without controls. Photo resolution depends on the device.
+- At the back, select the Sencha sample drawer or use **T** to open and close it. Walk back onto the street or choose **Exit shop** (**E** or **Escape**).
+
+### Paddling at Golden Ears
+
+Choose **Canoe** or press **C** from the trail or the dawn campsite. Use **W** to paddle, **S** to brake and reverse and **A/D** to steer. The on-screen controls also work by touch. **Q** changes the camera and **Space** follows a loop. Steering takes back control. **C** or **Escape** returns you to land.
+
 ## Build from source
 
-Run `node build.cjs index.html` from the repository root. No package installation is required for this step. The individual modules, compressed elevation samples, map images and vendored Three.js build are in [dist](dist). For an optional check of the terrain, run `python validate.py` with NumPy and Pillow. With Playwright and Chromium installed, `node verify.cjs` exercises the interface. Set `TRAIL_SMOKE=1` for an on-demand WebGL pass through all locations and `TRAIL_CHROME` to use an existing Chromium executable. See the [technical notes in Chinese](NOTES.zh-CN.md).
+Run `node build.cjs index.html` from the repository root. No package installation is required for this step. The individual modules, compressed elevation samples, map images and vendored Three.js build are in [dist](dist). Run `node check-experiences.cjs` for map, doorway, furniture, pier and canoe checks. For an optional check of the terrain, run `python validate.py` with NumPy and Pillow. With Playwright and Chromium installed, `node verify.cjs` exercises the interface. Set `TRAIL_SMOKE=1` for an on-demand WebGL pass through all locations and `TRAIL_CHROME` to use an existing Chromium executable. See the [technical notes in Chinese](NOTES.zh-CN.md).
 
 ## Terrain and credits
 
-The 19 scenes contain 2.242 km of separate, illustrative routes. Ten locations use LidarBC and nine use Copernicus GLO-30. Eight have an optional surface overlay in Terrain mode. Trails, buildings, plants, activity, lighting and water are approximations. Some textures and backdrops use generated imagery. Ambient sounds and footsteps are synthesized in the browser. This is a simulation for exploration. Use official trail information for real trips.
+The 19 scenes contain 2.332 km of separate, illustrative routes. Ten locations use LidarBC and nine use Copernicus GLO-30. Eight have an optional surface overlay in Terrain mode. Trails, buildings, plants, activity, lighting and water are approximations. Some textures and backdrops use generated imagery. Ambient sounds and footsteps are synthesized in the browser. This is a simulation for exploration. Use official trail information for real trips.
 
 - [Source tile list](sources.txt) · [LidarBC](https://lidar.gov.bc.ca/) · [Copernicus DEM](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM)
 - [Three.js license](dist/vendor/LICENSE)
@@ -74,7 +90,15 @@ The skyline uses approximate building envelopes extracted from LidarBC ground an
 
 ### Steveston reference notes
 
-The 135 m walk uses the 17 February 2024 LidarBC DEM tiles 092G015 1_1_3 and 1_3_1. The gangway and decks have separate walkable heights. Shop positions, displays and boat berths are condensed for the walk. The market combines a village storefront and direct sales from the fishing fleet. Timothy’s features a gelato case, waffle cones and a flavour board based on [Tourism Richmond’s wharf photo](https://www.visitrichmondbc.com/blogs/food-drink/chill-out-with-richmonds-best-ice-cream-treats/).
+The 225 m walk starts on Moncton Street, turns onto Second Avenue, crosses Bayview Street and descends to the sales float. The 625 × 625 m crop uses the 17 February 2024 LidarBC DEM tiles 092G015 1_1_3 and 1_3_1. The original central 401 × 401 samples are unchanged. Walkable grades, decks, doorways and boat berths are modelled separately.
+
+The [village data](dist/steveston-map.js) contains 18 shop locations, 93 building outlines and nearby street and pier lines. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). To regenerate, save the [OSM extract](https://api.openstreetmap.org/api/0.6/map?bbox=-123.1902,49.1213,-123.1807,49.1273) and run `python bake_steveston.py steveston.osm`. OSM is updated over time. Viewpoints face each business from the walking area.
+
+Nikaido occupies unit 150 at 3580 Moncton Street. The [storefront](https://nikaidotea.com/pages/contact), [interior and display photos](https://nikaidotea.com/pages/about-us) and [stationery selection](https://nikaidotea.com/pages/pen-stationery-brands) informed the reconstruction. The floor plan, fixtures, sample pen, product designs and stock are an interpretation. The other businesses have exterior or counter views.
+
+The dog is an animated 3D model. Nikaido’s [window photo](https://nikaidotea.com/cdn/shop/files/billy.jpg?v=1666564739) and [photo of Billy on the mat](https://www.instagram.com/p/B_iIru4hNXM/) guided his profile, colouring, collar and the entrance mat. The [Vancouver Pen Club](https://www.vancouverpenclub.com/2020/08/newest-acquisitions-virtual-show-tell.html) linked to the second photo. The portrait and movements are interpretations. The game contains no copies of those photographs.
+
+Timothy’s features a gelato case, waffle cones and a flavour board based on [Tourism Richmond’s wharf photo](https://www.visitrichmondbc.com/blogs/food-drink/chill-out-with-richmonds-best-ice-cream-treats/).
 
 Photo and business references include [Steveston Harbour Authority](https://stevestonharbour.com/fishermans-wharf/), [Pajo’s at the Wharf](https://www.pajos.com/pajos-at-the-wharf) and [Tourism Richmond’s village shop guide](https://www.visitrichmondbc.com/blogs/art-culture-history/10-cool-shops-in-steveston/). Signs and buildings are drawn locally.
 

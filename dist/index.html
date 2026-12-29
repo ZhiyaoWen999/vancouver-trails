@@ -54,6 +54,13 @@
   </div>
   <div class="quick">
    <button id="experience" class="glass"><i data-icon="peak"></i><span>看货轮过桥</span></button>
+   <button id="enterShop" class="glass" aria-keyshortcuts="E" hidden><i data-icon="door"></i><span>Enter Nikaido</span></button>
+   <button id="lookCloser" class="glass" aria-keyshortcuts="Q" hidden><i data-icon="view"></i><span>Next display</span></button>
+   <button id="meetDog" class="glass" aria-keyshortcuts="H" hidden><i data-icon="paw"></i><span>Meet the dog</span></button>
+   <button id="writeInk" class="glass" aria-keyshortcuts="I" hidden><i data-icon="nib"></i><span>Try ink</span></button>
+   <button id="shopMap" class="glass" aria-keyshortcuts="G" hidden><i data-icon="store"></i><span>Shops</span></button>
+   <button id="canoe" class="glass" hidden aria-keyshortcuts="C"><i data-icon="canoe"></i><span>Canoe</span></button>
+   <button id="boatView" class="glass" hidden aria-keyshortcuts="Q"><i data-icon="view"></i><span>Chase view</span></button>
    <button id="bike" class="glass" hidden title="Ride Mobi · B"><i data-icon="bike"></i><span>Ride Mobi</span></button>
    <button id="free" class="glass" title="自由移动 · F"><i data-icon="walk"></i><span>自由走</span></button>
    <button id="tops" class="glass" hidden aria-pressed="false" title="切换地表采样点"><i data-icon="layers"></i><span>显示地表</span></button>
@@ -70,6 +77,14 @@
    <div class="speeds"><button id="speed" aria-expanded="false" aria-controls="rates" title="行走速度"><span>1×</span><i data-icon="up"></i></button>
     <div id="rates" class="glass" hidden></div>
    </div>
+  </div>
+  <div id="helm" class="glass" role="group" hidden>
+   <button data-stroke="KeyA" aria-keyshortcuts="A ArrowLeft"><i data-icon="turn"></i><span>Left</span><kbd>A</kbd></button>
+   <button data-stroke="KeyD" aria-keyshortcuts="D ArrowRight"><i data-icon="turn"></i><span>Right</span><kbd>D</kbd></button>
+   <div id="logbook"><i data-icon="compass"></i><b></b><span></span></div>
+   <button id="pilot" aria-pressed="false" aria-keyshortcuts="Space"><i data-icon="play"></i><span>Auto paddle</span></button>
+   <button data-stroke="KeyS" aria-keyshortcuts="S ArrowDown"><i data-icon="backwater"></i><span>Reverse</span><kbd>S</kbd></button>
+   <button data-stroke="KeyW" aria-keyshortcuts="W ArrowUp"><i data-icon="paddle"></i><span>Paddle</span><kbd>W</kbd></button>
   </div>
   <div class="hints"><span><kbd>M</kbd> 切换地点</span><span><kbd>F</kbd> 自由走</span><span><kbd>W</kbd><kbd>S</kbd> 前进 / 后退</span><span><i data-icon="mouse"></i> 拖动环视</span><span><i data-icon="wheel"></i> 滚轮变焦</span><span><kbd>空格</kbd> 自动行走</span></div>
   <div class="touchHints">拖动环视　·　双指缩放　·　轻触播放自动行走</div>
