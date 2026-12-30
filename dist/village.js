@@ -62,11 +62,23 @@ function stevestonLayout(){
  }
  const wall=(x,z,w,d)=>({x,z,w,d});
  // Full widths and depths of the shop fittings, shared with the model.
- const tables=[
-   wall(1.82,-3.32,1.16,2.39),wall(-1.88,-3.61,1.18,2.72),
-   wall(1.85,-7.1,1.24,2.21),wall(-1.88,-7.08,1.19,2.26),
-   wall(.84,-10.02,3.46,.82),wall(1.82,-5.238,1.109,1.298)
- ];
+ // Local -X is the visitor's left walking in from Moncton (-Z).
+ // The register and pen case share one run. The glass cabinets face
+ // that counter across the entrance, with a cross-aisle at the back.
+ const fittings={
+   checkout:wall(-1.88,-2.424,1.18,1.79),
+   pens:wall(-1.88,-4.724,1.18,2.72),
+   vitrines:wall(2.102,-2.866,.538,2.148),
+   cards:wall(1.93,-5.288,1.16,2.39),
+   tools:wall(1.93,-7.203,1.109,1.298),
+   tea:wall(-2.078,-7.412,1.19,2.26),
+   ceramics:wall(1.838,-9.69,1.24,2.21)
+ };
+ const tables=Object.values(fittings);
+ // Plan view, pointer targets and close-up lenses share these names.
+ const sectionFor={checkout:'till',pens:'nibs',vitrines:'glass',cards:'cards',tools:'stationery',tea:'leaf',ceramics:'pots'};
+ const {pens,tools}=fittings;
+ const notebook=[pens.x+.264,pens.z-.571],stamps=[tools.x-.177,tools.z+.397];
  function shopWalk(u,w){
    if(w>=.34)return true;
    if(w> -1.33)return near(u,-.425,.448);
@@ -137,18 +149,20 @@ function stevestonLayout(){
    stop('deli','Pierside Deli','Pierside 熟食店','Bayview St',52.22,9.55,PI/2,.046)
  ];
  const exhibit=(id,en,zh,x,z,angle,pitch,zoom)=>({...stop(id,en,zh,'Nikaido',...tea.world(x,z),PI+angle,pitch),zoom});
+ const infusers=exhibit('infusers','Infuser pots','滤茶壶陈列架',2.793,-9.561,1.024,-.261,1.139);
+ const displayCase=exhibit('glass','Glass cabinets','玻璃陈列柜',.046,fittings.vitrines.z+.491,1.833,-.289,1.103);
  const exhibits=[
-   exhibit('nibs','Fountain pens','钢笔与墨水',-.438,-2.523,-.988,-.432,1.33),
-   exhibit('paper','Ink testing','试写本',-.904,-4.185,-PI/2,-.796,1.982),
-   exhibit('cards','Cards & journals','贺卡与手账',.064,-3.36,PI/2,-.294,1.19),
-   exhibit('stationery','Drawing & crafts','绘画与手作',.406,-5.241,PI/2,-.556,1.35),
-   exhibit('pencils','Pencils & graphite','彩铅与石墨铅笔',.948,-5.612,PI/2,-.954,1.972),
-   exhibit('tape','Washi tape','和纸胶带',.796,-4.913,PI/2+.035,-.421,2.497),
-   exhibit('tools','Cutting tools','直尺、剪刀与文具夹',.921,-5.231,PI/2,-.911,1.893),
-   exhibit('stamps','Stamps & ink pads','橡皮章与印台',.912,-4.862,PI/2,-.865,1.832),
-   exhibit('leaf','Loose leaf tea','散茶与茶罐',.062,-7.1,-PI/2,-.315,1.246),
-   exhibit('pots','Teapots & cups','茶壶与茶杯',.194,-6.852,1.69,-.356,1.29),
-   exhibit('till','Tea counter','茶叶柜台',-.135,-8.759,.45,-.128,1.085),
+   exhibit('nibs','Fountain pens','钢笔与墨水',-.339,pens.z+.902,-1.184,-.438,1.33),
+   exhibit('paper','Ink testing','试写本',-.904,notebook[1],-PI/2,-.796,1.982),
+   exhibit('cards','Cards & journals','贺卡与手账',.164,fittings.cards.z,PI/2,-.294,1.19),
+   exhibit('stationery','Drawing & crafts','绘画与手作',.516,tools.z,PI/2,-.556,1.35),
+   exhibit('pencils','Pencils & graphite','彩铅与石墨铅笔',1.058,tools.z-.374,PI/2,-.954,1.972),
+   exhibit('tape','Washi tape','和纸胶带',.906,tools.z+.325,PI/2+.035,-.421,2.497),
+   exhibit('tools','Cutting tools','直尺、剪刀与文具夹',1.031,tools.z+.007,PI/2,-.911,1.893),
+   exhibit('stamps','Stamps & ink pads','橡皮章与印台',1.022,tools.z+.376,PI/2,-.865,1.832),
+   exhibit('leaf','Loose leaf tea','散茶与茶罐',-.098,fittings.tea.z,-PI/2,-.315,1.246),
+   exhibit('pots','Teapots & cups','茶壶与茶杯',.182,fittings.ceramics.z+.248,1.69,-.356,1.29),
+   exhibit('till','Checkout & pens','收银台和钢笔柜',.073,-3.449,-2.001,-.277,1.233),
    exhibit('archive','Tea drawers','木制抽屉柜',-1.924,-9.649,-.187,-.13,1.258)
  ];
  const dog=exhibit('dog','Billy · At the door','Billy · 看门口',-.235,-3.162,2.94,-.189,2.259);
@@ -164,8 +178,8 @@ function stevestonLayout(){
    [62.327,-36.34],[50.912,-12.511],[55.869,-7.146],[55.935,2.319],[51.12,6.46],[156.099,-219.956],[268.21,-71.335]];
  for(const [x,z] of trees)obstacle(x,z,.78);
  for(const [x,z] of planters)obstacle(x,z,.699);
- const door=stop('inside','Nikaido','Nikaido 文具与茶','150–3580 Moncton St',86.485,-120.65,PI,-.092);
+ const door=stop('inside','Nikaido','Nikaido 文具与茶','150–3580 Moncton St',86.485,-121.17,PI,-.194);
  // Include the opposite sidewalk, without advertising Nikaido at the next shop.
  const atShopFront=(x,z)=>near(x,door.x,9.9)&&z<=tea.z&&z>=monctonZ-monctonHalfWidth;
- return {map:stevestonMap,piers,middle,extension,rampX,rampStart,rampLevel,exhibits,sample,dog,dogAngles,wharf,cafe,tea,ice,seafood,frame,storefronts,level,street,bay,inside,atShopFront,harbourInView,contains,tables,stops,door,trees,planters,obstacle}
+ return {map:stevestonMap,piers,middle,extension,rampX,rampStart,rampLevel,exhibits,sample,dog,dogAngles,wharf,cafe,tea,ice,seafood,frame,storefronts,level,street,bay,inside,atShopFront,harbourInView,contains,tables,fittings,sectionFor,displayCase,infusers,notebook,stamps,stops,door,trees,planters,obstacle}
 }

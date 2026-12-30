@@ -23,6 +23,13 @@ uniform vec3 mist;
 uniform float density;
 uniform sampler2D grain;
 float N(vec2 p){return texture2D(grain,p/256.).r;}
+#ifdef PIER
+vec3 pierLampVector(vec3 point){
+ float lane=clamp(floor(point.z/16.+.5)*16.,-176.,80.);
+ float offset=lane>52.?5.19:2.44;
+ return vec3(point.x<0.?-offset:offset,8.46,lane)-point;
+}
+#endif
 float fnoise(vec2 p){return N(p)*.54+N(2.16*p)*.27+N(p*4.55)*.13+N(9.26*p)*.06;}
 vec3 grade(vec3 c,float dist, float y){
  float luma=dot(c,vec3(.2126,.7152,.0722));
@@ -312,8 +319,14 @@ function bough(c,width){
 function sky(uniforms,real){
  return new T.Mesh(new T.SphereGeometry(31000,48,24),new T.ShaderMaterial({uniforms,depthWrite:false,side:T.BackSide,
  vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}`,
- defines: {...(['panorama','chief','brandywine','wedge','porteau','cypress','joffre','lake','cove','golden','downtown'].includes(uniforms.siteId?.value)?{PACIFIC:1}:{}),...(uniforms.siteId?.value==='downtown'?{DOWNTOWN:1}:{}),...(uniforms.siteId?.value==='cypress'?{LOOKOUT:1}:{}),...(uniforms.siteId?.value==='bay'?{ENGLISH_BAY:1}:{}),...(real?{DETAIL:1}:{}),...(uniforms.coastSun?{NARROWS:1}:uniforms.siteId?{HIGHLANDS:1}:{})},fragmentShader:GLSL+`
+ defines: {...(['panorama','chief','brandywine','wedge','porteau','cypress','joffre','lake','cove','golden','downtown','steveston','whiterock','lynn'].includes(uniforms.siteId?.value)?{PACIFIC:1}:{}),...(uniforms.siteId?.value==='downtown'?{DOWNTOWN:1}:{}),...(['panorama','chief','wedge','joffre','lake','porteau'].includes(uniforms.siteId?.value)?{PEAK_SKY:1}:{}),...(['lynn','cove','whiterock','steveston'].includes(uniforms.siteId?.value)?{COASTAL_SKY:1}:{}),...(uniforms.siteId?.value==='cypress'?{LOOKOUT:1}:{}),...(uniforms.siteId?.value==='bay'?{ENGLISH_BAY:1}:{}),...(uniforms.siteId?.value==='whiterock'?{PIER:1}:{}),...(real?{DETAIL:1}:{}),...(uniforms.coastSun?{NARROWS:1}:uniforms.siteId?{HIGHLANDS:1}:{})},fragmentShader:GLSL+`
  uniform sampler2D horizon,cloudDeck;uniform float sunAlt;
+ #ifdef LOOKOUT
+   uniform float deepNight;
+ #endif
+ #ifdef ENGLISH_BAY
+   uniform vec4 bayGlow[6];
+ #endif
  varying vec3 dir;
  uniform float phase;
  void main(){
@@ -370,10 +383,25 @@ function sky(uniforms,real){
     vec3 blue=veil*vec3(.88,1.043,1.124)+vec3(-.046,.013,.016);
     float vapour=smoothstep(-.006,.092,el);
     blue=mix(vec3(.756,.837,.917),blue,.12+.88*vapour);
+    #ifdef COASTAL_SKY
+      // Cool marine air scatters light close to the horizon. The
+      // lit cloud tops retain a warm, nearly neutral white.
+      float cirrus=smoothstep(.34,.73,veil.r);
+      blue+=cirrus*vec3(.146,.071,.016);
+      blue=mix(vec3(.759,.832,.887),blue,smoothstep(-.032,.173,el));
+    #endif
+    #ifdef PEAK_SKY
+      float cirrus=smoothstep(.31,.86,veil.r);
+      vec3 clearBlue=mix(vec3(.682,.808,.925),vec3(.119,.316,.603),smoothstep(-.04,.39,el));
+      blue=mix(clearBlue,blue,.44+.54*cirrus);
+      blue+=vec3(.178,.123,.066)*cirrus;
+      blue+=vec3(.113,.094,.058)*(1.-smoothstep(-.038,.079,el));
+    #endif
     vec3 setting=mix(vec3(.994,.656,.42),blue*vec3(1.02,.83,.88),smoothstep(-.058,.32,el));
     setting+=.23*max(vec3(0.),veil-vec3(.6))*vec3(1.,.69,.38);
     col=mix(blue,setting,lightMix);
-    col+=lightMix*vec3(1.,.55,.227)*(.48*exp(-solar*6.)+1.32*(1.-smoothstep(.017,.022,solar)));
+    float disc=smoothstep(.21,.84,lightMix)*(1.-smoothstep(.011,.016,solar));
+    col+=vec3(1.,.61,.29)*(.54*lightMix*exp(-solar*7.)+1.48*disc);
   #endif
   float bank=fnoise(.48*co+vec2(-phase*.007,3.1))-.5;
   float storm=1.-smoothstep(.02,.122,abs(haze-.62));
@@ -388,7 +416,8 @@ function sky(uniforms,real){
   vec3 nocturne=mix(vec3(.065,.132,.206),vec3(.008,.016,.062),sqrt(h));
   nocturne+=vec3(star)+vec3(.21,.24,.39)*cloud*exp(-pow(abs(h-.57+.24*sin(d.x*3.65))*6.,2.));
   #ifdef ENGLISH_BAY
-    float moon=distance(d,normalize(vec3(-.206,.481,.852)));
+    vec3 moonDir=normalize(vec3(-.352,.434,.855));
+    float moon=distance(d,moonDir);
   #else
     float moon=distance(d,normalize(vec3(-solarDir.x,.48,solarDir.y)));
   #endif
@@ -399,14 +428,43 @@ function sky(uniforms,real){
     nocturne=mix(scenery*vec3(.163,.242,.34)+vec3(.008,.017,.034),nocturne,ridgeMask);
   #endif
   #ifdef ENGLISH_BAY
-    float city=exp(-13.*abs(h-.036))*(.51+.49*cloud);
-    float seaMist=fnoise(vec2(16.*d.z+phase*.009,69.*h));
-    vec3 coastal=mix(vec3(.084,.152,.262),vec3(.009,.017,.071),smoothstep(-.032,.51,h));
-    coastal+=vec3(.094,.109,.159)*smoothstep(.52,.92,seaMist)*exp(-max(0.,h)*3.)+star*.42;
-    nocturne=mix(nocturne,coastal,.79*(1.-haze*.87));
-    nocturne+=vec3(.29,.122,.048)*city+vec3(.011,.016,.039)*exp(-h*2.);
+    float city=exp(-11.*abs(h-.016))*(.51+.49*cloud);
+    // A soft marine layer scatters the light of the city and the active
+    // shells. Keep the clear areas dark, with a few brighter stars.
+    vec2 drift=vec2(phase*.0038,-phase*.0011);
+    vec2 direction=d.xz/(.149+h);
+    float veil=fnoise(direction*vec2(1.82,2.34)+drift);
+    float curl=fnoise(direction*vec2(3.,8.)+drift+2.1*veil);
+    float stratus=smoothstep(.417,.77,.72*veil+.28*curl)*exp(-1.97*h);
+    vec3 coastal=mix(vec3(.113,.191,.32),vec3(.009,.019,.072),smoothstep(-.032,.49,h));
+    coastal+=vec3(.138,.142,.176)*stratus+.39*star*(1.-stratus);
+    coastal+=vec3(.067,.064,.13)*exp(-moon*4.1);
+    coastal+=vec3(.296,.122,.057)*city+vec3(.013,.029,.069)*exp(-h*2.);
     float windows=N(vec2(floor(angleUV*2600.),floor(h*510.)));
-    nocturne+=vec3(.94,.66,.35)*smoothstep(.81,.99,windows)*smoothstep(.004,.018,h)*(1.-smoothstep(.018,.045,h));
+    coastal+=vec3(.94,.66,.35)*smoothstep(.81,.99,windows)*smoothstep(.004,.018,h)*(1.-smoothstep(.018,.045,h));
+    for(int j=0;j<6;j++){
+      vec4 shell=bayGlow[j];
+      vec3 loc=normalize(vec3(-190.,72.,shell.w)-cameraPosition);
+      float radius=length(loc-d);
+      coastal+=min(shell.rgb,vec3(.68))*(.32+.79*stratus)*exp(-radius*6.9);
+    }
+    // A small lunar disc with a warm centre, silver aureole and an
+    // unobstructed dark surround, composited after the coastal haze.
+    float maria=fnoise((d.xy-moonDir.xy)*142.+.27);
+    float disk=1.-smoothstep(.0117,.0139,moon);
+    coastal+=vec3(.35,.482,.704)*(.44*exp(-moon*20.)+.61*exp(-moon*57.));
+    coastal=mix(coastal,vec3(1.38,1.31,1.15)*(.58+.71*maria),disk);
+    nocturne=mix(coastal,vec3(.096,.133,.186)*(.939+.21*veil),haze*.96);
+  #endif
+  #ifdef PIER
+    // Thin marine haze scatters light from the south shore. Leave
+    // open sky above the pier, with a band of lower broken cloud.
+    float marineMist=exp(-7.6*h);
+    vec2 marineUV=d.xz/(.176+h)+vec2(phase*.0022,6.8);
+    float fogBank=smoothstep(.436,.836,fnoise(marineUV*vec2(1.71,3.38)));
+    vec3 horizonGlow=mix(vec3(.114,.156,.249),vec3(.369,.192,.115),exp(-23.*h));
+    nocturne+=horizonGlow*marineMist*(.68+.32*fogBank);
+    nocturne+=vec3(.061,.089,.113)*fogBank*(1.-.63*haze);
   #endif
   #ifdef DOWNTOWN
     // City skyglow is strongest close to the roof line. Only a few
@@ -420,13 +478,22 @@ function sky(uniforms,real){
     col=mix(col,nocturne,smoothstep(.0,.95,night)*.44);
   #endif
   #ifdef LOOKOUT
-    float horizonD=abs(d.y+.012);
-    vec3 nightSky=mix(vec3(.062,.087,.153),vec3(.011,.025,.066),smoothstep(.012,.32,h));
-    float band=N(vec2(d.x*5.,d.y*71.+phase*.001))*.31+.69*fnoise(vec2(d.x*7.,d.y*22.)+vec2(77.));
-    nightSky+=vec3(.346,.182,.069)*exp(-horizonD*13.)*(.41+.92*band);
-    nightSky+=vec3(.124,.131,.172)*max(0.,band-.38)+star*.5;
-    nightSky=mix(nightSky,vec3(.133,.168,.2),.65*haze);
-    // Dusk starts at 18:42. Hold the red sunset near the horizon.
+    // From the high lookout the last warm light is a thin strip. The
+    // base of a bank of high cloud also picks up light from the city.
+    float horizonD=abs(d.y+.009);
+    vec2 wisps=d.xz/(.172+h)+vec2(.0032*phase,2.01);
+    float striae=fnoise(wisps*vec2(2.67,4.96));
+    float ridgeWisps=fnoise(wisps*vec2(6.32,9.19)+1.5*striae);
+    float wisp=smoothstep(.397,.736,.72*striae+.28*ridgeWisps);
+    vec3 nightSky=mix(vec3(.162,.284,.495),vec3(.026,.061,.164),smoothstep(-.039,.165,h));
+    nightSky=mix(nightSky,vec3(.008,.021,.059),smoothstep(.092,.54,h));
+    float west=.63+.37*d.x;
+    float afterglow=exp(-horizonD*33.)*(.63+.46*west);
+    nightSky+=vec3(.617,.228,.057)*afterglow*(.73+.27*wisp);
+    nightSky+=vec3(.214,.126,.113)*exp(-horizonD*7.1)*wisp;
+    nightSky+=vec3(.108,.118,.17)*(.43+.7*ridgeWisps)*wisp+star*(.62-.43*wisp);
+    nightSky=mix(nightSky,vec3(.127,.148,.209)+afterglow*vec3(.15,.113,.078),.81*haze);
+    nightSky=mix(nightSky,nightSky*vec3(.36,.48,.65)+vec3(.012,.017,.042),deepNight);
     col=mix(col,nightSky,smoothstep(.015,.69,night));
     nocturne=nightSky;
   #endif
@@ -1009,17 +1076,17 @@ export function makeViewer(canvas){
  const finish=postMat(`
    uniform sampler2D nearGlow,wideGlow;
    uniform float grade;
-   #ifdef DOG_PORTRAIT
+   #ifdef SUBJECT_PORTRAIT
      uniform sampler2D portraitDepth;
      uniform vec3 lens;  // near, far, distance to subject
      float distanceAt(vec2 p){
        float z=texture2D(portraitDepth,p).r;
        return 1./mix(1./lens.x,1./lens.y,z);
      }
-     // Focus past the back of the dog. Never pull the silhouette or
-     // whiskers into the background samples, even on the dark door.
+     // Keep the entire animal in focus. Reject nearby silhouette and
+     // whisker samples when softening the distant background.
      vec3 background(vec3 original){
-       float focus=lens.z+.234;
+       float focus=lens.z;
        float z=distanceAt(v);
        float radius=min(21.,.015*max(0.,1.-focus/z)/px.y);
        if(radius<.55)return original;
@@ -1054,7 +1121,7 @@ export function makeViewer(canvas){
      vec3 c=tap(vec2(0.));
      vec3 avg=.25*(tap(vec2(1,0))+tap(vec2(-1,0))
                   +tap(vec2(0,1))+tap(vec2(0,-1)));
-     #ifdef DOG_PORTRAIT
+     #ifdef SUBJECT_PORTRAIT
        c=background(c+.41*clamp(c-avg,vec3(-.071),vec3(.071)));
      #else
        c+=.25*clamp(c-avg,vec3(-.10),vec3(.10));
@@ -1074,7 +1141,7 @@ export function makeViewer(canvas){
  const portraitFinish=new T.ShaderMaterial({
    vertexShader:finish.vertexShader,fragmentShader:finish.fragmentShader,
    depthWrite:false,depthTest:false,blending:T.NoBlending,toneMapped:false,
-   defines:{DOG_PORTRAIT:1},uniforms:{...finish.uniforms,
+   defines:{SUBJECT_PORTRAIT:1},uniforms:{...finish.uniforms,
      portraitDepth:uniform(null),lens:uniform(v())}
  });
  const postQuad=new T.Mesh(new T.PlaneGeometry(2,2),down);
@@ -1086,16 +1153,21 @@ export function makeViewer(canvas){
    const {x:pw,y:ph}=postSize;
    if(!pw||!ph)return;
    hdrRT.setSize(pw,ph);
-   const portrait=st?.dogView&&current?.shop?.dog;
+   const subject=st?.watch?.lens&&current?.wild?.actors[st.watch.i];
+   const portrait=subject||st?.dogView&&current?.shop?.dog;
    if(portrait){
      // Reuse the HDR colour buffer. Request a readable depth layer only
-     // when visiting Billy, and free it with the Steveston scene.
+     // through the wildlife lens or when visiting Billy.
      if(!hdrRT.depthTexture){
        hdrRT.dispose();
        hdrRT.depthTexture=new T.DepthTexture(pw,ph,T.UnsignedIntType)
      }
-     const [u,h,w]=portrait.target,[a,c]=current.village.tea.world(u,w);
-     const distance=targetCam.position.distanceTo(v(a,current.village.street(a,c)+h,c));
+     let distance;
+     if(subject)distance=targetCam.position.distanceTo(subject.focus)+subject.frame*.223;
+     else{
+       const [u,h,w]=portrait.target,[a,c]=current.village.tea.world(u,w);
+       distance=targetCam.position.distanceTo(v(a,current.village.street(a,c)+h,c))+.234
+     }
      portraitFinish.uniforms.lens.value.set(targetCam.near,targetCam.far,distance);
      portraitFinish.uniforms.portraitDepth.value=hdrRT.depthTexture
    }
@@ -1154,8 +1226,28 @@ export function makeViewer(canvas){
    const entry={world,U,animate,water,faces,lightMaps};
    bank.b=entry;return entry
  };
- let current;
+ let current,hiker,pendingHiker;
+ const prepareHiker=()=>pendingHiker??=makeTrailHiker(bank.b.U).then(actor=>{hiker=actor}).catch(error=>{
+   pendingHiker=null;throw error
+ });
+ function followWalker(st,base,g){
+   if(!hiker)return base;
+   const watch=st.watch,indoor=st.free&&g?.village?.inside(st.free[0],st.free[2]);
+   if(!st.third||st.canoe||st.bike||(!watch&&st.special)||watch?.lens||indoor){
+     hiker.hide();return base
+   }
+   const parent=g?.scene||bank.b.world;
+   if(hiker.root.parent!==parent)parent.add(hiker.root);
+   hiker.root.visible=true;
+   if(g)climate(bank.b.U,st,g.d.id);
+   const floor=watch?g.wild.floor:g?.layout?.ground||(
+     g?(x,z)=>g.footHeight(x,z,st):(x,z)=>bankFloor(x,-z)+.065);
+   const [x,,z]=watch?base[0].toArray():st.free||(g?g.pos(st.s,st.side):routePoint(track(st.s),st.side));
+   const anchor=[x,floor(x,z),z];
+   return hiker.frame(st,ratio,base,floor,g?.layout?.allows||g?.village?.contains,anchor,!!watch)
+ }
  function climate(U,st,k='stanley'){
+   if(U.deepNight)U.deepNight.value=ease(8.25,9.88,abs(st.hr-12));
    U.phase.value=st.t;U.timeWind.value=st.t;U.lightMix.value=st.sun||0;
    U.night.value=st.night||0;U.ice.value=st.season===3?1:0;U.autumn.value=st.season===2?1:0;U.bloom.value=st.season===0?1:0;
    U.haze.value=[0,.97,.62,.46][st.weather||0];U.arctic.value=['joffre','lake','panorama','wedge'].includes(k)?1:0;
@@ -1163,6 +1255,7 @@ export function makeViewer(canvas){
    U.solarDir.value.set(...(k==='golden'?(st.hr<12?[.71,-.704]:[-.86,.51]):k==='bay'?[-.92,.39]:k==='light'?[.71,.70]:k==='cypress'?[-.2,.98]:k==='panorama'?[.78,-.62]:k==='porteau'?[-.86,.42]:k==='brandywine'?[.66,-.74]:k==='chief'?[-.82,-.46]:k==='wedge'?[.72,.58]:k==='wreck'?[.45,-.84]:[.86,-.52]))
  }
  async function switchTo(i){
+   if(hiker){hiker.hide();hiker.root.removeFromParent()}
    if(hdrRT.depthTexture){
      hdrRT.dispose();
      hdrRT.depthTexture=null;
@@ -1170,7 +1263,7 @@ export function makeViewer(canvas){
    }
    if(!i){current?.dispose();current=null;return}
    const B=bank.b.U,U={};for(const [key,o] of Object.entries(B))if(!/^(coast|tide|mineral)/.test(key))U[key]=uniform(o.value);
-   U.density.value=places[i].id==='golden'?.000131:places[i].id==='cove'?.000144:places[i].id==='cypress'?.00024:['panorama','chief','wedge','brandywine'].includes(places[i].id)?.00018:places[i].coarse?.00042:.00082;
+   U.density.value=places[i].id==='golden'?.000131:places[i].id==='cove'?.000144:places[i].id==='cypress'?.000126:['panorama','chief','wedge','brandywine'].includes(places[i].id)?.00018:places[i].coarse?.00042:.00082;
    U.mineral=B.mineral;
    const id=places[i].id;
    // Only the currently visited mountain needs a decoded colour survey.
@@ -1186,10 +1279,16 @@ export function makeViewer(canvas){
    let g=current;
    if(st.mode==='map'){g.renderMap(gl,st,ratio);return}
    climate(g.U,st,g.d.id);g.animate(st);
-   const [p,a,pitch,k]=g.camera(st,ratio);
+   const [p,a,pitch,k]=followWalker(st,g.camera(st,ratio),g);
+   // At a high lookout, sub-metre depth precision matters more at the
+   // distant waterline than inside arm's reach. Reset the near plane as
+   // the player descends and for all low-level and in-vehicle cameras.
+   const lookout=g.d.id==='chief'||g.d.id==='panorama';
+   cam.near=lookout?mix(.08,.42,ease(68,460,p.y-g.waterY)):.08;
    cam.fov=(ratio<.8?69:60)/st.zoom/k;cam.aspect=ratio;cam.far=34000;cam.updateProjectionMatrix();cam.position.copy(p);
    cam.rotation.set(pitch,-a,0,'YXZ');cam.updateMatrixWorld();
    gl.setScissorTest(false);
+   g.wild?.project(cam,st);
    if(g.streetPass)g.streetPass(gl,cam,st);
    if(g.lakeWater.visible){
      refl.copy(cam);refl.position.y=g.waterY*2-cam.position.y;refl.rotation.set(-pitch,-a,0,'YXZ');refl.updateMatrixWorld();
@@ -1211,11 +1310,17 @@ export function makeViewer(canvas){
  function camera(state){
   const {s,yaw,zoom,side,pace}=state;
   const t=track(s),tangent=atan2(outer(t+6)-outer(t-3),9);
-  const pitch=state.pitch+(.061+.11*ease(49,160,s));
+  let pitch=state.pitch+(.061+.11*ease(49,160,s));
   let aim=(.257+tangent*.42)+yaw-(1.-ease(.47,1.14,ratio))*.074;
-  cam.fov=(ratio<.86?66:54)/zoom;cam.aspect=ratio;cam.updateProjectionMatrix();
+  cam.near=.08;cam.fov=(ratio<.86?66:54)/zoom;cam.aspect=ratio;cam.updateProjectionMatrix();
   cam.position.set(...routePoint(t,side,1.71+pace));
   if(state.free){cam.position.set(...state.free);cam.position.y+=1.71;aim=state.face+state.yaw}
+  if(hiker){
+    let k;[,aim,pitch,k]=followWalker(state,[cam.position,aim,pitch,1],null);
+    if(hiker.root.visible){
+      cam.fov=(ratio<.8?69:60)/zoom/k;cam.updateProjectionMatrix()
+    }
+  }
   cam.rotation.set(pitch,-aim,0,'YXZ');
   cam.updateMatrixWorld();
   refl.copy(cam);
@@ -1287,17 +1392,34 @@ export function makeViewer(canvas){
   if(k>0&&k<3.66&&Math.abs(u+k*(i-u)+2.164)<.183&&Math.abs(v+k*q.y-1.055)<.144)return 'drawer';
   const stamps=(1.003-v)/q.y;
   if(stamps>0&&stamps<2.63){
-    const dx=u+stamps*(i-u)-1.643,dz=w+stamps*(j-w)+4.841;
+    const dx=u+stamps*(i-u)-room.stamps[0],dz=w+stamps*(j-w)-room.stamps[1];
     if(abs(dx)<.122&&abs(dz)<.19)return 'stamp-'+clamp(Math.floor(dz/.091+2),0,3)
   }
   const a=(.946-v)/q.y;
-  if(a>0&&a<2.63&&Math.abs(u+a*(i-u)+1.616)<.25&&Math.abs(w+a*(j-w)+4.181)<.31)return 'paper';
+  if(a>0&&a<2.63&&Math.abs(u+a*(i-u)-room.notebook[0])<.25&&Math.abs(w+a*(j-w)-room.notebook[1])<.31)return 'paper';
   // The velvet trays and the row of raised pens behind them.
-  const tray=room.tables[1],b=(1.222-v)/q.y;
+  const {pens:tray,checkout:till}=room.fittings,b=(1.222-v)/q.y;
+  // Tapping the pens in the glass case opens the same inspector as
+  // the writing table. Do not claim a click through the back panel.
+  const face=(till.x+till.w*.5-u)/(i-u);
+  if(face>0&&face<3&&abs(w+face*(j-w)-till.z)<.85&&v+q.y*face>.46&&v+q.y*face<1.044)return 'pen';
   if(a>0&&a<2.63&&Math.abs(u+a*(i-u)-tray.x-.312)<.292&&Math.abs(w+a*(j-w)-tray.z-.671)<.534||
     b>0&&b<2.63&&Math.abs(u+b*(i-u)-tray.x+.241)<.257&&Math.abs(w+b*(j-w)-tray.z-.067)<.394)return 'pen';
-  return ''
+  // Intersect the nearest visible display. The table, plan button and
+  // collision box all refer to the same fitting in local shop space.
+  let nearest=4.86,section='';
+  for(const [key,{x,z,w:width,d:depth}] of Object.entries(room.fittings)){
+    const top=key==='vitrines'?1.735:key==='cards'?1.55:key==='checkout'?1.418:1.35;
+    let near=.011,far=nearest;
+    for(const [origin,delta,lo,hi] of [[u,i-u,x-width/2,x+width/2],[v,q.y,.197,top],[w,j-w,z-depth/2,z+depth/2]]){
+      if(abs(delta)<1e-7){if(origin<lo||origin>hi)far=-1;continue}
+      const a=(lo-origin)/delta,b=(hi-origin)/delta;
+      near=max(near,min(a,b));far=min(far,max(a,b))
+    }
+    if(near<far){nearest=near;section='case-'+room.sectionFor[key]}
+  }
+  return section
  }
- return {gl,bank,create,resize,render,switchTo,movePlayer,hitCanoe,hitShop,coastDistance:q=>outer(-q[2])-q[0],get area(){return current},get size(){return [ww,hh]}}
+ return {gl,bank,create,resize,render,switchTo,prepareHiker,movePlayer,hitCanoe,hitShop,coastDistance:q=>outer(-q[2])-q[0],get area(){return current},get size(){return [ww,hh]}}
 }
 

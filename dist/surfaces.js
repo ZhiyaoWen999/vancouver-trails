@@ -11,6 +11,7 @@ function siteSetup(U,d,waterY,knots,y){
  U.siteSize=uniform(new T.Vector2(sizeX,sizeZ));
  U.siteBeam=uniform(new T.Vector2(...slopes[d.id]));
  U.siteDirect=uniform(null);U.siteContact=uniform(null);U.siteLevel=uniform(waterY);
+ if(d.id==='cypress')U.deepNight=uniform(0);
  if(d.id==='golden')U.campLight=uniform(new T.Vector4());
  U.sunAlt=uniform(d.id==='cypress'||d.id==='lynn'?.10:.255);
 }
@@ -121,10 +122,12 @@ function siteSurface(U,type){
  if(['chief','panorama','wedge'].includes(id))defines.SUMMIT=1;
  if(id==='joffre')defines.JOFFRE=1;
  if(id==='joffre'||id==='lake'||id==='panorama'||id==='wedge')defines.GLACIAL=1;
- if(id==='grouse'||id==='cypress')defines.OVERLOOK=1;
+ if(id==='grouse')defines.SKYRIDE=1;
  if(id==='market')defines.WHARF=1;
  if(id==='lynn'||id==='brandywine'||id==='wreck')defines.GORGE=1;
  if(id==='bay')defines.BEACH=1;
+ if(id==='whiterock')defines.PIER=1;
+ if(id==='porteau')defines.PORTEAU=1;
  if(id==='cypress')defines.PAVED=1;
  if(id==='cove'||id==='light'||id==='porteau'||id==='chief')defines.HEADLAND=1;
  if((id==='panorama'||id==='wedge')&&!(typeof location!=='undefined'&&location.search.includes('base=1')))defines.PHOTO_PEAKS=1;
@@ -153,6 +156,7 @@ function siteSurface(U,type){
  #endif
  #ifdef BEACH
    uniform vec4 bayGlow[6];
+   uniform vec3 bayLamps[4];
    uniform sampler2D shorePrints;
  #endif
  vec3 atlas(vec2 q,vec2 tile){vec2 w=q+.58*vec2(fnoise(q*.41+3.7),fnoise(q*.41+19.1));return texture2D(sheet,tile+vec2(.006)+.488*abs(fract(.5*w)*2.-1.)).rgb;}
@@ -282,6 +286,15 @@ function siteSurface(U,type){
    turf*=.63+.39*speck+.27*mottling;
    vec3 bank=mix(hue,vec3(.394,.372,.34),.31)*(.39+1.44*rock)*(.77+.4*m.b);
    color=mix(bank,turf,fertile*smoothstep(.31,.77,up+.27*(speck-.5)+.24*(m.a-.5)));
+   #ifdef SKYRIDE
+     float clump=fnoise(wp.xz*.026+.017*wp.y);
+     float fern=smoothstep(.27,.67,clump+.41*(speck-.5));
+     vec3 soilBed=mix(vec3(.182,.132,.093),vec3(.151,.213,.081),fern)*(.47+.48*plants+.49*speck+.39*m.b);
+     vec3 greenwood=mix(vec3(.029,.094,.079),vec3(.133,.232,.138),clump);
+     greenwood*=.47+.64*speck+.36*N(wp.xz*.23+.017*wp.y)+.21*mottling;
+     color=mix(color*.77,soilBed,.64);
+     color=mix(color,greenwood,smoothstep(66.,295.,d));
+   #endif
    #ifdef QUARRY
      float litterMask=smoothstep(.34,.76,mottling*.44+speck*.19+fnoise(q*.23)*.37);
      vec3 litter=vec3(.32,.238,.156)*(.48+.84*rock.g+.44*m.b);
@@ -393,6 +406,17 @@ function siteSurface(U,type){
        color=mix(color,blueIce*(.64+.38*direct),tongue*smoothstep(1.,6.,above));
      #endif
    #endif
+   #ifdef PORTEAU
+     // A coarse strip of gravel between the woods and the Sound.
+     float grit=stoneNoise(wp*vec3(2.29,1.41,2.58),axis);
+     vec3 shingle=mix(vec3(.36,.346,.314),vec3(.546,.498,.409),speck);
+     shingle*=.34+.74*grit+.25*rock+.34*m.b;
+     vec3 wrack=vec3(.171,.153,.077)*(.76+.59*grit);
+     float weed=(1.-smoothstep(.22,.84,abs(above-.58+.465*(mottling-.47))))*smoothstep(.34,.63,m.a);
+     shingle=mix(shingle,wrack,weed);
+     shingle*=.56+.47*smoothstep(.74,2.31,above+.62*speck);
+     color=mix(color,shingle,(1.-smoothstep(3.4,5.98,above+1.55*(mottling-.43)))*detail);
+   #endif
    #if !defined(BEACH)
     color*=mix(vec3(.49,.571,.584),vec3(1.),smoothstep(.03,.95,above+speck*.29));
    #endif
@@ -467,9 +491,20 @@ function siteSurface(U,type){
     vec3 shadeTree=vec3(.018,.045,.041)+pow(mix(bankRGB,vec3(lum),.16),vec3(.86))*vec3(.84,.93,.84);
     shadeTree*=.52+.27*leafy+.28*direct+.24*needle+.18*N(crown*2.15);
     color=mix(color,shadeTree, .84*mapWeight*landMask*smoothstep(8.,45.,above));
-    // Tree bands on the far side of Indian Arm.
-    float canopy=fnoise(vec2(wp.x*.31+wp.z*.17,wp.y*.073));
-    color*=mix(1.,.42+.85*canopy,smoothstep(710.,1050.,length(wp.xz)));
+    // Resolve tree clusters before the fine needles fall below one
+    // pixel. Broad valleys read cooler than the sun-facing shoulders.
+    vec2 ridge=vec2(.89*wp.x-.46*wp.z,wp.y+.14*wp.z);
+    float canopy=fnoise(ridge*vec2(.082,.039)+.72*mixed);
+    float ravine=fnoise(wp.xz*.0043+wp.y*.008);
+    float clusters=smoothstep(.28,.69,.55*canopy+.45*ravine);
+    float sidelight=smoothstep(-.15,.65,dot(norm,normalize(vec3(-.71,.13,-.54))));
+    color*=.46+.51*clusters+.26*sidelight;
+    color+=vec3(.005,.013,.024)*(1.-sidelight);
+    float air=1.-exp(-max(0.,d-1180.)*.00011);
+    color=mix(color,vec3(.124,.216,.345),.81*air);
+    color*=vec3(.92,.83,.957);
+    float patches=fnoise(wp.xz*.019+wp.y*.051);
+    color*=.79+.36*patches;
     color=mix(color,vec3(.69,.762,.773)*(.7+.27*direct+.2*needle),ice*smoothstep(.27,.68,leafy));
     color=mix(color,vec3(.224,.254,.231),1.-smoothstep(-.22,3.2,above));
   #endif
@@ -737,6 +772,24 @@ function siteSurface(U,type){
    vec3 albedo=color;
   #endif
   color=grade(color,d,wp.y);
+  #ifdef PIER
+    // Light from the nearest pair of lanterns, every 16 m. Their
+    // positions change on the wider landing at the end of the pier.
+    if(night>.01 && abs(wp.x)<9. && wp.z<90.){
+      vec3 toLamp=pierLampVector(wp);
+      float cone=max(.0,normalize(toLamp).y);
+      float lobe=pow(cone,3.)/(1.+.018*dot(toLamp,toLamp));
+      float diffuse=.25+.75*abs(dot(normalize(toLamp),norm));
+      float localLamp=smoothstep(.06,.62,night);
+      vec3 reflected=vec3(.989,.563,.216)*(.066+.72*hue)*lobe*diffuse;
+      #ifdef PLANKS
+        float oil=.43+.57*N(wp.xz*vec2(2.,33.));
+        reflected+=vec3(.239,.142,.068)*lobe*oil*(.31+.73*rain);
+        color=mix(color,color*vec3(.75,.91,1.14),night);
+      #endif
+      color+=reflected*localLamp*exp(-haze*d*.005);
+    }
+  #endif
   #ifdef GOLDEN
     // The same warm source reaches the tent, the table and the gravel.
     vec3 lamp=campLight.xyz-wp;
@@ -758,13 +811,27 @@ function siteSurface(U,type){
     float rim=dot(norm,normalize(vec3(-.87,.59,.36)))*.5+.5;
     float shadeCast=siteAO(wp,d);
     vec3 tungsten=vec3(.884,.467,.203)*(spill*.58+monument*1.24);
-    vec3 blue=vec3(.102,.15,.219)*(.67+.56*norm.y);
-    vec3 bursts=min(vec3(.173),flashes*.24)*(.24+.68*rim);
+    vec3 blue=vec3(.071,.142,.257)*(.64+.62*norm.y);
+    // Local lights fall away with distance, leaving dark pockets behind
+    // the driftwood. Their position is shared with the actor shader.
+    for(int j=0;j<4;j++){
+      vec3 toLamp=bayLamps[j]-wp;
+      float wrap=.29+.71*max(0.,dot(norm,normalize(toLamp)));
+      tungsten+=vec3(1.37,.713,.264)*wrap/(.66+.723*dot(toLamp,toLamp));
+    }
+    vec3 bursts=min(vec3(.242),flashes*.31)*(.24+.68*rim);
     vec3 glow=clamp(albedo,vec3(0.),vec3(.823))*(tungsten+blue+bursts)*shadeCast;
     #ifdef EARTH
       glow*=texture2D(shorePrints,clamp(wp.xz*vec2(1./52.,-1./184.),.001,.999)).r;
       float wetFlash=1.-smoothstep(.07,1.12,above+.21*speck);
-      glow+=flashes*.35*wetFlash+vec3(.02,.043,.088)*wetFlash;
+      glow+=flashes*.48*wetFlash+vec3(.02,.043,.088)*wetFlash;
+      // The wind leaves patchy ripples in fine sand. Break them up
+      // around footprints, rough grit and grass along the promenade.
+      float drift=fnoise(wp.xz*1.34);
+      float ripple=sin(21.*wp.x+2.9*wp.z+13.*drift+3.*speck);
+      float ridges=smoothstep(.32,.61,drift)*(1.-smoothstep(11.,29.,d));
+      glow*=.76+.038*ridges*ripple+.26*fnoise(wp.xz*3.2)+.19*N(wp.xz*45.);
+      glow*=.68+.31*siteAO(wp,d);
     #endif
     color=mix(color,color*.225+glow+vec3(.008,.015,.034),night*(1.-smoothstep(95.,244.,d)));
    }

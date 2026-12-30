@@ -144,45 +144,14 @@ function upgradeLight(ctx) {
 }
 
 async function upgradeGrouse(ctx) {
-  const { decor, U, ground, solids, logs, animations, setMoving, hut, skyline, hold, T, mat, Batch, getSeed, setSeed, R, PI, sin, max } = ctx;
+  const { ground, solids, logs, hut, skyline, hold, T } = ctx;
   const ov = await loadOverlookModels(T);
-  const archBatch = new Batch();
-
-  // Exact summit chalet, dual track cables, and PRNG-locked skyline
   hut(0, 2, 25, 16, 8.8, 0x4f5a54, 0x80553e, 1093.7);
-  const pt = t => [-19 - 108 * t, 1106 - 60 * t + 5 * sin(PI * t) - 2 * sin(PI * t * 2), 5 + 109 * t];
-  for (let i = 0; i < 40; i++) {
-    for (const k of [-0.87, 0.87]) {
-      const a = pt(i / 40), b = pt((i + 1) / 40);
-      a[0] += k; b[0] += k;
-      solids.rod(a, b, 0.095, 0x303437);
-    }
-  }
-
-  // Replace the 3 solid-box pylons with Blender 3.6 tapered X-braced lattice towers
-  for (const f of [0, 0.62, 1]) {
-    const [x, h, z] = pt(f);
-    const gy = ground(x, z);
-    const sy = max(1, h - gy) / 12.0;
-    archBatch.addGeometry(ov.skyride_tower, x, gy, z, 0, 1.0, sy, 1.0);
-    hold(x, h - 0.12, z, 6.22, 0.34, 1.24, 0x353d3d);
-  }
-
-  // Blender 3.6 beveled Skyride gondola cabin on exact cable path (landmarks.js adds glass & lamps)
-  const mv = new T.Mesh(ov.skyride_cabin, mat(U, 'OBJECT', true));
-  mv.userData.noBake = true;
-  mv.rotation.y = -0.785;
-  decor.add(mv);
-  setMoving(mv);
-  animations.push((t, s) => {
-    const u = s.special ? 0.02 + 0.87 * (0.5 - 0.5 * Math.cos(s.eventTime * 0.27)) : 0.22 + 0.18 * sin(0.24 * t);
-    mv.position.set(...pt(u));
-  });
+  redSkyride(ctx,ov.skyride_tower);
 
   skyline(421, 1770, 1150, 2, 110);
 
-  // Save PRNG seed: enrich summit chalet with heavy timber truss porch & observation deck
-  const savedSeed = getSeed();
+  // Summit chalet porch and observation deck.
   const baseY = 1093.7, deckY = baseY + 0.52;
   hold(-15.0, deckY - 0.16, 2.0, 5.2, 0.32, 15.6, 0x6f5138);
   hold(-15.0, deckY + 0.02, 2.0, 5.26, 0.08, 15.66, 0x8a694c);
@@ -203,9 +172,6 @@ async function upgradeGrouse(ctx) {
     solids.rod([-17.2, ry, -5.2], [-12.55, ry, -5.2], rad, col, rad, 5);
     solids.rod([-17.2, ry, 9.2], [-12.55, ry, 9.2], rad, col, rad, 5);
   }
-
-  archBatch.bake(decor, mat(U, 'OBJECT', true));
-  setSeed(savedSeed);
 }
 
 async function upgradeCypress(ctx) {

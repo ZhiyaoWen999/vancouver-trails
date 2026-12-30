@@ -70,6 +70,7 @@ function createSiteWater(U,waterY,{d,ground}){
   const bank=shoreDistance(ground,waterY,extent,distant?8:448);
   const transit=new T.Vector4(0,0,1,0),plume=new T.Vector4(1,1,0,0);
   const wildlife=id==='steveston'||id==='whiterock';
+  if(id==='porteau')U.billWake=uniform(new T.Vector4(0,0,-40,0));
   if(id==='golden'){
     U.paddler=uniform(new T.Vector4(157.68,63.39,.928,-.372));
     U.paddleWake=uniform(new T.Vector2(0,0));
@@ -99,11 +100,11 @@ function createSiteWater(U,waterY,{d,ground}){
   `;
   const clearLake=(id==='golden'||id==='lake'||id==='joffre')&&!rawBase;
   const material=new T.ShaderMaterial({
-    transparent:clearLake,
+    transparent:clearLake||id==='grouse',
     uniforms:{...U,waterStyle:uniform(new T.Vector4(waves,windScale,wash,extent)),soundings:uniform(bank),
       paddleTime:uniform(0),windSea:uniform(wind),deepSea:uniform(v(...rgb(deep))),clearSea:uniform(v(...rgb(shoal))),
       seaSunHeight:uniform(id==='cypress'?.10:.255),transit:uniform(transit),plume:uniform(plume)},
-    defines:{...(clearLake?{CLEAR_LAKE:1}:{}),...(wildlife?{SEAL_WAKE:1}:{}),...(id==='golden'?{ALOUETTE:1}:lake?{GLACIAL:1}:{}),...(id==='panorama'?{PANORAMA_BASIN:1}:{}),...(id==='chief'||id==='porteau'?{HOWE:1}:{}),...(id==='wedge'?{WEDGE_BASIN:1}:{}),...((id==='panorama'||id==='wedge')&&!rawBase?{PANORAMA_LAKE:1}:{}),...(id==='bay'?{BEACH:1}:{}),...(id==='cypress'?{INLET:1}:{}),...(id==='cove'?{KAYAK:1}:{}),
+    defines:{...(id==='porteau'?{HERON:1}:{}),...(clearLake?{CLEAR_LAKE:1}:{}),...(wildlife?{SEAL_WAKE:1}:{}),...(id==='golden'?{ALOUETTE:1}:lake?{GLACIAL:1}:{}),...(id==='panorama'?{PANORAMA_BASIN:1}:{}),...(id==='chief'||id==='porteau'?{HOWE:1}:{}),...(id==='chief'&&!rawBase?{SQUAMISH:1}:{}),...(id==='wedge'?{WEDGE_BASIN:1}:{}),...((id==='panorama'||id==='wedge')&&!rawBase?{PANORAMA_LAKE:1}:{}),...(id==='bay'?{BEACH:1}:{}),...(id==='whiterock'?{PIER:1}:{}),...(id==='cypress'?{INLET:1}:{}),...(id==='grouse'?{PASSAGE:1}:{}),...(id==='cove'?{KAYAK:1}:{}),
       ...(['bay','market','cove','golden'].includes(id)?{VESSEL:1}:{}),...(id==='market'?{MARINA:1}:{})},
     vertexShader:shared+`
     void displacement(inout vec3 offset,inout vec2 tilt,vec2 pos,vec2 D,float k,float h,float range){
@@ -137,6 +138,9 @@ function createSiteWater(U,waterY,{d,ground}){
     uniform vec3 deepSea,clearSea;
     uniform float seaSunHeight;
     uniform vec4 transit,plume;
+    #ifdef HERON
+      uniform vec4 billWake;
+    #endif
     #ifdef ALOUETTE
       uniform vec4 paddler,eddies[4];
       uniform vec2 paddleWake;
@@ -166,6 +170,17 @@ function createSiteWater(U,waterY,{d,ground}){
       vec2 slope=tiltSea+smallWaves*waterStyle.y*(.48+.52*gust+.55*windZone+.22*haze);
       slope+=rainSlope(p,t,range);
       float foam=0.,hullShade=0.;
+      #ifdef HERON
+        // Use the same water normals as the sky and bird reflections.
+        vec2 beak=p-billWake.xy;
+        float age=t-billWake.z;
+        if(age>=0.&&age<2.6&&dot(beak,beak)<3.24){
+          float r=length(beak),wave=r-age*.65;
+          float group=exp(-33.*wave*wave-1.16*age)*smoothstep(.0,.151,age);
+          slope+=beak/max(.03,r)*.269*group*cos(85.*wave);
+          foam+=.24*exp(-26.*r-6.2*age);
+        }
+      #endif
       #ifdef SEAL_WAKE
         // Disturb the same normals used for the sky and boat reflection.
         // Advect the ripples by the animal's actual horizontal velocity.
@@ -308,22 +323,22 @@ function createSiteWater(U,waterY,{d,ground}){
         float inflow=1.-smoothstep(700.,4200.,length(wpSea.xz-vec2(400.,3900.)));
         #ifdef WEDGE_BASIN
           float field=fnoise(p*.0043+vec2(.5,t*.002));
-          float bankTint=1.-smoothstep(.21,67.,shore);
-          volume=mix(vec3(.035,.325,.379),vec3(.257,.736,.711),.31+.37*field+.32*bankTint);
-          volume+=vec3(.017,.086,.062)*mineralPlume;
-          float fineCrests=N(p*vec2(1.85,5.65)+t*.496)-.5;
-          volume+=vec3(.149,.183,.175)*fineCrests;
-          bounce=.126+.197*fresnel+.13*windZone;
+          float bankTint=1.-smoothstep(1.,37.,shore);
+          float silt=fnoise(.012*p+vec2(t*.001,.62)*field);
+          volume=mix(vec3(.04,.274,.344),vec3(.196,.627,.636),.23+.37*field+.31*silt);
+          volume+=vec3(.09,.144,.136)*(.37+.43*mineralPlume)*bankTint;
+          volume*=.84+.17*smoothstep(.14,5.,shore);
+          bounce=.109+.283*fresnel+.074*windZone;
         #else
+          // At Panorama Ridge the lake is viewed from well above. Suspended
+          // minerals lighten the centre, dark slopes reflect near the rim.
           float cloudShade=smoothstep(.274,.754,fnoise(p*.00099+vec2(.4+phase*.0008,1.1)));
-          float drift=fnoise(p*vec2(.0031,.011)+vec2(4.+t*.0008,.8)+cloudShade);
-          float pattern=fnoise(p*vec2(.012,.055)+vec2(4.,.6)+drift*.61);
-          volume=mix(vec3(.023,.291,.404),vec3(.272,.78,.839),.085+.31*inflow+.48*cloudShade);
-          volume+=vec3(.044,.11,.12)*(drift-.52)+vec3(.065,.08,.073)*(pattern-.5);
-          // At summit distance reflection comes from a broad cone of
-          // microfacets. Keep the banks darker than the centre of the basin.
-          volume*=vec3(.962,.999,.974)*(.84+.251*cloudShade+.061*pattern);
-          bounce=.042+.068*fresnel;
+          float drift=fnoise(p*vec2(.0026,.0044)+vec2(4.+t*.0008,.8)+cloudShade);
+          float pattern=N(p*vec2(.059,.118)+t*.087+drift*.85);
+          float sky=smoothstep(.265,.783,dot(mirror,vec3(.26,.61,.13)));
+          volume=mix(vec3(.012,.251,.363),vec3(.26,.706,.799),.11+.29*inflow+.33*cloudShade+.24*sky);
+          volume+=vec3(.041,.105,.115)*(drift-.52)+vec3(.047,.062,.067)*(pattern-.5);
+          bounce=.107+.146*fresnel+.036*sky;
         #endif
       #endif
       #ifdef MARINA
@@ -340,7 +355,17 @@ function createSiteWater(U,waterY,{d,ground}){
       volume=mix(volume,vec3(.26,.42,.48),haze*.38);
       volume*=mix(vec3(1.),vec3(.83,.89,.945),ice*.62);
       #ifdef PANORAMA_LAKE
-        vec3 color=mix(mix(volume,grade(volume,range,wpSea.y),.26),mirror,bounce);
+        vec3 body=mix(volume,grade(volume,min(range,1140.),wpSea.y),.35+.65*night);
+        vec3 color=mix(body,mirror,bounce);
+        #ifdef PANORAMA_BASIN
+          // Broken sky glitter, filtered at long range so it never reads
+          // as a continuous stripe across the lake.
+          vec2 across=normalize(vec2(-.414,.909));
+          float ray=dot(normalize(p),across);
+          float band=pow(max(.0,ray),196.)*smoothstep(1760.,3170.,range)*(1.-smoothstep(3270.,4980.,range));
+          float flash=N(p*vec2(.071,.237)+vec2(.04,-.24)*t);
+          color+=vec3(.87,.949,1.)*band*(.041+.62*smoothstep(.81,.995,flash))*(1.-night)*(1.-haze);
+        #endif
         color+=vec3(.09,.151,.164)*(R.y-V.y)*.28*(1.-.86*night);
       #else
         vec3 color=mix(grade(volume,range,wpSea.y),mirror,bounce);
@@ -361,11 +386,50 @@ function createSiteWater(U,waterY,{d,ground}){
         color*=.57+.43*smoothstep(.27,.84,contact);
         color+=vec3(.094,.141,.163)*exp(-9.*abs(contact-.448))*(.45+.35*fine.z)*(.84-.61*night);
       #endif
+      #ifdef PASSAGE
+        // From the tram, reflected sky is diluted by the long column of
+        // air between the forest shoulder and the distant strait.
+        float rippleBand=fnoise(p*vec2(.00084,.0021)+.002*t);
+        vec3 distant=mix(vec3(.102,.237,.322),vec3(.309,.458,.553),rippleBand);
+        distant=mix(distant,vec3(.427,.571,.68),smoothstep(1630.,13500.,range)*.69);
+        vec3 basin=mix(grade(distant,573.,wpSea.y),mirror,.072+.102*fresnel);
+        color=mix(color,basin,smoothstep(500.,2340.,range));
+      #endif
+      #ifdef KAYAK
+        // From Quarry Rock a single pixel can cover metres of inlet.
+        // Resolve the wind streaks in world space and soften only the
+        // reflected cloud contrast, keeping the boat wakes intact below.
+        float fetch=smoothstep(78.,280.,range)*smoothstep(.0,.092,V.y);
+        vec2 wind=vec2(.77*p.x-.64*p.y,.64*p.x+.77*p.y);
+        float squall=fnoise(wind*.0097+t*.004);
+        float capillary=N(wind*vec2(.36,.32)+t*vec2(.035,-.13)+squall*2.1);
+        float streaks=fnoise(p*vec2(.034,.117)-t*.04+1.87*squall);
+        float choppy=smoothstep(.28,.75,.55*squall+.45*streaks);
+        vec3 current=mix(vec3(.069,.148,.191),vec3(.153,.248,.29),choppy);
+        current+=vec3(.091,.106,.121)*((.73*capillary+.27*streaks)-.5);
+        float spec=.094+.374*fresnel+.041*(1.-choppy);
+        vec3 inlet=mix(grade(current,min(range,1130.),wpSea.y),mirror,spec);
+        color=mix(color,inlet,fetch*.73);
+      #endif
       #ifdef HOWE
         float farEffect=smoothstep(185.,1120.,range);
-        vec3 sound=mix(vec3(.043,.214,.292),vec3(.234,.482,.584),.52+.51*coarseD+.26*rippleD);
-        sound+=vec3(.429,.626,.706)*smoothstep(.89,1.,rippleD+.55)*.07;
-        vec3 loch=mix(grade(sound,min(range,433.),wpSea.y),mirror,.131+.117*fresnel);
+        float swell=fnoise(p*vec2(.004,.006)+t*.003);
+        float squall=N(p*vec2(.088,.15)+t*.032+1.35*swell);
+        vec3 sound=mix(vec3(.042,.162,.214),vec3(.163,.373,.461),.61+.25*coarseD+.09*rippleD+.40*(swell-.5));
+        #ifdef SQUAMISH
+          // Suspended glacial silt enters west of the terminal. The current
+          // sweeps south around the spit and spreads into deeper Howe Sound.
+          vec2 q=p+vec2(2130.,250.);
+          float spread=smoothstep(-170.,2170.,q.y);
+          float eddies=fnoise(p*.0022+4.*swell);
+          float front=abs(q.x-140.+q.y*.49+145.*sin(q.y*.005)+(116.+256.*spread)*(eddies-.5));
+          float plume=(1.-smoothstep(85.,433.+1212.*spread,front))*(1.-spread);
+          float shoal=(1.-smoothstep(90.,2190.,q.y+290.*(swell-.51)))*smoothstep(-2250.,-952.,p.x);
+          vec3 jade=mix(vec3(.137,.355,.372),vec3(.372,.573,.511),.73*plume+.23*(eddies-.38));
+          sound=mix(sound,jade,.93*plume+.70*shoal*(1.-plume));
+        #endif
+        sound+=vec3(.06,.075,.08)*((squall-.5)*.65+.38*rippleD);
+        vec3 loch=mix(grade(sound,min(range,433.),wpSea.y),mirror,.166+.216*fresnel);
         loch+=vec3(.087,.114,.13)*smoothstep(2800.,10500.,range)*(1.-night);
         color=mix(color,loch,farEffect);
       #endif
@@ -410,6 +474,22 @@ function createSiteWater(U,waterY,{d,ground}){
         foam=frothMix(p,t,foam,swash,waterStyle.z*.75,chop.z+fine.z);
         color=mix(color,grade(vec3(.833,.924,.932)*mix(.77,1.,lit),range,wpSea.y),foam);
       }
+      #ifdef PIER
+        if(night>.0){
+          float amber=smoothstep(.065,.64,night);
+          vec2 delta=p-cameraPosition.xz;
+          vec2 rays=normalize(delta);
+          float harbourBand=fnoise(vec2(68.*rays.x,3.2));
+          float wind=N(vec2(139.*rays.x+t*.4,range*2.1-t*1.01));
+          float marks=N(vec2(355.*rays.x+1.61*wind,3.79));
+          vec3 shimmer=vec3(.07,.115,.168)*wind*wind;
+          shimmer+=vec3(.708,.404,.174)*pow(wind,2.)*pow(marks,3.)*smoothstep(.393,.716,harbourBand);
+          color+=amber*shimmer*smoothstep(8.,55.,range)*(1.-.48*haze);
+          vec3 source=pierLampVector(wpSea);
+          float local=exp(-.044*dot(source.xz,source.xz));
+          color+=vec3(.45,.239,.088)*amber*local*(.27+.78*wind);
+        }
+      #endif
       #ifdef INLET
         float dusk=smoothstep(.017,.655,night);
         if(dusk>.0){
@@ -420,12 +500,15 @@ function createSiteWater(U,waterY,{d,ground}){
           float chisel=N(vec2(angleX*88.,delta.y*.28+.68*t));
           float wavelets=N(vec2(angleX*480.+.81*chisel,delta.y*.93+t));
           float u=angleX+.005*(chisel+wavelets-1.);
-          vec3 glimmer=vec3(.057,.079,.114)+mirror*vec3(.215,.227,.241);
-          float lamps=N(vec2(floor(u*252.)+.5,77.));
-          float wash=.16+.91*pow(lamps,2.3);
-          float rippleLight=.27+.86*wavelets+.28*chisel;
-          float farShore=smoothstep(1290.,2230.,wpSea.z);
-          glimmer+=vec3(.61,.387,.153)*wash*rippleLight*(.18+.69*farShore);
+          vec3 glimmer=vec3(.036,.077,.142)+mirror*vec3(.318,.351,.408);
+          float lamps=N(vec2(u*189.+.5,77.));
+          float islands=fnoise(vec2(u*27.,11.));
+          float wash=.075+1.48*pow(lamps,3.2);
+          float rippleLight=.18+.99*wavelets+.34*chisel;
+          float farShore=smoothstep(1230.,2170.,wpSea.z);
+          vec3 shorelight=mix(vec3(.194,.388,.546),vec3(.936,.494,.173),smoothstep(.16,.52,islands));
+          glimmer+=shorelight*wash*rippleLight*(.091+.743*farShore);
+          glimmer+=vec3(.059,.086,.097)*wavelets*wavelets;
           for(int k=0;k<2;k++){
             float v=k==0?.302:.682;
             vec2 base=vec2(356.-937.*v,1214.+874.*v)-cameraPosition.xz;
@@ -459,6 +542,11 @@ function createSiteWater(U,waterY,{d,ground}){
         }
       #endif
       float alpha=1.;
+      #ifdef PASSAGE
+        // The real mesh ends 6.75 km away. Blend into the matching low
+        // part of the sky panorama well before the last circular ring.
+        alpha=1.-smoothstep(3870.,6590.,range);
+      #endif
       #ifdef CLEAR_LAKE
         // The surveyed bed and shore stones remain visible at the waterline.
         // Fade to the opaque mineral colour well before the DEM lake flat.

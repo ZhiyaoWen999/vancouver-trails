@@ -95,13 +95,28 @@ function shopStudio({decor,U,maps,village,gl}){
        float height=refl.y,base=pow(1.-abs(dot(n,V)),3.);
        vec2 sky=refl.xy/max(.08,abs(refl.z));
        vec3 light=mix(vec3(.56,.62,.65),vec3(.61,.78,.92),smoothstep(-.15,.34,height));
-       float buildings=smoothstep(.113,.101,height-.038*floor(sin(sky.x*4.7)+.25));
+       float buildings=1.-smoothstep(.101,.113,height-.038*floor(sin(sky.x*4.7)+.25));
        light*=1.-.61*buildings;
        float wire=abs(.24+.079*sky.x*sky.x-.032*sky.x-sky.y);
        light*=.74+.26*smoothstep(.0,.0038+fwidth(wire),wire);
        light*=1.-night*.74;
        float lookingIn=smoothstep(.0,.46,-V.z);
        float alpha=(.053+.158*lookingIn+.23*base);
+       if(q.z< -1.32){
+         // The cases pick up the bay window, its mullions and the track
+         // lights. Ray intersections move with the viewing angle.
+         vec3 r=vec3(-refl.x,refl.y,-refl.z);
+         vec2 store=q.xy+(-.36-q.z)*r.xy/max(.002,r.z);
+         float w=1.-smoothstep(3.53,3.82,abs(store.x));
+         w*=smoothstep(.85,1.,store.y)*(1.-smoothstep(3.16,3.34,store.y))*step(.0,r.z);
+         w*=.32+.68*smoothstep(.016,.036,abs(fract(store.x*.686)-.5));
+         vec2 ceiling=q.xz+(3.25-q.y)*r.xz/max(.01,r.y);
+         float rail=1.-smoothstep(.041,.111,abs(abs(ceiling.x)-3.1));
+         float track=rail*(1.-smoothstep(.017,.09,abs(fract((ceiling.y+.61)/1.384+.5)-.5)))*step(.0,r.y);
+         light=mix(vec3(.333,.36,.347),vec3(.97,1.,1.12),w*(1.-.91*night));
+         light+=vec3(.89,.755,.551)*track;
+         alpha=.058+.168*base+.115*w+.121*track;
+       }
        gl_FragColor=vec4(light+vec3(.04,.047,.043),alpha);
        return;
      #endif
@@ -129,27 +144,34 @@ function shopStudio({decor,U,maps,village,gl}){
      // Small pools of light in the window bays and the brass till.
      float display=exp(-1.8*pow(abs(q.z+.63),2.))*smoothstep(.33,1.,abs(q.x));
      lit+=vec3(.28,.208,.112)*display;
-     lit+=vec3(.162,.114,.049)*exp(-abs(q.z+10.)-abs(q.x-.83));
+     lit+=vec3(.118,.104,.063)*exp(-abs(q.z+10.)-abs(q.x-.83));
+     lit+=vec3(.153,.122,.059)*exp(-1.4*abs(q.z+2.45)-1.35*abs(q.x+1.95));
+     lit+=vec3(.116,.182,.224)*globalDay*exp(min(0.,q.z+.923)*.34)*(.52+.48*max(0.,localN.z));
      vec3 daylight=mix(vec3(.37,.322,.263),vec3(.96,.981,1.),globalDay);
      daylight*=.831+.192*max(0.,dot(localN,normalize(vec3(-.69,.71,.7))));
      daylight+=vec3(.34,.233,.096)*(1.-globalDay)*exp(-abs(q.y-3.81)*1.7);
      lit=mix(lit,daylight,outside);
-     #if defined(TIMBER) || defined(FLOOR)
-       vec2 plank=vec2(q.z+.111*q.x,q.x+q.y*.23);
-       #ifdef TIMBER
-         plank=abs(n.z)>.68?q.xy:q.zy;
-         if(abs(n.y)>.64)plank=q.xz;
-       #endif
+     #ifdef TIMBER
+       vec2 plank=abs(n.z)>.68?q.xy:q.zy;
+       if(abs(n.y)>.64)plank=q.xz;
        plank.y+=.009*(N(plank*3.)-.5)+.006*sin(plank.x*6.2+4.*plank.y);
        float streak=fnoise(plank*vec2(3.8,112.));
        c*=.793+.385*streak+.071*N(plank*323.);
        c+=vec3(.032,.021,.009)*smoothstep(.68,.82,streak);
-       #ifdef FLOOR
+     #endif
+     #ifdef FLOOR
+         vec2 g=q.xz*237.;
+         float fleck=N(g),atten=1.-smoothstep(.38,1.84,length(fwidth(g)));
+         c*=.91+.139*N(q.xz*93.)+.101*N(q.xz*11.);
+         c+=vec3(.22,.207,.19)*atten*smoothstep(.796,.935,fleck);
          float occ=texture2D(floorMap,vec2(.5+q.x*.125,.02043-q.z/13.)).r;
          lit*=.64+.36*occ;
          lit*=.927+.102*spot;
          c+=vec3(.091,.084,.069)*pow(1.-abs(V.y),2.)*occ;
-       #endif
+         c+=vec3(.124,.149,.173)*occ*sun*(.56+.61*N(q.xz*5.));
+         vec2 pane=q.xy-.92*q.z*vec2(V.x/max(.21,V.z),-.164);
+         float reflected=pow(max(0.,-V.z),4.)*exp(min(0.,q.z+1.3)*.23);
+         c+=vec3(.083,.105,.123)*globalDay*reflected*occ*(.75+.25*cos(2.26*pane.x));
      #endif
      #ifdef GOLD
        vec3 R=reflect(-V,n);
@@ -185,7 +207,18 @@ function shopStudio({decor,U,maps,village,gl}){
          c+=vec3(.212,.176,.129)*(-scale.y-scale.x*.45)*relief*fade;
        #endif
      #endif
-     #if defined(GLAZE) || defined(PORCELAIN) || defined(IRONWARE)
+     #ifdef STONEWARE
+       float flow=N(q.xz*38.+q.y*3.);
+       float rimY=uvPrint.x+.014*(flow-.5);
+       vec3 edgeColour=mix(vec3(.96,.915,.81),vec3(.7,.788,.81),step(.01,c.b-c.r));
+       c=mix(c,edgeColour,.75*(1.-smoothstep(.017,.062,rimY)));
+       c*=.941+.072*flow+.082*N(q.xz*637.+q.y*494.);
+       vec3 R0=reflect(-V,n);
+       vec2 strip=abs(fract(vec2(4.2*atan(R0.x,R0.z),2.4*R0.y))-.5);
+       float lights=(1.-smoothstep(.018,.082,strip.x))*(1.-smoothstep(.113,.239,strip.y));
+       c+=lights*.177*smoothstep(.01,.613,R0.y);
+     #endif
+     #if defined(GLAZE) || defined(PORCELAIN) || defined(IRONWARE) || defined(STONEWARE)
        vec3 R=reflect(-V,n);
        float rim=pow(1.-abs(dot(n,V)),3.);
        vec3 shine=vec3(.45,.402,.33)*pow(max(0.,dot(R,normalize(vec3(.4,.861,-.18)))),44.)
@@ -233,7 +266,7 @@ function shopStudio({decor,U,maps,village,gl}){
      const mesh=g.bake(parent,material(index>=0?'PRINT':key,sheets[index]?.tex));
      mesh.userData.noBake=parent!==decor||!['WALL','FLOOR'].includes(key);
      if(key==='PANE')mesh.renderOrder=4;
-     if(parent===decor&&['PLAIN','TIMBER','GOLD','GLAZE','IRONWARE','PORCELAIN'].includes(key))parts.push(mesh)
+     if(parent===decor&&['PLAIN','TIMBER','GOLD','GLAZE','IRONWARE','PORCELAIN','STONEWARE'].includes(key))parts.push(mesh)
    }
    contactAtlas(parts);layers.clear()
  }

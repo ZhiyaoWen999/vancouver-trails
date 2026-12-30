@@ -1,8 +1,16 @@
+import {wildlifeGuide} from './field-guide.js';
 import {villageGuide} from './village-guide.js';
 import {createSoundscape} from './soundscape.js';
 import {makeViewer,places,clamp,surveyAt} from './scene.js';
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const icons={
+layout:'<path d="M10 21H3V3h18v18h-7M3 10h5V3m13 10h-6v-3M3 15h5v2M15 3v3"/>',
+bins:'<path d="m2 15 3-9 1-1h4v10m4 0V5h4l1 1 3 9M10 8h4m-4 5h4"/><circle cx="6" cy="15.5" r="4.4"/><circle cx="18" cy="15.5" r="4.4"/>',
+scope:'<circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/>',
+crouch:'<circle cx="16.5" cy="5" r="2"/><path d="m4 20 10 .2-.5-6H7l4-6 2 1 2.2 3.7H20m-4 2.8 2 5h2"/>',
+journal:'<path d="M3 5c3-1.5 6-1.5 9 .5 3-2 6-2 9-.5v14c-3-1.5-6-1.5-9 .5-3-2-6-2-9-.5zM12 6v13M6 9h3m6 0h3"/>',
+next:'<path d="M4 12h16m-6-6 6 6-6 6"/>',
+minus:'<path d="M5 12h14"/>',plus:'<path d="M5 12h14M12 5v14"/>',
 trolley:'<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 14h16M12 5v9M7 20v2m10-2v2M8 5l3-4m5 4 3-4"/><circle cx="8" cy="17" r=".7"/><circle cx="16" cy="17" r=".7"/>',
 moon:'<path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12ZM17 2v7m-3-3h6"/>',
 view:'<path d="M2 12C6 4 18 4 22 12 18 20 6 20 2 12Z"/><circle cx="12" cy="12" r="3"/>',
@@ -36,6 +44,7 @@ pause:'<rect x="5.3" y="4" width="4.1" height="16" rx="1"/><rect x="14.5" y="4" 
 walk:'<circle cx="14" cy="3.5" r="1.5"/><path d="m5 13 2-4 5-2 3.2 4L19 12M12 7l-1.6 7 4.1 3.1.8 4.4M10.4 14 8 19l-4 2"/>',
 bike:'<circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M5.5 17.5 9 10h6l3.5 7.5M9 10l3 7.5 4-6.5M14 8h3M8 7h3"/>',
 up:'<path d="m6 15 6-6 6 6"/>',
+walker:'<circle cx="12.5" cy="4" r="2"/><path d="m9 20-3 2m1-1 3-6 1-6 2.6 5 2.2 7 2.3-.4M6 14l1-5 4-1.7 4 2.8 4.4 2.2"/><path d="m17 10-.2-2.5L20 8l-1.5 7h-2"/>',
 mouse:'<rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 2v8M5 10h14"/>',
 wheel:'<rect x="6" y="2" width="12" height="20" rx="6"/><path d="M12 6v4" stroke-width="2.3"/>',
 close:'<path d="m6 6 12 12M18 6 6 18"/>'
@@ -147,7 +156,7 @@ soundControl.addEventListener('focusout',e=>{if(!soundControl.contains(e.related
 volumeField.oninput=()=>{volume=Number(volumeField.value)/100;enableSound(true,true);revealVolume(2600)};
 document.addEventListener('pointerdown',e=>{
  if(!soundControl.contains(e.target))hideVolume();
- if(started&&!loading&&!testing&&!panel.open&&e.target.closest('#game,#play,#experience,#steer button,#free'))enableSound(true)
+ if(started&&!loading&&!testing&&!panel.open&&e.target.closest('#game,#play,#experience,#steer button,#free,#wildlife,#observe button,#rustle'))enableSound(true)
 },true);
 document.addEventListener('keydown',e=>{
  if(!started||loading||testing||e.ctrlKey||e.altKey||e.metaKey||e.repeat)return;
@@ -417,7 +426,16 @@ function steerCanoe(dt){
  }[b.obstacle]);
  canoeInstruments()
 }
+const observer=wildlifeGuide({$,tr,st,keys,canvas,panel,icon,show,tell,clamp,
+  view:()=>viewer,place:()=>({id:here().id,name:placeLabel(here())}),readTime:clockLabel,
+  ready:()=>started&&!loading&&!testing&&!panel.open,stop:()=>setWalking(false),
+  refresh(){updateMapUI();weather()},release:releaseControls,share:sharePlace,
+  travel:id=>travel(places.findIndex(p=>p.id===id)),photo:photograph,
+  sound:()=>soundOn&&audioCtx?.state==='running'?[audioCtx,volume]:null,
+  hiker:()=>thirdView.click()
+});
 function leaveExtra(){
+ observer.close(true);
  if(st.cityStop){
    st.cityStop=null;
    if(here().id==='downtown'&&!loading)sharePlace('downtown')
@@ -433,6 +451,28 @@ function leaveExtra(){
  }
  st.free=null;
 }
+const thirdView=$('#thirdView');
+function fieldTools(){
+ observer.sync();
+ const third=!!st.third;
+ thirdView.hidden=!!(st.special||st.bike);
+ $('#fieldTools').hidden=st.mode!=='b'||!!(st.canoe||st.watch)||thirdView.hidden&&$('#wildlife').hidden;
+ thirdView.setAttribute('aria-pressed',String(third));
+ thirdView.querySelector('span').textContent=third?tr('第一人称','First person'):tr('第三人称','Third person');
+ thirdView.title=thirdView.querySelector('span').textContent+' · X';
+ thirdView.setAttribute('aria-label',thirdView.title)
+}
+thirdView.onclick=async()=>{
+ if(loading||testing||!started||thirdView.disabled)return;
+ thirdView.disabled=true;
+ try{
+   if(!st.third)await viewer.prepareHiker();
+   st.third=!st.third;
+   fieldTools();
+   tell(st.third?tr('第三人称 · 拖动环视，X 切换','Third person · Drag to orbit · X to switch'):tr('第一人称','First person'))
+ }catch(error){console.error(error);tell(tr('人物加载失败，请重试','Could not load hiker. Try again.'))}
+ finally{thirdView.disabled=false}
+};
 function syncActions(){
  const m=st.mode==='map',d=here(),back=tr('返回步道','Back to trail');
  canvas.setAttribute('aria-label',placeLabel(d)+tr('，拖动环视，W 和 S 移动，空格自动行走',', drag to look around, W and S to move, Space for auto walk'));
@@ -441,7 +481,8 @@ function syncActions(){
  bikeBtn.hidden=m||!isBikeSite();
  bikeBtn.setAttribute('aria-pressed',String(!!st.bike));
  bikeBtn.querySelector('span').textContent=st.bike?tr('下车步行','Walk'):tr('骑 Mobi','Ride Mobi');
- bikeBtn.title=(st.bike?tr('下车步行','Walk'):tr('骑 Mobi','Ride Mobi'))+' · B';
+ bikeBtn.title=bikeBtn.querySelector('span').textContent+' · B';
+ bikeBtn.setAttribute('aria-label',bikeBtn.title);
  experience.querySelector('i').innerHTML=icon(d.id==='downtown'?(st.special?'turn':'compass'):'peak');
  experience.querySelector('span').textContent=st.special?(campNext()||back):placeAction(d);
  experience.setAttribute('aria-label',experience.querySelector('span').textContent);
@@ -456,7 +497,7 @@ function syncActions(){
  $('#tops').hidden=!(m&&(!site||d.top));
  $('#sceneTitle').textContent=placeLabel(d);
  $('#method').textContent=d.src;
- canoeUI();villageUI.sync(true);
+ canoeUI();villageUI.sync(true);fieldTools();
  const route=site?tr('示意路线','Trail'):tr('海堤路线','Seawall');
  const ticks=site?[tr('低处','Low'),tr('高处','High')]:['0 m','20','40','60+'];
  $('#legend').innerHTML='<div class="legendKey"><b></b>'+route+'　'+Math.round(length)+' m</div><div class="mapRamp"></div><div class="levels">'+ticks.map(t=>'<span>'+t+'</span>').join('')+'</div><div>'+tr('源网格 '+d.res+'　·　等高距 5 m',placeResolution(d)+' grid · 5 m contours')+'</div>';
@@ -729,6 +770,16 @@ function cityGuide(){
 
 async function followAddress(){
  const name=location.hash.slice(1),shop=name==='nikaido';
+ const wild=/^(golden|porteau|wedge)-wildlife$/.exec(name);
+ if(wild){
+   if(loading||testing)return;
+   if(here().id!==wild[1])await travel(places.findIndex(p=>p.id===wild[1]));
+   if(here().id!==wild[1])return;
+   if(st.mode!=='b')setMode('b');
+   if(st.canoe)land();
+   observer.start();viewer.render(st);observer.tick();return
+ }
+ if(st.watch)observer.close();
  const stop=name.startsWith('downtown-')?name.slice(9):'';
  if(cityRoute(stop)){
    if(loading||testing)return;
@@ -829,12 +880,20 @@ function moreInfo(){
  const d=here(),label=placeLabel(d),part=placePart(d),action=placeAction(d);
  const route=d.id==='downtown'?tr('从市中心站沿格兰维尔街走 410 米到剧院区。在「街区导览」里选地标、切换霓虹雨夜或搭乘 10 路电车。','Walk 410 m along Granville Street from City Centre to Theatre Row. Choose City guide to visit a landmark, see the neon in the rain or take a simulated trolley ride.')+'<br>© <a href="https://www.openstreetmap.org/copyright" rel="noopener" target="_blank">OpenStreetMap contributors</a> · ODbL 1.0':tr(part+'，约 '+Math.round(length)+' 米。点击「'+action+'」进入自动演示，可拖动环视，再次点击返回步道。',part+' · '+Math.round(length)+' m. Select “'+action+'” for a guided view. Drag to look around, then select “Back to trail” to return.');
  const keys=[
+  [tr('切换第三人称','Toggle third person'),'X'],
+  ...(['golden','porteau','wedge'].includes(d.id)?[
+    [tr('观察野生动物','Watch wildlife'),'G'],[tr('蹲下或起立','Crouch or stand'),'Z'],
+    [tr('望远镜','Binoculars'),'B'],[tr('查看动静','Investigate'),'E'],[tr('下一种动物','Next animal'),'Q'],
+    [tr('拍摄并收进图鉴','Take journal photo'),'P'],[tr('下载高清照片','Download full photo'),'Shift + P'],
+    [tr('野生动物图鉴','Wildlife journal'),'J']]:[]),
   ...(d.id==='downtown'?[[tr('街区导览','City guide'),'G'],[tr('结束乘车','Exit trolley'),'Esc']]:[]),
   ...(d.id==='steveston'?[
    [tr('商铺地图','Village directory'),'G'],
    [tr('进出文具店','Enter / exit Nikaido'),'E'],
-   [tr('下一组陈列','Next display'),'Q'],
-   [tr('钢笔试写','Try ink'),'I'],
+   [tr('下一组陈列','Next display'),'Q'],[tr('店内布局','Shop layout'),'L'],
+   [tr('钢笔试写','Try ink'),'I'],[tr('试盖章','Try stamps'),'J'],
+   [tr('看 Billy 或打招呼','Meet or greet Billy'),'H'],
+   [tr('茶壶柜或小狗视角','Teaware or Billy angles'),'N'],
    [tr('试茶抽屉','Tea sample drawer'),'T']
   ]:[]),
   ...(d.id==='golden'?[
@@ -863,7 +922,7 @@ function moreInfo(){
  '<p>LidarBC · 2025-08-26 · 092G035_1_2_1 / 092G035_1_2_3 · DEM + DSM · NAD83(CSRS) / UTM 10N · CGVD2013</p>'+`<p><a href="https://lidar.gov.bc.ca/" target="_blank" rel="noopener">LidarBC</a>　<a href="https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services/LiDAR_BC_S3_Public/FeatureServer/5" target="_blank" rel="noopener">${tr("DEM 索引","DEM index")}</a>　<a href="https://services6.arcgis.com/ubm4tcTYICKBpist/arcgis/rest/services/LiDAR_BC_S3_Public/FeatureServer/1" target="_blank" rel="noopener">${tr("DSM 索引","DSM index")}</a>　<a href="https://cscehistory.ca/national/lions-gate-bridge-vancouver-british-columbia/" target="_blank" rel="noopener">${tr("桥梁资料","Bridge history")}</a></p>
 `;
  const note=tr('路线由测绘地形拟合或手工选点。远山与材质部分使用生成图像。吊桥、栈道、地标、动植物、船只和活动为模拟。空白区以水面及局部模拟岸线表现。仅供体验，请勿用于导航。','Routes are fitted to the terrain or sketched by hand. Some distant scenery and textures use generated imagery. Bridges, docks, landmarks, wildlife, vegetation, boats and activities are simulated. Water and modelled shorelines fill data gaps. For exploration only. Do not use for navigation.');
- show('<h2>'+label+'</h2><p>'+route+'</p>'+(d.id==='steveston'?'<p>'+tr('在漫步模式按 E，或打开「商铺」选择「进 Nikaido 逛逛」，从码头也能直接进店。点地图上的 1 到店门外。用 W A S D 或触屏方向键走动，Q 看陈列，点笔架查看钢笔，点试写本或按 I 试写。按 J 盖章，T 查看茶样。H 找到 Billy，再按一次和它打招呼。N 切换三个拍摄角度，滚轮或双指缩放，P 保存照片。E 或 Esc 出店。店内与立面按公开照片和地图近似建模。','In Walk mode, press E from anywhere in Steveston or choose Shops → Enter Nikaido. Pin 1 takes you to the storefront. Use W A S D or the touch arrows to walk. Q tours the displays. Select a pen to turn it over or use I to write. Use J to try the stamps or T to open the tea drawer. Press H to meet Billy and again to say hello. N cycles through three angles. Scroll or pinch to zoom and use P to save a photo. E or Escape takes you outside. The shop layout is based on public photos and maps.')+'</p><p>'+villageUI.credit+'</p>':'')+(d.id==='golden'?'<p>'+tr('在步道上或露营后看日出时选择「独木舟」。点一下划一桨，按住持续划行。拖动环视，双击回正。选择「自动划」可以沿北滩外侧巡游，转向就能接管。','Choose Canoe on the trail or at sunrise after camp. Tap Paddle for one stroke or hold to keep moving. Drag to look, double-click to face forward. Choose Auto paddle to tour North Beach. Steer to take over.')+'</p>':'')+'<table><tbody>'+keys.map(([a,b])=>'<tr><td>'+a+'</td><td>'+b+'</td></tr>').join('')+'</tbody></table><p>'+instructions+'</p><p>'+mapHelp+'</p>'+seawall+'<p>'+origin+'</p><p>'+details+'</p>'+(d.file?'<small>'+d.file+'</small>':'')+'<p>'+note+'</p><details><summary>'+tr('数据来源与许可','Sources and licences')+'</summary><p><a href="https://lidar.gov.bc.ca/" target="_blank" rel="noopener">LidarBC</a>　<a href="https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM" target="_blank" rel="noopener">Copernicus</a></p><small>Contains information licensed under the Open Government License – British Columbia.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.<br>Contains modified Copernicus Sentinel data (2024).<br>Poly Haven · CC0 textures and rock scans.</small><p><a href="./vendor/LICENSE" target="_blank" rel="noopener">Three.js</a></p></details>')
+ show('<h2>'+label+'</h2><p>'+route+'</p>'+(d.id==='steveston'?'<p>'+tr('在漫步模式按 E，或打开「商铺」选择「进 Nikaido 逛逛」，从码头也能直接进店。点地图上的 1 到店门外。用 W A S D 或触屏方向键走动，L 打开店内布局，Q 看陈列，点笔架查看钢笔，点试写本或按 I 试写。按 J 盖章，T 查看茶样。H 找到 Billy，再按一次和它打招呼。N 切换三个拍摄角度，滚轮或双指缩放，P 保存照片。E 或 Esc 出店。店内与立面按公开照片和地图近似建模。','In Walk mode, press E from anywhere in Steveston or choose Shops → Enter Nikaido. Pin 1 takes you to the storefront. Use W A S D or the touch arrows to walk. L opens the shop layout. Q tours the displays. Select a pen to turn it over or use I to write. Use J to try the stamps or T to open the tea drawer. Press H to meet Billy and again to say hello. N cycles through three angles. Scroll or pinch to zoom and use P to save a photo. E or Escape takes you outside. The shop layout is based on public photos and maps.')+'</p><p>'+villageUI.credit+'</p>':'')+(d.id==='golden'?'<p>'+tr('在步道上或露营后看日出时选择「独木舟」。点一下划一桨，按住持续划行。拖动环视，双击回正。选择「自动划」可以沿北滩外侧巡游，转向就能接管。','Choose Canoe on the trail or at sunrise after camp. Tap Paddle for one stroke or hold to keep moving. Drag to look, double-click to face forward. Choose Auto paddle to tour North Beach. Steer to take over.')+'</p>':'')+'<table><tbody>'+keys.map(([a,b])=>'<tr><td>'+a+'</td><td>'+b+'</td></tr>').join('')+'</tbody></table><p>'+instructions+'</p><p>'+mapHelp+'</p>'+seawall+'<p>'+origin+'</p><p>'+details+'</p>'+(d.file?'<small>'+d.file+'</small>':'')+'<p>'+note+'</p><details><summary>'+tr('数据来源与许可','Sources and licences')+'</summary><p><a href="https://lidar.gov.bc.ca/" target="_blank" rel="noopener">LidarBC</a>　<a href="https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM" target="_blank" rel="noopener">Copernicus</a></p><small>Contains information licensed under the Open Government License – British Columbia.<br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.<br>Contains modified Copernicus Sentinel data (2024).<br>Poly Haven · CC0 textures and rock scans.</small><p><a href="./vendor/LICENSE" target="_blank" rel="noopener">Three.js</a></p></details>')
 }
 
 function setMode(m){
@@ -942,56 +1001,67 @@ $('#reset').onclick=()=>{leaveExtra();Object.assign(st,pose(),terrainPose());upd
 $('#sun').onclick=environment;
 if(!document.fullscreenEnabled)$('#full').hidden=true;
 $('#full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{tell(tr('请使用浏览器全屏模式','Use your browser’s fullscreen mode'))}};
-// Re-render the portrait from the same camera before encoding. A phone
-// or a small window should not set the resolution of the saved photo.
-function photographBilly(){
+// Render the still from the current camera before encoding. A small
+// display should not dictate the resolution of the saved image. This uses
+// the same GPU pixel budget as live play, with no cost on ordinary frames.
+function photograph(){
+ const portrait=st.dogView&&villageUI.indoor();
  const [w,h]=viewer.size;
+ if(!w||!h)return;
  const limit=navigator.deviceMemory<=4?2600000:4200000;
  const factor=Math.max(1,Math.min(2560/Math.max(w,h),Math.sqrt(limit/(w*h)),
    viewer.gl.capabilities.maxTextureSize/Math.max(w,h)));
  const angle=['window','mat','portrait'][st.dogAngle]||'window';
+ const view=st.watch?.kind||(st.mode==='map'?'terrain':st.canoe?'canoe':'walk');
+ const file=portrait?'Billy-Nikaido-'+angle+'.png':
+   'Vancouver-'+here().id+'-'+view+'-'+(st.watch?(st.watch.lens?'portrait':'wide')+'-'+clockLabel().replace(':',''):
+    Math.round(st.canoe?.distance??st.s)+'m')+'.jpg';
+ const failed=()=>tell(tr('无法保存照片','Could not save the photo'));
  try{
    if(factor>1)viewer.resize(w,h,factor);
    viewer.render(st);
-   const pixels=canvas.width+' × '+canvas.height;
-   canvas.toBlob(blob=>{
-     if(!blob){tell(tr('无法保存照片','Could not save the photo'));return}
+   let snap=canvas;
+   if(!portrait&&st.weather>=2&&st.mode!=='map'){
+     weather();
+     snap=document.createElement('canvas');
+     snap.width=canvas.width;snap.height=canvas.height;
+     const c=snap.getContext('2d');
+     c.drawImage(canvas,0,0);c.drawImage(ppt,0,0,snap.width,snap.height)
+   }
+   const pixels=snap.width+' × '+snap.height;
+   snap.toBlob(blob=>{
+     if(!blob){failed();return}
      const a=document.createElement('a');
-     a.download='Billy-Nikaido-'+angle+'.png';
+     a.download=file;
      a.href=URL.createObjectURL(blob);a.click();
      setTimeout(()=>URL.revokeObjectURL(a.href),45000);
-     tell(tr('Billy 的照片 · ','Billy · ')+pixels+' PNG')
-   },'image/png');
-   $('#flash').animate([{opacity:.49},{opacity:0}],{duration:280})
+     tell(portrait?'Billy · '+pixels+' PNG':tr('已拍摄当前视角','Photo captured')+' · '+pixels)
+   },portrait?'image/png':'image/jpeg',.979);
+   $('#flash').animate([{opacity:portrait?.49:.66},{opacity:0}],{duration:portrait?280:350})
  }finally{
+   // toBlob snapshots the pixels synchronously. Restore both the renderer
+   // and its reflection buffer before the next input or animation tick.
    if(factor>1){viewer.resize(w,h);viewer.render(st)}
  }
 }
-$('#shot').onclick=()=>{
- if(!started||testing)return;
- if(st.dogView&&villageUI.indoor())return photographBilly();
- viewer.render(st);const link=document.createElement('a');
- let snap=canvas;if(st.weather>=2&&st.mode!=='map'){weather();snap=document.createElement('canvas');snap.width=canvas.width;snap.height=canvas.height;const c=snap.getContext('2d');c.drawImage(canvas,0,0);c.drawImage(ppt,0,0,snap.width,snap.height)}
- link.href=snap.toDataURL('image/jpeg',.96);link.download='Vancouver-'+here().id+'-'+(st.mode==='map'?'terrain':st.canoe?'canoe':'walk')+'-'+Math.round(st.canoe?.distance??st.s)+'m.jpg';link.click();
- $('#flash').animate([{opacity:.66},{opacity:0}],{duration:350});tell(tr('已拍摄当前视角','Photo captured'))
-};
+$('#shot').onclick=()=>{if(started&&!testing&&!loading)photograph()};
 function pinch(){let [a,b]=[...pointers.values()];return b?Math.hypot(a.x-b.x,a.y-b.y):0}
 function atCanoe(e){
- if(st.canoe||launchBtn.hidden||loading||!started||testing)return false;
+ if(st.watch||st.canoe||launchBtn.hidden||loading||!started||testing)return false;
  const r=canvas.getBoundingClientRect();
  return viewer.hitCanoe((e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height)
 }
 canvas.onpointerdown=e=>{
  canvas.setPointerCapture(e.pointerId);
- for(const p of pointers.values()){p.board=false;p.shop=''}
- pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY,shop:!pointers.size&&e.button===0&&villageUI.target(e),board:!pointers.size&&e.button===0&&atCanoe(e)})
+ for(const p of pointers.values()){p.board=false;p.shop='';p.single=false}
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY,single:!pointers.size&&e.button===0,shop:!pointers.size&&e.button===0&&villageUI.target(e),board:!pointers.size&&e.button===0&&atCanoe(e)})
 };
 canvas.onpointermove=e=>{
  let q=pointers.get(e.pointerId);
  if(!q&&e.pointerType==='mouse'&&here().id==='steveston')canvas.classList.toggle('visitable',!!villageUI.target(e));
  if(!q&&e.pointerType==='mouse'&&!launchBtn.hidden)canvas.classList.toggle('boardable',atCanoe(e));
  if(!q||testing)return;
- if(Math.hypot(e.clientX-q.ox,e.clientY-q.oy)>6){q.board=false;q.shop=''}
+ if(Math.hypot(e.clientX-q.ox,e.clientY-q.oy)>6){q.board=false;q.shop='';q.single=false;if(st.watch)st.watch.steady=0}
  let before=pinch(),dx=e.clientX-q.x,dy=e.clientY-q.y;q.x=e.clientX;q.y=e.clientY;
  if(st.mode==='map'){
    if(before>1){st.scale=clamp(st.scale*pinch()/before,.8,3.2);return}
@@ -1003,6 +1073,7 @@ canvas.onpointermove=e=>{
 canvas.onlostpointercapture=canvas.onpointercancel=e=>pointers.delete(e.pointerId);
 canvas.onpointerup=e=>{
  const p=pointers.get(e.pointerId);pointers.delete(e.pointerId);
+ if(p?.single&&Math.hypot(e.clientX-p.ox,e.clientY-p.oy)<=6&&observer.touch(e))return;
  if(p?.shop&&Math.hypot(e.clientX-p.ox,e.clientY-p.oy)<=6&&villageUI.target(e)===p.shop)villageUI.select(p.shop);
  if(p?.board&&Math.hypot(e.clientX-p.ox,e.clientY-p.oy)<=6&&atCanoe(e))board()
 };
@@ -1017,10 +1088,14 @@ document.addEventListener('keydown',e=>{
  if(panel.open&&e.code==='KeyM'&&panel.classList.contains('dest')&&!e.repeat){panel.close();return}
  if(panel.open||!started||loading)return;
  if(e.target===volumeField||(e.target===path&&e.key.startsWith('Arrow')))return;
+ if(observer.key(e)){e.preventDefault();return}
  if(here().id==='downtown'&&st.mode==='b'&&e.code==='KeyG'){
    e.preventDefault();if(!e.repeat){setWalking(false);cityGuide()}return
  }
  if(st.special&&here().id==='downtown'&&e.code==='Escape'){e.preventDefault();experience.click();return}
+ if(e.code==='KeyX'&&st.mode==='b'&&!st.canoe&&!st.special&&!st.bike&&!villageUI.indoor()){
+   e.preventDefault();if(!e.repeat)thirdView.click();return
+ }
  if(villageUI.action(e)){e.preventDefault();return}
  if(!e.repeat&&e.code==='KeyC'&&!launchBtn.hidden){board();return}
  if(st.canoe){
@@ -1053,7 +1128,8 @@ window.addEventListener('blur',releaseControls);
 document.addEventListener('visibilitychange',()=>{last=performance.now();moment=last;frames=0;if(document.hidden)releaseControls();if(document.hidden&&testing)stopTest=true});
 function advanceSimulation(dt){
  let motion=0;
- if(st.canoe)steerCanoe(dt);
+ if(st.watch)motion=observer.move(dt);
+ else if(st.canoe)steerCanoe(dt);
  else{
   let f=Number(keys.has('KeyW')||keys.has('ArrowUp')||walking)-Number(keys.has('KeyS')||keys.has('ArrowDown'));
   let side=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
@@ -1081,7 +1157,7 @@ function tick(ts){
  const dt=clamp((ts-last)*.001,0,.15);last=ts;
  if(started&&!loading&&!testing&&!panel.open&&!document.hidden){
   const motion=advanceSimulation(dt);
-  viewer.render(st);frames++;if(soundOn)soundTick(motion);
+  viewer.render(st);observer.tick();frames++;if(soundOn)soundTick(motion);
   if(ts-moment>=710){$('#fps').textContent=Math.round(frames*1000/(ts-moment));frames=0;moment=ts}
  }else if(soundOn&&!document.hidden)soundTick();
  requestAnimationFrame(tick)

@@ -27,19 +27,35 @@ function habitatSheet(key){
       c.save();c.translate((i%4)*256+128,1019-Math.floor(i/4)*256);c.scale(1,-1);
       c.beginPath();c.rect(-124,-1,248,247);c.clip();
       if(i<2){
-        function spray(x,y,len,a,n,tone){
-          const X=x+len*cos(a),Y=y+len*sin(a),count=[8,6,14][n];
-          stroke(x,y,X,Y,[1.28,2.35,3.05][n],tone*.77);
-          for(let j=1;j<=count;j++)for(const s of [-1,1]){
-            const k=(j-r(0,.5))/count,b=a+s*r(.45,1.19),l=tone*r(.74,1.23);
-            const xo=mix(x,X,k),yo=mix(y,Y,k);
-            if(n===0){
-              const L=r(4,10);
-              stroke(xo,yo,xo+L*cos(b),yo+L*sin(b),i?2.29:1.62,l*(1+k*.35))
-            }else if(!i||r()>.096)spray(xo,yo,len*r(.28,.54)*(1-k*.81),b,n-1,l)
+        // Broken fans of twigs. Leave gaps between adjacent sprays so the
+        // sky is visible through a branch even when seen end-on.
+        const twig=habitatRandom(21153+i*103);
+        const stem=t=>[6*sin(5*t+i)*t+3*t,232*t];
+        const [ex,ey]=stem(1);
+        stroke(0,0,ex,ey,2.15,81);
+        for(let j=0;j<35;j++){
+          const t=(j+twig(.2,.94))/35,s=j%2?1:-1;
+          const [x,y]=stem(t),a=PI*.5+s*twig(.49,1.22);
+          const length=(12+94*(1.-t)**.79)*twig(.52,1.12);
+          const tone=twig(109,179)+t*36;
+          const tip=u=>[x+length*u*cos(a-s*u*.18),y+length*u*sin(a-s*u*.18)];
+          const [X,Y]=tip(1);
+          stroke(x,y,X,Y,1.62,tone*.69);
+          const count=4+Math.round(length*.16);
+          for(let k=0;k<count;k++){
+            const f=(k+twig(.2,.94))/count;
+            const [u,v]=tip(f),turn=k%2?1:-1;
+            const b=a+turn*twig(.41,1.04)-s*.31*f;
+            const reach=twig(12,28)*(1-.56*f),g=tone*twig(.64,1.21);
+            stroke(u,v,u+reach*cos(b),v+reach*sin(b),i?2.5:1.48,g);
+            for(let m=0;m<15;m++){
+              const dist=reach*(m+twig(0,.98))/15;
+              const ox=u+dist*cos(b),oy=v+dist*sin(b);
+              const q=b+(m%2?1:-1)*twig(.36,1.1),w=twig(2.2,i?6.3:8.3);
+              stroke(ox,oy,ox+w*cos(q),oy+w*sin(q),i?1.78:1.09,g*twig(.75,1.44))
+            }
           }
         }
-        spray(0,0,231,PI*.5,2,181);
       }else if(i<4||i===8){
         const fern=i===2,n=fern?24:i===8?9:6;
         stroke(0,0,0,225,3,150);
@@ -49,16 +65,29 @@ function habitatSheet(key){
         }
         leaf(0,195,0,239,fern?7:19,215)
       }else if(i<8){
-        // Distant fir, cedar and spruce crowns. Trunk and sprays share a cutout.
-        stroke(0,0,0,234,3,99);
-        for(let j=0;j<82;j++){
-          const s=j%2?1:-1,t=j/82,x=sin(t*7)*4,y=28+t*203;
-          const L=(1-t)**.77*r(63,119)*(i===7?.72:1),rise=(t-.48)*.52+r(-.14,.27);
-          stroke(x,y,x+s*L,y+L*rise,2.6,96);
-          for(let q=0;q<30;q++){
-            const k=r(),a=x+k*L*s,b=y+k*L*rise;
-            const w=r(.035,.194)*L;
-            stroke(a,b,a+s*w,b+w*(r(-.8,.92)+rise),r(2.1,6.3),r(71,226)+k*23);
+        // Distant treetops and the shaded core of close conifers. Stagger
+        // the whorls and break up the underside of each bough in silhouette.
+        const tree=habitatRandom(411+i*79);
+        const cedar=i===6,slim=i===7;
+        const foot=i===5?50:23,reach=slim?78:cedar?96:108;
+        const stem=t=>[3*sin(7*t+i)+t*tree(-1.6,1.6),foot+t*(235-foot)];
+        stroke(0,0,0,236,2.13,90);
+        for(let j=0;j<109;j++){
+          const f=(j+tree(0,.92))/109,s=j%2?1:-1;
+          const [x,y]=stem(f),fan=1.-f;
+          const w=reach*fan**(slim?.67:.76)*tree(.49,1.18);
+          const slope=(cedar?-.59:-.34)+.28*f+tree(-.32,.24);
+          const value=tree(81,166)+39*f+s*11;
+          const bough=t=>[x+w*t*s,y+w*t*(slope+.31*t)];
+          const [u,v]=bough(.65),[X,Y]=bough(1);
+          stroke(x,y,u,v,1.93,value*.65);stroke(u,v,X,Y,1.43,value*.74);
+          for(let k=0;k<22;k++){
+            const t=tree(.0,1.);
+            const [a,b]=bough(t),g=value*tree(.69,1.14)+29*t;
+            const l=tree(.043,.208)*w+1.25;
+            const h=l*(slope+tree(-.88,.68)+t*.39);
+            stroke(a,b,a+s*l,b+h,.97+tree(.8,4.45)*fan,g);
+            stroke(a+s*l*.6,b+h*.6,a+s*l*1.2,b+h+tree(-2.1,4.),1.25,g*1.28);
           }
         }
       }else if(i===9||i===14){
@@ -95,7 +124,7 @@ function habitatSheet(key){
   return atlas
 }
 
-function plantHabitat({d,decor,U,ground,at,top,village,roadDistance,treeOK,pos,width,waterY,L,has,one,forest,glacier,town,alpine,outlierTrees=[]}){
+function plantHabitat({d,decor,heather=[],U,ground,at,top,village,roadDistance,treeOK,pos,width,waterY,L,has,one,forest,glacier,town,alpine,outlierTrees=[]}){
   const atlas=habitatSheet(U.grain.value);
   const wood=new Batch(),leaves=new Batch(),petals=new Batch();
   const r=habitatRandom(3197+d.id.charCodeAt(1)*17+d.id.length),choose=a=>a[Math.floor(r(0,a.length))];
@@ -116,6 +145,22 @@ function plantHabitat({d,decor,U,ground,at,top,village,roadDistance,treeOK,pos,w
       q=j
     }
   }
+  // Taper a second, shaded layer around the leader. It closes the gaps
+  // left by radial branches when viewed from the side or from above.
+  function leader(at,base,radius,angle,first,planes){
+    if(radius<.1)return;
+    const token=hash(Math.floor(at(0)[0]*11),Math.floor(at(0)[2]*11));
+    for(let j=0;j<planes;j++){
+      const b=angle+j*PI/planes,c=cos(b),s=sin(b);
+      const tile=4+Math.floor(4*((token+j*.39)%1)),span=radius*(.85+.24*cos(b+.7));
+      strip(tile,2,shade(base,(planes===3?.56:.73)+.23*token),(f,k)=>{
+        const [X,Y,Z]=at(first+f*((planes===3?1.013:1.042)-first));
+        // Break up the card edge by bowing the centre of the crown.
+        const side=.096*radius*f*(1-f)*4;
+        return [X+span*c*k+s*side,Y,Z+span*s*k-c*side]
+      },.52,1.23)
+    }
+  }
   function conifer(x,y,z,h,quality,margin){
     const base=choose(palette),a=r(0,TAU),pine=r()<(cold?.81:.58);
     const R=min(cold?5.5:7,h*r(cold?.145:.17,cold?.219:.265));
@@ -125,6 +170,7 @@ function plantHabitat({d,decor,U,ground,at,top,village,roadDistance,treeOK,pos,w
       // Staggered branches instead of a single flat crown at the skyline.
       const radius=Math.min(R,h*.177),distance=Math.hypot(x+5,z+8);
       const step=distance>158?3:distance>107?2:1;
+      leader(at,base,radius*.94,a,.064,2);
       wood.rod([x,y-1,z],at(.91),Math.min(.41,h*.015),0x453c32,.07,3);
       for(let i=0;i<23;i++){
         const f=.13+.86*i/23,b=a+i*2.4,u=cos(b),v=sin(b);
@@ -154,7 +200,7 @@ function plantHabitat({d,decor,U,ground,at,top,village,roadDistance,treeOK,pos,w
         const [X,Y,Z]=at(f);
         const tint=shade(base,r(.65,.94)+.22*f);
         strip(pine?0:1,2,tint,(t,s)=>[
-          X+span*(u*t-v*s*.57),Y+span*(s*.44-t*.22),Z+span*(v*t+u*s*.57)
+          X+span*(u*t-v*s*.51),Y+span*(s*.41-t*.35+.13*t*t),Z+span*(v*t+u*s*.51)
         ]);
       }
     }
@@ -178,6 +224,18 @@ function plantHabitat({d,decor,U,ground,at,top,village,roadDistance,treeOK,pos,w
     }
     const tall=has('golden')&&h>14&&margin<39;
     const start=tall?r(.38,.61):r(cold?.083:.127,cold?.19:.28),count=tall?56:detail?(h>7?87:44):38;
+    leader(at,base,min(margin-.84,R*.56),a,max(.018,start-.048),3);
+    // Short whorls at the crown keep the tips irregular. The extra
+    // shoots are independent of the site seed and of the trunk layout.
+    for(let j=0;j<26;j++){
+      const f=.752+.247*(j+.81)/26,b=a+2.4*j,dx=cos(b),dz=sin(b);
+      const [X,Y,Z]=at(f),l=R*(.062+1.42*(1-f)**.87)*(.89+.24*cos(b*1.71));
+      const tint=shade(base,.84+.25*sin(b));
+      strip(j%2,1,tint,(t,k)=>{
+        const side=l*.55*k;
+        return [X+dx*l*t-dz*side,Y+l*(.24*t*t+.58*k+.1*sin(b)*t),Z+dz*l*t+dx*side]
+      },.51,1.14)
+    }
     for(let i=0;i<count;i++){
       const f=start+(1-start)*(i+r(0,.85))/count;
       const [X,Y,Z]=at(f),b=a+i*2.39996+r(-.35,.35),dx=cos(b),dz=sin(b);
@@ -191,7 +249,12 @@ function plantHabitat({d,decor,U,ground,at,top,village,roadDistance,treeOK,pos,w
         return [X+l*dx-side*dz,Y+l*(rise-sag*(2-u))+w*k,Z+l*dz+side*dx];
       };
       strip(pine?0:1,detail?3:1,tint,(u,s)=>along(u,s,s*(twist+u*.2)));
-      strip(pine?0:1,detail?2:1,shade(tint,.85),(u,s)=>along(u,s*.27,s*.78-(pine?.03:.19)));
+      strip(pine?0:1,detail?2:1,shade(tint,.88),(u,s)=>along(u,s*.33,s*.93-(pine?.03:.19)));
+      if(detail&&distance>.42&&i%3!==0){
+        // Two smaller lateral fans droop away from the branch spine.
+        for(let side of [-1,1])strip(pine?1:0,1,shade(tint,.93),(u,s)=>
+          along(.27+u*.53,side*(.37*u+.42*s),-.71*u+.28*s+.18*side*twist))
+      }
       if(detail&&i%4===0&&f<.73)wood.rod([X,Y,Z],along(.67),min(.066,rad*.18),trunk,.01,4)
     }
   }
@@ -400,6 +463,34 @@ function plantHabitat({d,decor,U,ground,at,top,village,roadDistance,treeOK,pos,w
       }
     }
   }
+  if(has('grouse')){
+    // Continue the forest past the 195 m close-up tile. Weight the lower
+    // shoulder more heavily. Leave a service corridor for the Skyride.
+    const sample=habitatRandom(45291);
+    for(let i=0;i<23800;i++){
+      const near=i<7200;
+      const x=near?sample(-396,142):sample(-1270,440),z=near?sample(-124,496):sample(-610,1290);
+      const y=ground(x,z),km=Math.hypot(x+61,z-47);
+      if(y<waterY+4||y>1326||km<61||skyrideCorridor(x,z)||roadDistance(x,z)<6)continue;
+      const stand=noise(x*.009,z*.01),row=noise(x*.032,z*.024);
+      if(.43*row+.57*stand<.265)continue;
+      const h=sample(11,29)*(.55+.69*stand),radius=h*sample(.146,.268);
+      const tone=shade([0x1b362e,0x264a35,0x354c2e,0x344d36][i%4],sample(.62,1.36)*(.65+.64*row));
+      const a=atan2(-61-x,47-z);
+      for(let j=0;j<(km<385?2:1);j++){
+        const b=a+j*PI/2+.24*row;
+        strip(4+(i+j)%4,1,tone,(f,k)=>[x+radius*k*cos(b),y+h*(f-.13),z-radius*k*sin(b)],.51,1.12)
+      }
+    }
+    for(let j=0;j<640;j++){
+      const t=sample(.08,1.13),q=sample(-13.5,13.5);
+      const x=-19-108*t+q,z=5+109*t+q,y=ground(x,z);
+      if(roadDistance(x,z)<3.6||Math.hypot(x+16,z-2)<9)continue;
+      if(j%6===0&&abs(q)>3.5)slopeFir(x,y-.28,z,sample(1.14,4.6),sample(.44,1.25),sample(.7,1.03));
+      else if(j%3===1)fern(x,y-.08,z,sample(.38,1.21));
+      else tuft(x,y-.19,z,sample(.73,1.89),j%4===0?10:11);
+    }
+  }
   // Aerial views still need actual treetops to interrupt the even DEM
   // edge at the head of Howe Sound and on the slopes below the lookout.
   if(one('chief','porteau')){
@@ -410,14 +501,20 @@ function plantHabitat({d,decor,U,ground,at,top,village,roadDistance,treeOK,pos,w
       if(noise(x*.006,z*.009)<.286||noise(x*.032,z*.023)<.166)continue;
       const h=r(13,36),tone=shade(choose([0x1d372f,0x294533,0x253d2c,0x263f2d]),.57+.51*noise(x*.007,z*.019));
       const a=r(0,TAU),radius=h*r(.18,.29);
+      if(has('chief')&&squamishYard(x,z))continue;
       for(let j=0;j<2;j++){
         const b=a+j*PI/2;
         strip(4+(i+j)%4,1,tone,(f,s)=>[x+radius*s*cos(b),y-h*.24+f*h,z+radius*s*sin(b)],.61,1.13)
       }
     }
   }
-  const crowns=new Batch();
   for(const [x,y,z,h,kind] of outlierTrees){
+    if(kind==='distantInlet'){
+      const a=atan2(x,z),dx=cos(a),dz=sin(a),w=h*.43;
+      const color=blend(0x182e31,0x415540,noise(x*.018,z*.018));
+      strip(4+Math.floor(4*hash(x,z)),1,color,(f,s)=>[x+s*dx*w,y+f*h,z-s*dz*w],.62,1.09);
+      continue
+    }
     if(kind==='alouette'){
       const dist=Math.hypot(x-148,z-54);
       if(dist<122)slopeFir(x,y,z,h,h*r(.165,.239),r(.76,.95));
@@ -430,6 +527,7 @@ function plantHabitat({d,decor,U,ground,at,top,village,roadDistance,treeOK,pos,w
       }
       continue
     }
+    if(kind==='rimEdge'){conifer(x,y,z,h,2,16);continue}
     if(kind==='rim'){slopeFir(x,y,z,h,h*r(.114,.224),r(.81,1.09));continue}
     if(has('bay'))maple(x,y,z,h*.81);
     else{
@@ -438,26 +536,17 @@ function plantHabitat({d,decor,U,ground,at,top,village,roadDistance,treeOK,pos,w
         // each crown real depth, keeping the cutout for the fine tips.
         const group=noise(x*.031,z*.043),ridge=noise(x*.008,z*.014);
         const height=kind==='inlet'?h:h*(.55+.46*group+.27*ridge);
-        const radius=height*(.156+.101*hash(x,z));
+        const radius=height*(.147+.092*hash(x,z));
         const tone=blend(0x122c26,0x849441,.11+.46*group+.23*hash(z,x));
         const light=.61+.72*ridge+.24*noise(x*.13,z*.09);
         const tile=4+Math.floor(hash(x+7,z+5)*3);
         const a=Math.atan2(-x,-z),dx=cos(a),dz=sin(a);
         strip(tile,1,shade(tone,light),(t,k)=>[x+dx*k*radius*1.26,y-1.2+height*t,z-dz*k*radius*1.26],.52,1.37);
         if(kind==='inlet'&&Math.hypot(x,z)>1390)continue;
-        const crown=(u,k)=>[x+u*dx+k*dz,z-u*dz+k*dx];
-        for(let level=0;level<2;level++){
-          const w=radius*(level?.63:1),top=[x,y+height*(level?.91:.71),z];
-          const edge=i=>{
-            const t=i*TAU/6+hash(x,z),r=w*(.81+.32*hash(i%6+x,z));
-            const [X,Z]=crown(cos(t)*r,sin(t)*r);
-            return [X,y+height*((level?.47:.18)+.13*hash(i%6+z,x)),Z];
-          };
-          for(let i=0;i<6;i++){
-            const c=shade(tone,light*(.76+.35*cos(i*TAU/6+hash(x,z)-.64)));
-            crowns.tri(edge(i),edge(i+1),top,shade(c,.52),shade(c,.73),shade(c,1.3));
-          }
-        }
+        // At this scale opaque cones read as little pyramids on the
+        // hillside. Cross a shaded spray through each sunlit crown.
+        strip(4+(tile+1)%4,1,shade(tone,.76*light),(t,k)=>
+          [x+radius*k*dz,y-1.9+height*t,z+radius*k*dx],.49,1.14);
         continue;
       }
       conifer(x,y-.25,z,h,0,8);
@@ -491,6 +580,44 @@ function plantHabitat({d,decor,U,ground,at,top,village,roadDistance,treeOK,pos,w
       petals.quad([u-w,v,q],[u,v-w,q+w],[u+w,v,q],[u,v+w,q-w],shade(col,.64),col)
     }
   }
+  // Three bent sprays per alpine plant, using the same cut-out leaves
+  // for shadows and colour. The soft tips follow the local wind.
+  for(const [x,y,z,h,c,flower] of heather){
+    const start=r(0,TAU);
+    for(let j=0;j<3;j++){
+      const a=start+j*2.39,w=h*r(.41,.73),k=h*r(.65,1.22);
+      const tile=j===2?11:9,spread=r(.19,.58);
+      strip(tile,2,c,(u,s)=>{
+        const bend=u*(.18+u*spread)*h;
+        return [x+w*cos(a)*s+sin(a)*bend+h*.135*u,y+k*u-.16*h*u*u,z+w*sin(a)*s-cos(a)*bend]
+      },.37,1.1);
+    }
+    if(flower)bloom(x+.13*h,y,z,h*1.045,flower)
+  }
+  // American dunegrass along the sand/stone transition. Arched blades
+  // catch light from the path and from the same bursts as the beach.
+  const beachGrass=new Batch(),reed=habitatRandom(69482);
+  function duneGrass(x,y,z,size){
+    const straw=blend(0x6e803f,0xc6a863,reed(.075,.91));
+    for(let j=0;j<18;j++){
+      const a=2.4*j+reed(-.22,.22),u=cos(a),v=sin(a);
+      const h=size*reed(.48,1.23),curl=reed(.11,.89),w=h*reed(.017,.048);
+      const seed=reed(.01,.23)*size,col=shade(straw,reed(.67,1.22));
+      const blade=(t,s=0)=>{
+        const span=seed+h*curl*t*t,W=w*(1-.64*t)*s;
+        return [x+u*span+v*W-.185*h*t*t,y-.029+h*t*(1.-.74*curl*t),z+v*span-u*W+.11*h*t]
+      };
+      const base=shade(col,.36),tip=shade(col,1.29);
+      beachGrass.quad(blade(0,-1),blade(0,1),blade(.44,1),blade(.44,-1),base,col);
+      beachGrass.quad(blade(.44,-1),blade(.44,1),blade(.82,1),blade(.82,-1),col,tip);
+      beachGrass.tri(blade(.82,-1),blade(.82,1),blade(1),tip,tip,col);
+      if(j===4&&h>.32){
+        const end=blade(1.15),tuft=blade(1.31);
+        beachGrass.rod(blade(.76),end,.004,col,.004,3);
+        beachGrass.rod(end,tuft,.014,0xdebe80,.003,4)
+      }
+    }
+  }
   if(forest||has('bay')){
     const bay=has('bay'),view=has('cypress');
     for(let i=0;i<(bay?475:view?540:930);i++){
@@ -504,7 +631,8 @@ function plantHabitat({d,decor,U,ground,at,top,village,roadDistance,treeOK,pos,w
       const k=r(.36,1.04)*(.71+.48*noise(x*.8,z*.8));
       const rocky=has('light')||has('cove')&&z>-34;
       const grass=cold||view||bay||rocky||r()<.29;
-      if(grass)tuft(x,y-.061,z,k*(bay?.62:view?.48:rocky?.5:.68),bay||rocky?10:11);
+      if(bay)duneGrass(x,y,z,k*.53);
+      else if(grass)tuft(x,y-.061,z,k*(view?.48:rocky?.5:.68),rocky?10:11);
       else fern(x,y-.097,z,k);
       if(!bay&&dx<width(s)+3&&r()<(cold?.19:.091)){
         const col=choose(cold?[0x8b81d8,0xb1a8f3,0xe25242,0xf4efe0]:[0xe370ac,0xce5386,0xffefc6]);
@@ -558,7 +686,7 @@ function plantHabitat({d,decor,U,ground,at,top,village,roadDistance,treeOK,pos,w
     const vertexShader=kind==='HABITAT_SPRAY'?worldVert.replace('void main()', 'uniform float timeWind; void main()')
       .replace('hue=tint;', 'float tip=fract(uv.y*4.); wp.xz+=vec2(.032,.017)*tip*tip*sin(1.72*timeWind+wp.x*.74+wp.z*.52+wp.y*.28);hue=tint;'):worldVert;
     return new T.ShaderMaterial({
-      side:T.DoubleSide,alphaToCoverage:kind==='HABITAT_SPRAY',uniforms:{...U,forestAtlas:{value:atlas}},defines:{[kind]:1,...(has('brandywine')?{FALLS_RIM:1}:{}),...(one('lake','joffre')?{LAKESIDE:1}:{})},vertexShader,
+      side:T.DoubleSide,alphaToCoverage:kind==='HABITAT_SPRAY',uniforms:{...U,forestAtlas:{value:atlas}},defines:{[kind]:1,...(has('cove')?{ARM:1}:{}),...(has('brandywine')?{FALLS_RIM:1}:{}),...(one('lake','joffre')?{LAKESIDE:1}:{})},vertexShader,
       fragmentShader:GLSL+siteLight+`
         varying vec3 wp,hue;
         varying vec2 coord;
@@ -570,7 +698,7 @@ function plantHabitat({d,decor,U,ground,at,top,village,roadDistance,treeOK,pos,w
           float d=length(wp-cameraPosition);
           #ifdef HABITAT_SPRAY
             vec4 cut=texture2D(forestAtlas,coord,-.39);
-            float cutoff=mix(.33,.16,smoothstep(11.,100.,d));
+            float cutoff=mix(.31,.16,smoothstep(11.,100.,d));
             float edge=clamp(fwidth(cut.a)*.45,.025,.15);
             coverage=smoothstep(cutoff-edge,cutoff+edge,cut.a);
             if(coverage<.12)discard;
@@ -584,8 +712,22 @@ function plantHabitat({d,decor,U,ground,at,top,village,roadDistance,treeOK,pos,w
             float tile=floor(coord.x*4.)+floor(coord.y*4.)*4.;
             float tip=fract(coord.y*4.);
             float fall=step(8.5,tile)+step(1.5,tile)*(1.-step(3.5,tile))*.47;
-            c*=(.57+.74*cut.r)*ambient;
-            c+=vec3(.122,.113,.031)*lit*tip*cut.r;
+            float conifer=1.-step(1.5,tile)+step(3.5,tile)*(1.-step(7.5,tile));
+            float needles=cut.r/mix(1.,max(cut.a,.42),.69*conifer);
+            float shadeN=mix(.57+.74*cut.r,.33+1.02*needles,conifer);
+            c*=shadeN*ambient;
+            c+=vec3(.092,.088,.041)*lit*tip*needles;
+            float cluster=N(w*.121)*.44+N(w*.352)*.56;
+            // Needles at the top of an exposed crown catch warm light.
+            // In a dense stand the shadowed trees fall back into cool air.
+            float stand=N(wp.xz*.034+wp.y*.018);
+            float exposure=smoothstep(.23,.76,.51*cluster+.49*stand);
+            vec3 forestLight=mix(vec3(.56,.64,.72),vec3(1.12,1.081,.92),exposure);
+            c*=mix(vec3(1.),forestLight,conifer);
+            #if defined(LAKESIDE) || defined(ARM)
+               c*=vec3(.79,.77,.79);
+            #endif
+            c+=conifer*vec3(.013,.024,.032)*(1.-lit)*(.32+tip*.68);
             c=mix(c,c*vec3(1.85,.84,.54),autumn*fall);
             c+=vec3(.046,.064,.025)*bloom*tip;
             c=mix(c,vec3(.79,.85,.86)*(.71+.33*cut.r),ice*.9*smoothstep(.28,.71,g));
@@ -611,9 +753,13 @@ function plantHabitat({d,decor,U,ground,at,top,village,roadDistance,treeOK,pos,w
           float leafY=dot(c,vec3(.225,.665,.11));
           #ifdef LAKESIDE
             float silva=smoothstep(151.,370.,d);
-            c*=.90+.10*silva;
+            c*=.79+.12*silva;
             c=mix(c,vec3(.39,.52,.66),.138*silva);
             c*=1.-.21*smoothstep(81.,137.,d)*(1.-silva);
+          #endif
+          #ifdef ARM
+            float gap=smoothstep(50.,1690.,d);
+            c=mix(c,vec3(.244,.359,.458),gap*.34);
           #endif
           #ifdef FALLS_RIM
             float veil=1.-exp(-max(0.,d-39.)*.002);
@@ -624,7 +770,7 @@ function plantHabitat({d,decor,U,ground,at,top,village,roadDistance,treeOK,pos,w
         }`
     })
   }
-  if(crowns.ix.length)crowns.bake(decor,mat(U,'OBJECT',true));
+  if(beachGrass.ix.length)beachGrass.bake(decor,mat(U,'BOTANIC',true));
   if(wood.ix.length)wood.bake(decor,foliageMaterial('HABITAT_BARK'));
   if(petals.ix.length)petals.bake(decor,foliageMaterial('HABITAT_FLOWER'));
   if(leaves.ix.length){

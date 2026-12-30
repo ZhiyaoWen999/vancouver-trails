@@ -2,7 +2,7 @@
 // illustrative models in visit.js, not to a measured building inventory.
 function siteDetails({d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,forest,glacier,town,alpine,solids,logs,animations,moving,beacon,hold,capsule,towers=[],lodges=[],sailboats=[]}){
  const steel=0x303d44, bronze=0x746146, cream=0xede1bd, warm=0xffbe65;
- const lit=new Batch(), glass=new Batch(), cloth=new Batch();
+ const lit=new Batch(), cloth=new Batch();
  // Camera-facing radial lights share one draw call per parent. Radius is
  // specified in metres. Opaque objects still occlude bulbs in the mirror.
  function bulb(b,x,y,z,r,c=warm,power=1){
@@ -343,96 +343,42 @@ function siteDetails({d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,f
      capsule(solids,x,y+.24,z,.127,.054,0x4e5452)
    }
  }
- if(has('grouse')){
-   // Sheave banks and triangular braces fitted to the existing support
-   // arms. Keep the nominal cable path and cabin travel unchanged.
-   for(const t of [0,.62,1]){
-     const x=-19-108*t,h=1106-60*t+5*sin(PI*t)-2*sin(PI*t*2),z=5+109*t;
-     for(const side of [-1,1]){
-       solids.rod([x+side*.5,h-3.5,z],[x+side*2.54,h-.14,z],.118,steel,.118,6);
-       for(const k of [-1,1]){
-         const mid=x+side*.87-k*.44;
-         solids.rod([mid-.14,h-.23-k*.16,z+k*.44],[mid+.14,h-.23-k*.16,z+k*.44],.271,0x545d5a,.271,10,true)
-       }
-     }
-   }
- }
- if(has('cypress')){
-   // Replaced by Blender 3.6 overlook_scope in upgradeCypress().
- }
- if(has('light')){
-   // Replaced by Point Atkinson model in upgradeLight().
- }
- if(has('grouse')){
-   const b=new Batch(),e=new Batch(),slate=0x253c49,ivory=0xd8d5bd;
-   b.box(0,-5.42,0,3.35,.16,4.65,0x313b39);
-   for(const [y,h,c] of [[-5.21,.088,steel],[-4.76,.085,ivory],[-4.53,.1,steel],[-2.54,.11,steel],[-2.11,.066,0xb83128]])b.box(0,y,0,3.67,h,4.95,c);
-   b.box(0,-2.04,0,2.17,.18,2.78,0x853126);
-   for(let j=-3;j<=3;j++)b.box(0,-1.929,j*.29,1.77,.062,.11,0x5c6361);
-   for(const side of [-1,1]){
-     const x=side*1.766;
-     for(const z of [-2.31,-1.68,0,1.68,2.31]){
-       b.box(x,-3.5,z,.049,2.02,.091,steel);
-       b.box(x*1.02,-3.5,z,.026,2.02,.041,ivory);
-     }
-     for(const mid of [-1.993,-1.245,-.42,.42,1.245,1.993]){
-       const w=abs(mid)>1.7?.507:.759;
-       glass.quad([x,-4.44,mid-w*.5],[x,-4.44,mid+w*.5],[x,-2.58,mid+w*.5],[x,-2.58,mid-w*.5],slate);
-     }
-     b.box(x,-3.01,0,.08,.045,4.68,0x738587);
-     for(const z of [-.84,.84]){
-       b.box(x,-3.51,z,.074,2.03,.073,steel);
-       b.box(x,-4.91,z,.084,.68,.025,0x7c2827)
-     }
-     b.box(x,-4.87,0,.099,.038,.4,ivory);
-     b.box(x,-4.91,0,.09,.58,.024,steel);
-     const z=side*2.368;
-     for(const i of [-1,1]){
-       const c=i*.84;
-       glass.quad([c-.772,-4.44,z],[c+.772,-4.44,z],[c+.772,-2.58,z],[c-.772,-2.58,z],slate);
-       b.box(i*1.69,-3.53,z,.08,1.97,.1,steel);
-       b.box(i*1.39,-4.99,z*1.029,.23,.1,.055,cream);
-       bulb(e,i*1.39,-4.99,z*1.044,.64,side===1?0xfe9e53:0xffeed4)
-     }
-     b.box(0,-3.53,z,.093,1.97,.09,steel);
-     b.rod([0,-1.47,0],[side*1.22,-.24,0],.079,steel,.072,6);
-     b.box(side*1.22,-.21,0,.23,.19,1.01,0x455257);
-     for(let k of [-.32,.32])b.rod([side*1.04,.12-k*.31,k],[side*1.4,.12-k*.31,k],.19,steel,.19,12,true)
-   }
-   b.box(0,-.2,0,2.72,.17,.22,steel);
-   mount(b,moving,true);windows(glass,moving);lights(e,moving,.09)
- }
  if(has('market')){
-   // Market pier: bell shades, festoon bulbs, mooring line and caps.
-   for(let j=0;j<=8;j++){
-     const s=j*(L-.8)/8+.38;
-     for(const side of [-1,1]){
-       const [x,y,z]=pos(s,side*2.13);
+   // Leave an opening in both the ropes and the light strings for
+   // the market entrance. The two end posts follow the boardwalk.
+   for(const side of [-1,1]){
+     const apron=side>0;
+     const stops=apron?[0,1,2,2.18,3.48,4,5,6,7,8]:[0,1,2,3,4,5,6,7,8];
+     const lamps=apron?[1,2.18,3.48,5,7]:[0,2,4,6,8];
+     const pier=(j,h=0)=>pos(j*(L-.8)/8+.38,side*2.13,h);
+     for(const [n,j] of stops.entries()){
+       const [x,y,z]=pier(j);
        capsule(logs,x,y-.28,z,.119,1.16,0x78563b);
        capsule(solids,x,y+.81,z,.134,.102,steel);
-       if(j<8){
-         const next=(j+1)*(L-.8)/8+.38;
-         const a=u=>pos(mix(s,next,u),side*2.13,.72-.39*sin(PI*u));
+       const next=stops[n+1],gap=apron&&j===2.18;
+       if(next!=null&&!gap){
+         const a=u=>pier(mix(j,next,u),.72-.39*min(1,next-j)*sin(PI*u));
          for(let k=0;k<8;k++)solids.rod(a(k/8),a((k+1)/8),.023,0xb89661,.023,4)
        }
-       if(j%2&&side<0||j%2===0&&side>0)continue;
+       if(!lamps.includes(j))continue;
        capsule(solids,x,y+.83,z,.054,2.38,steel);
        solids.rod([x,y+3.04,z],[x,y+3.24,z],.285,0x285552,.09,12,true);
        capsule(solids,x,y+2.82,z,.108,.23,0xf9d38e);
        bulb(lit,x,y+2.91,z,.92,warm,1.21);
-       if(j<7){
-         const stop=s+2*(L-.8)/8;
-         const line=u=>pos(mix(s,stop,u),side*2.13,3.13-.68*sin(PI*u));
-         for(let i=0;i<18;i++){
-           const a=line(i/18),b=line((i+1)/18);
-           solids.rod(a,b,.013,steel,.013,3);
-           if(i%2===0)continue;
-           capsule(solids,a[0],a[1]-.095,a[2],.042,.092,cream,6);
-           bulb(lit,a[0],a[1]-.096,a[2],.57,0xffc87d)
-         }
+       const end=lamps[lamps.indexOf(j)+1];
+       if(end==null||gap)continue;
+       const line=u=>pier(mix(j,end,u),3.13-.34*(end-j)*sin(PI*u));
+       const steps=2*Math.round(4.5*(end-j));
+       for(let i=0;i<steps;i++){
+         const a=line(i/steps),b=line((i+1)/steps);
+         solids.rod(a,b,.013,steel,.013,3);
+         if(i%2===0)continue;
+         capsule(solids,a[0],a[1]-.095,a[2],.042,.092,cream,6);
+         bulb(lit,a[0],a[1]-.096,a[2],.57,0xffc87d)
        }
      }
    }
+   for(const x of [-61,-58,-55])bulb(lit,x,7.67,-29.58,2.45,0xffc174,.78);
    // Restored opposite-bank timber wharf + diagonal pile cross-bracing.
    for(let j=-5;j<=5;j++){
      let x=j*19;
@@ -458,7 +404,7 @@ function siteDetails({d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,f
    const mPanes=new Batch();
    for(let j=0;j<4;j++){
      let x=-80+j*22,z=-26.8+j*1.5,hz=-14+j*1.5,hridge=11.35+19*.24;
-     for(let k=-2;k<=2;k++)hold(x+k*4.32,7.43,z,.17,7.86,.19,0xe9d8b8);
+     for(let k=-2;k<=2;k++)if(j!==1||k!==0)hold(x+k*4.32,7.43,z,.17,7.86,.19,0xe9d8b8);
      hold(x,9.83,z-.12,19.98,.19,1.03,0x4a544c);
      for(const s of [-1,1]){
        const gx=x+s*2.14;
@@ -466,6 +412,63 @@ function siteDetails({d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,f
      }
      bulb(lit,x,7.6,z-1.2,4.2,0xffc982,.85);
      bulb(lit,x,hridge+.45,hz-9.0,3.2,0xffd088,.55);
+   }
+   // False Creek. Set the upper floors back from the seawall and
+   // keep the glazing in the same daylight and night pass as the halls.
+   for(const [j,floors,brick] of [[-4,4,0xb49d82],[-1,3,0x85503d],[0,2,0xd4c3a5],[2,4,0xb36d4d],[5,3,0x727f74]]){
+     const x=j*19,z=-160.16-1.48*hash(j,9),tall=3.61;
+     const width=17.84,iron=0x364949;
+     hold(x,.98,z-10.5,width,2.13,21,0x64645d);
+     for(let f=0;f<floors;f++){
+       const y=1.87+tall*f,Z=z-.66*f-1.61*Math.max(0,f-1);
+       const tint=f===floors-1&&f>1?0x687b79:brick;
+       hold(x,y+1.805,Z-8.14,width,tall,16.28,tint);
+       hold(x,y+.089,Z-6.128,width+.28,.196,16.2,0xd4c8ae);
+       hold(x,y+tall,Z-7.93,width+.34,.22,16.95,0x485851);
+       for(let k=-3;k<=3;k++){
+         const a=x+2.419*k,b=1.082-(k%3===1?.152:0),lo=y+(f===0?.22:.61),hi=y+3.24;
+         mPanes.quad([a-b,lo,Z+.1],[a+b,lo,Z+.1],[a+b,hi,Z+.1],[a-b,hi,Z+.1],shade(0x28434c,.53+.84*hash(f+k,j+21)));
+         hold(a,lo+(hi-lo)*.5,Z+.16,.065,hi-lo,.115,iron);
+         hold(a,hi-.39,Z+.156,b*2,.079,.1,iron);
+         if(k%3===0)hold(a-1.183,y+1.77,Z+.15,.25,3.42,.52,shade(brick,.88));
+         if(f>0&&k%3!==1){
+           hold(a,y+.589,Z+1.375,2.412,.822,.085,0x667d7d);
+           hold(a,y+1.056,Z+1.374,2.44,.088,.19,0xbfc2b7);
+           for(const sign of [-1,1])hold(a+1.16*sign,y+.544,Z+1.355,.08,1.06,.1,iron);
+           if(hash(j+f,k)>.45){
+             hold(a,y+.31,Z+1.087,1.31,.595,.39,0xb59d79);
+             hold(a,y+.865,Z+1.087,1.48,.71,.49,0x446134)
+           }
+         }
+       }
+     }
+     const y=1.87+tall*floors;
+     hold(x-2.73,y+.683,z-10.2,5.38,1.37,3.87,0x737370);
+     for(let k=-3;k<=3;k++)hold(x-2.73+k*.714,y+.86,z-8.214,.473,.7,.18,0x434d4b);
+     for(const k of [-1,1]){
+       const a=x+k*4.26,col=j===-1?0x953f31:j===0?0x356461:0xb79a62;
+       solids.quad([a-4,4.98,z+.11],[a+4,4.98,z+.11],[a+4,4.56,z+2.41],[a-4,4.56,z+2.41],col);
+       hold(a,4.438,z+2.42,8,.253,.075,shade(col,.78));
+       for(const s of [-1,1]){
+         const X=a+3.76*s;
+         solids.rod([X,4.6,z+2.345],[X,5.328,z],.033,iron,.035,4);
+         hold(X,3.246,z+1.96,.103,2.594,.103,iron);
+         bulb(lit,a+s*2.38,4.393,z+1.91,3.42,0xffdfac,.88)
+       }
+     }
+   }
+   // Low tables and fabric parasols sit on the public side of the quay.
+   for(const j of [-4,-1,0,2,4])for(const k of [-1,1]){
+     const x=j*19+k*3.98,z=-157.238,y=1.775,c=j===-1||j===4?0xad4f35:0xddd0aa;
+     capsule(solids,x,y,z,.055,2.963,steel,6);
+     capsule(solids,x,y+.724,z,.716,.119,0xb58a5a,9);
+     const edge=a=>[x+1.694*cos(a*PI/4),y+2.349,z+1.694*sin(a*PI/4)];
+     for(let i=0;i<8;i++)solids.tri([x,y+2.959,z],edge(i),edge(i+1),c,shade(c,.91),shade(c,.82));
+     for(const s of [-1,1]){
+       hold(x+s*.99,y+.456,z,.479,.076,.452,0x895e40);
+       hold(x+s*.99,y+.228,z,.216,.456,.228,0x354642);
+       hold(x+s*1.208,y+.622,z,.092,.493,.48,0x634631)
+     }
    }
    windows(mPanes,decor);
    const bl=new Batch();

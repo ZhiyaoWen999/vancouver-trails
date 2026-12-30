@@ -13,7 +13,7 @@ export function villageGuide({$,all,icon,tr,st,view,show,tell,refresh,stop,leave
  function closeTour(){
    if(view()?.area?.shop?.drawer)view().area.shop.drawer.open=false;
    if(returnView){Object.assign(st,returnView);returnView=null}
-   focus=null;display=-1;previous='';st.dogView=false;st.dogAngle=0;
+   focus=null;display=-1;previous='';st.shopEntry=false;st.dogView=false;st.dogAngle=0;
    $('#game').classList.remove('visitable')
  }
  function moveTo(s,n=-1){
@@ -30,7 +30,7 @@ export function villageGuide({$,all,icon,tr,st,view,show,tell,refresh,stop,leave
    const table=['pencils','tape','tools','stamps','stationery'].includes(s.id);
    const fit=table?.092+.995*aspect:.57+.516*aspect;
    st.zoom=s.zoom?Math.max(1,s.zoom*Math.min(1,fit)):1;
-   display=n;focus=s;st.dogView=s.id==='dog';
+   display=n;focus=s;st.shopEntry=s===g.door;st.dogView=s.id==='dog';
    if(st.dogView){
      st.dogAngle=g.dogAngles.indexOf(s);
      st.pitch=.041;st.zoom=s.zoom;
@@ -76,6 +76,11 @@ export function villageGuide({$,all,icon,tr,st,view,show,tell,refresh,stop,leave
    const a=village().dogAngles;
    moveTo(a[(st.dogAngle+1)%a.length])
  }
+ const atPots=()=>focus?.id==='pots'||focus?.id==='infusers';
+ function teaware(){
+   const g=village(),i=g.exhibits.findIndex(s=>s.id==='pots');
+   moveTo(focus?.id==='pots'?g.infusers:g.exhibits[i],i)
+ }
  function cycle(){
    if(!indoor())return;
    const g=village(),n=(display+1)%(g.exhibits.length+1);
@@ -111,19 +116,21 @@ export function villageGuide({$,all,icon,tr,st,view,show,tell,refresh,stop,leave
    enter.hidden=!inside&&!near;next.hidden=write.hidden=meet.hidden=!inside;map.hidden=false;
    $('#experience').hidden=inside;
    label(map,tr('商铺','Shops'),'G');
+   label($('#shopPlan'),tr('店内布局','Shop layout'),'L');
    label(enter,inside?tr('出店','Exit shop'):tr('进文具店','Enter Nikaido'),'E');
    label(next,tr('看陈列','Next display'),'Q');
    label(meet,st.dogView?tr('打招呼','Say hello'):tr('看 Billy','Meet Billy'),'H');
    if(st.dogView)label(write,tr('角度 ','View ')+(st.dogAngle+1)+'/'+g.dogAngles.length,'N');
+   else if(atPots())label(write,focus.id==='pots'?tr('看壶架','View shelf'):tr('看茶桌','View table'),'N');
    else if(cabinet)label(write,drawer.open?tr('关抽屉','Close drawer'):tr('拉抽屉','Tea drawer'),'T');
    else if(stamping)label(write,tr('试盖章','Try stamps'),'J');
    else label(write,tr('试写','Try ink'),'I');
-   write.querySelector('i').innerHTML=icon(st.dogView?'photo':cabinet?'drawer':stamping?'stamp':'nib');
-   write.setAttribute('aria-keyshortcuts',st.dogView?'N':cabinet?'T':stamping?'J':'I');
+   write.querySelector('i').innerHTML=icon(st.dogView||atPots()?'photo':cabinet?'drawer':stamping?'stamp':'nib');
+   write.setAttribute('aria-keyshortcuts',st.dogView||atPots()?'N':cabinet?'T':stamping?'J':'I');
    $('#method').textContent=inside?tr('店铺参观','Shop visit'):view().area.d.src;
    $('#sceneTitle').textContent=inside?'Nikaido':focus?name(focus):tr('渔人码头','Steveston');
    $('#area').textContent=inside?'Steveston':tr('列治文','Richmond');
-   $('#part').textContent=inside?(focus&&(display>=0||st.dogView)?name(focus):tr('文具与茶','Stationery & tea')):
+   $('#part').textContent=inside?(focus&&(display>=0||st.dogView||focus.id==='glass')?name(focus):tr('文具与茶','Stationery & tea')):
      focus?focus.address:tr('商店街与渔市','Village & fish market');
    if(!inside&&!near)$('#game').classList.remove('visitable')
  }
@@ -188,6 +195,52 @@ export function villageGuide({$,all,icon,tr,st,view,show,tell,refresh,stop,leave
       <circle cx="${x}" cy="${z}" r="3.62" fill="#176aa6" stroke="white" stroke-width="1.53"/></g>
    </svg>`
  }
+ function visitCase(id){
+   const g=village();
+   if(!g||!indoor())return;
+   if(id==='inside')return moveTo(g.door);
+   if(id==='glass')return moveTo(g.displayCase);
+   if(id==='dog'){moveTo(g.dog);return}
+   const i=g.exhibits.findIndex(o=>o.id===id);
+   if(i>=0)moveTo(g.exhibits[i],i)
+ }
+ function floorPlan(){
+   if(!indoor())return;
+   const g=village(),[x,,z]=pos();
+   const [px,pz]=g.tea.local(x,z);
+   const items=[
+    ...['checkout','pens','vitrines','cards','tools','tea','ceramics'].map(key=>[g.sectionFor[key],g.fittings[key]]),
+    ['archive',{x:-2.16,z:-11.955,w:3.07,d:.55}]
+   ];
+   const coord=(x,z)=>'left:'+((x+4)*12.5)+'%;top:'+((z+12.56)*100/12.56)+'%';
+   const names=items.map(([id])=>name(id==='glass'?g.displayCase:g.exhibits.find(s=>s.id===id)));
+   finishShopPanel();panel.classList.add('planPanel');
+   show(`<h2>Nikaido</h2>
+    <div class="shopLayout">
+     <div class="floorBoard">
+      <div class="drawnRoom">
+       <div class="leftWall"></div><div class="rightWall"></div>
+       ${items.map(([id,a],i)=>'<button aria-label="'+names[i]+'" data-section="'+id+'" style="'+coord(a.x,a.z)+';width:'+a.w*12.5+'%;height:'+a.d*100/12.56+'%"><b>'+(i+1)+'</b></button>').join('')}
+       <i style="${coord(px,pz)}"></i><div class="opening"></div>
+      </div>
+      <strong>↑  ${tr('入口','Entrance')}</strong>
+     </div>
+     <div class="aisleList">
+       ${items.map(([id],i)=>'<button data-aisle="'+id+'"><em>'+(i+1)+'</em>'+names[i]+'</button>').join('')}
+       <button data-aisle="dog"><i>${icon('paw')}</i>Billy</button>
+       <button data-aisle="inside"><i>${icon('door')}</i>${tr('回到入口','Back to entrance')}</button>
+     </div>
+    </div><small>${tr('进门左侧是收银台和钢笔。蓝点标示你的位置。店内布局按实拍推测。','Checkout and pens are on the left as you enter. The blue dot marks your position. Layout estimated from photos.')}</small>`);
+   const buttons=all('[data-aisle],[data-section]');
+   for(const b of buttons){
+     const id=b.dataset.aisle||b.dataset.section;
+     b.onclick=()=>visitCase(id);
+     b.onfocus=b.onmouseenter=()=>{
+       for(const el of buttons)el.classList.toggle('hot',(el.dataset.aisle||el.dataset.section)===id)
+     }
+   }
+ }
+ $('#shopPlan').onclick=floorPlan;
  function directory(){
    if(!mode())return;
    const g=village();
@@ -337,7 +390,7 @@ export function villageGuide({$,all,icon,tr,st,view,show,tell,refresh,stop,leave
  function finishShopPanel(){
    if(pen){pen.dispose();pen=null}
    if(writing){writing.commit();writing=null}
-   panel.classList.remove('villagePanel','scriptPanel')
+   panel.classList.remove('villagePanel','scriptPanel','planPanel')
  }
  panel.addEventListener('close',()=>{if(!panel.open)finishShopPanel()});
  function action(e){
@@ -347,9 +400,11 @@ export function villageGuide({$,all,icon,tr,st,view,show,tell,refresh,stop,leave
    // Only the contextual street button depends on the distance to the door.
    if(e.code==='KeyE'||(!e.code||e.code==='Unidentified')&&/^[eE]$/.test(e.key)){toggle();return true}
    if(indoor()){
+     if(e.code==='KeyL'){floorPlan();return true}
      if(e.code==='KeyQ'){cycle();return true}
      if(e.code==='KeyH'){greet();return true}
      if(st.dogView&&e.code==='KeyN'){angle();return true}
+     if(atPots()&&e.code==='KeyN'){teaware();return true}
      if(e.code==='KeyI'){testInk();return true}
      if(e.code==='KeyJ'){testInk(false,1);return true}
      if(e.code==='KeyT'){samples();return true}
@@ -365,8 +420,9 @@ export function villageGuide({$,all,icon,tr,st,view,show,tell,refresh,stop,leave
  function select(t){
    if(t==='door')toggle();else if(t==='dog')greet();else if(t==='pen')testInk(true);
    else if(t==='paper')testInk();else if(t==='drawer')samples();
-   else if(t.startsWith('stamp-'))testInk(false,Number(t.slice(6)))
+   else if(t.startsWith('stamp-'))testInk(false,Number(t.slice(6)));
+   else if(t.startsWith('case-'))visitCase(t.slice(5))
  }
- meet.onclick=greet;enter.onclick=toggle;next.onclick=cycle;map.onclick=directory;write.onclick=()=>st.dogView?angle():atCabinet()?samples():testInk(false,focus?.id==='stamps'?1:-1);
+ meet.onclick=greet;enter.onclick=toggle;next.onclick=cycle;map.onclick=directory;write.onclick=()=>st.dogView?angle():atPots()?teaware():atCabinet()?samples():testInk(false,focus?.id==='stamps'?1:-1);
  return {sync,indoor,closeTour,height,target,select,action,toggle,credit}
 }

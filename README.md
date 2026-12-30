@@ -11,7 +11,7 @@ Explore 20 places in and around Vancouver, British Columbia. Walk under the thea
 
 [![All 20 locations, from Lions Gate Bridge to Downtown Vancouver](Vancouver-Trails.jpg)](#all-20-places)
 
-[All 20 places](#all-20-places) · [Downtown](#downtown-vancouver) · [Inside Nikaido](#inside-nikaido) · [Golden Ears canoe](#paddling-at-golden-ears) · [Controls](#controls) · [Build from source](#build-from-source) · [Terrain and credits](#terrain-and-credits)
+[All 20 places](#all-20-places) · [Downtown](#downtown-vancouver) · [Inside Nikaido](#inside-nikaido) · [Wildlife journal](#wildlife-journal) · [Golden Ears canoe](#paddling-at-golden-ears) · [Controls](#controls) · [Build from source](#build-from-source) · [Terrain and credits](#terrain-and-credits)
 
 ## Getting Started
 
@@ -38,17 +38,18 @@ Choose **20 · Downtown Vancouver** in **Places**. The 410 m walk starts near Va
 
 ### Inside Nikaido
 
-<img src="docs/nikaido.jpg" alt="Nikaido’s glass door below the gold shop sign on Moncton Street" width="32%"> <img src="docs/notebook.jpg" alt="The writing desk with a handwritten note and four stamps" width="32%"> <img src="docs/billy.jpg" alt="Billy walking over from the mat by the door" width="32%">
+<img src="docs/nikaido.jpg" alt="Nikaido’s glass door below the gold shop sign on Moncton Street" width="24%"> <img src="docs/nikaido-aisle.jpg" alt="The checkout and pen counter on the left as you enter from Moncton Street" width="24%"> <img src="docs/notebook.jpg" alt="The writing desk with a handwritten note and four stamps" width="24%"> <img src="docs/billy.jpg" alt="Billy walking over from the mat by the door" width="24%">
 
 **Finding the entrance.** In [Steveston Fisherman’s Wharf](https://zhiyaowen999.github.io/vancouver-trails/#steveston), look for the gold **NIKAIDO** sign at 150–3580 Moncton Street. Tap the glass door or the yellow **Enter Nikaido** button. If you are down by the boats, open **Shops** (<kbd>G</kbd>). The green **Enter Nikaido** button takes you inside. Map pin **1** takes you to the sidewalk outside.
 
-Walk between the displays with the touch arrows or **W A S D**. On smaller screens, the paw, pen nib and door icons stand for **Meet Billy**, **Try ink** and **Exit shop**.
+As you come in from Moncton Street, the checkout and fountain pens are on your left. Look right for the tall glass cases, cards and journals. The drawing supplies and loose tea are farther down the aisle. Open **Shop layout** with **L** and choose a numbered display, or walk between the counters with the touch arrows or **W A S D**. On smaller screens, the paw, pen nib and door icons stand for **Meet Billy**, **Try ink** and **Exit shop**.
 
 | In the shop | What to do |
 | --- | --- |
 | Meet Billy | Tap the paw or press **H**. Tap Billy or press **H** again to watch him walk over and sniff. |
 | Take a portrait | In Billy’s view, use **View** or **N** to switch among three angles. Pinch or scroll to zoom. The camera button or **P** saves a PNG without the controls. Resolution depends on your device. |
 | Browse 12 displays | **Next display** or **Q** takes you past the pen trays, journals, pencils, washi tape, stamps, tea and more. |
+| Browse the teaware | Choose **Teapots & cups** on the layout. **N** switches between the tea table and the infuser shelf. |
 | Inspect a pen | Select a pen in the tray or choose **Inspect pen** on the writing page. Drag or use the arrow keys to rotate it. Choose **Nib close-up** to see the tip and feed. |
 | Write and stamp | Tap the open notebook or press **I** to write in five ink colours. Choose a stamp from the **Pen** menu or press **J** in the shop. Stamp a paw print, maple leaf, mountain or fishing boat. |
 | Keep your page | **View on desk** puts your writing in the 3D notebook. Use **Save PNG** for a 1656 × 1176 copy before you leave Steveston. |
@@ -56,6 +57,25 @@ Walk between the displays with the touch arrows or **W A S D**. On smaller scree
 | Leave | Choose **Exit shop**, press **E** or **Esc**, or walk through the door. |
 
 **Back on the waterfront.** Open **Shops** to find Timothy’s gelato at pin **7**, the fishing boats at **8** and Pajo’s Fish & Chips at **9**. Look between the boats for seals. In spring the vendors put spot prawns on ice. Choose **Free walk** on the sales float to explore another 50 m of dock.
+
+### Wildlife journal
+
+<img src="docs/camp-deer.jpg" alt="Black-tailed deer at the edge of the North Beach campsite" width="32%"> <img src="docs/camp-heron.jpg" alt="A great blue heron fishing in Howe Sound" width="32%"> <img src="docs/camp-marmot.jpg" alt="A hoary marmot standing on a boulder at Wedgemount Lake" width="32%">
+
+Choose **Wildlife** or press **G** on the trail or at camp. Use the paw marker to investigate movement nearby. Wait quietly for the frame to turn green. A gold star marks a behaviour worth catching.
+
+| Place | First sighting | Next sighting |
+| --- | --- | --- |
+| [Golden Ears](https://zhiyaowen999.github.io/vancouver-trails/#golden-wildlife) | Black-tailed deer grazing | Steller’s jay calling |
+| [Porteau Cove](https://zhiyaowen999.github.io/vancouver-trails/#porteau-wildlife) | Raccoon foraging | Great blue heron fishing |
+| [Wedgemount Lake](https://zhiyaowen999.github.io/vancouver-trails/#wedge-wildlife) | Hoary marmot standing guard | American pika gathering stems |
+
+- Move with **W S** and change angles with **A D**. Crouch with **Z** and recenter with **R**. Step back and wait if an animal retreats. Tap it or press **E** to see it react to a sound.
+- **P** adds a binocular photo to your journal. **Shift + P** saves a full-size picture. **B** lowers the binoculars for a wide photo. **Q** moves to the next animal.
+- Open **Journal** with **J**. Select any species to visit its habitat, download individual photos or use **Save field card** for a printable collection. One picture per species stays in this browser. A starred picture is replaced only by another starred picture. If browser storage is unavailable, the journal lasts for the current session.
+- **Esc** returns to the walk or the same camping step. An observation started after dark briefly uses daylight and restores your clock when you return.
+
+The animals and viewing distances are simulated. In a real park, stay on the trail, give wildlife space and never feed it.
 
 ### Paddling at Golden Ears
 
@@ -83,18 +103,18 @@ Each link opens the corresponding stop in the game. The numbers match the **Plac
 | [05 · Cypress Mountain](https://zhiyaowen999.github.io/vancouver-trails/#cypress) | See the city lights from Barrett’s View. |
 | [06 · Lighthouse Park](https://zhiyaowen999.github.io/vancouver-trails/#light) | Watch the beacon at Point Atkinson. |
 | [07 · English Bay](https://zhiyaowen999.github.io/vancouver-trails/#bay) | Set the time to **Night** for fireworks over the water. |
-| [08 · Granville Island](https://zhiyaowen999.github.io/vancouver-trails/#market) | Catch the ferry at the Public Market docks. |
+| [08 · Granville Island](https://zhiyaowen999.github.io/vancouver-trails/#market) | Look for the red Public Market sign and catch a ferry across False Creek. |
 | [09 · Joffre Lakes](https://zhiyaowen999.github.io/vancouver-trails/#joffre) | Walk out on the boardwalk at Lower Lake. |
 | [10 · Garibaldi Lake](https://zhiyaowen999.github.io/vancouver-trails/#lake) | Stargaze near the Battleship Islands. |
 | [11 · Panorama Ridge](https://zhiyaowen999.github.io/vancouver-trails/#panorama) | Look across Garibaldi Lake from the ridge. |
-| [12 · Porteau Cove](https://zhiyaowen999.github.io/vancouver-trails/#porteau) | Camp beside Howe Sound at sunset. |
+| [12 · Porteau Cove](https://zhiyaowen999.github.io/vancouver-trails/#porteau) | Walk onto the transfer bridge, camp beside Howe Sound and watch a heron fish in the shallows. |
 | [13 · Brandywine Falls](https://zhiyaowen999.github.io/vancouver-trails/#brandywine) | Watch the waterfall plunge into the basalt gorge. |
 | [14 · Stawamus Chief](https://zhiyaowen999.github.io/vancouver-trails/#chief) | Look over Howe Sound from First Peak. |
-| [15 · Wedgemount Lake](https://zhiyaowen999.github.io/vancouver-trails/#wedge) | Visit the A-frame hut and alpine camp. |
+| [15 · Wedgemount Lake](https://zhiyaowen999.github.io/vancouver-trails/#wedge) | Visit the A-frame hut and watch for a marmot and a pika near the alpine camp. |
 | [16 · Train Wreck](https://zhiyaowen999.github.io/vancouver-trails/#wreck) | Explore the painted boxcars near the Cheakamus River. |
 | [17 · Steveston Fisherman’s Wharf](https://zhiyaowen999.github.io/vancouver-trails/#steveston) | [Enter Nikaido](https://zhiyaowen999.github.io/vancouver-trails/#nikaido), then walk down to the fishing boats. |
 | [18 · White Rock Pier](https://zhiyaowen999.github.io/vancouver-trails/#whiterock) | Choose **Lift crab trap** to see a Dungeness crab up close. |
-| [19 · Golden Ears](https://zhiyaowen999.github.io/vancouver-trails/#golden) | Camp at North Beach and paddle Alouette Lake at dawn. |
+| [19 · Golden Ears](https://zhiyaowen999.github.io/vancouver-trails/#golden) | Spot a deer and a Steller’s jay at North Beach, then paddle Alouette Lake at dawn. |
 | [20 · Downtown Vancouver](https://zhiyaowen999.github.io/vancouver-trails/#downtown) | Walk Granville Street, take the trolley and see the neon reflected in the rain. |
 
 ## Controls
@@ -104,13 +124,14 @@ Each link opens the corresponding stop in the game. The numbers match the **Plac
 | Choose a place | **Places** or **M** |
 | Look around and zoom | Drag to turn, pinch or scroll to zoom, double-click to centre |
 | Walk or pause | Play button or **Space**. Change pace with the speed selector |
+| Change walking camera | **Third person** or **X** on any of the 20 walks. Drag to orbit the hiker. Shops, rides and close-up activities use their own cameras. |
 | Leave the guided route | **Free walk** or **F**, then **W A S D** or the touch arrows |
 | Explore Downtown | **City guide** or **G** to choose a stop or ride. **Esc** to leave the trolley |
 | Ride a Mobi bike | **Ride Mobi** or **B** at Lions Gate Bridge, English Bay or Granville Island |
 | See the elevation model | **Terrain** or **4**. Return with **Walk** or **2** |
 | Change time, season or weather | Select the sun button. Try rain for reflections on wet streets |
 | Adjust sound | Select the speaker or press **V**, then drag the volume slider |
-| Save a picture | Camera button or **P** |
+| Save a picture | Camera button or **P**. The game renders a fresh frame with a 2560 px long edge when the device allows, then restores the original viewport. |
 | Return to the start | Reset button or **R** |
 
 ### Play offline
@@ -129,7 +150,7 @@ node check-experiences.cjs
 The first bundles the game. The second checks the shop layout, doorways, Billy’s movement, pier access, canoe controls, Downtown street grades and trolley timing. The source modules, compressed elevations, maps and vendored Three.js files are in [dist](dist).
 
 - Run `python validate.py` with NumPy and Pillow to check terrain data.
-- With Playwright and Chromium installed, run `node verify.cjs` to test the interface. Set `TRAIL_SMOKE=1` to exercise all locations on demand, including Nikaido, the Downtown guide and the trolley. Use `TRAIL_CHROME` to select an existing Chromium executable.
+- With Playwright and Chromium installed, run `node verify.cjs` to test the interface. Set `TRAIL_SMOKE=1` to exercise all locations on demand, including both walking cameras, the wildlife journal, Nikaido, the Downtown guide and the trolley. Use `TRAIL_CHROME` to select an existing Chromium executable.
 - With Playwright, Sharp and FFmpeg installed, run `node film-all.cjs <work-directory>` for the full tour. Add `--downtown` to render just the final 15 seconds into the work directory. Downtown starts at **1:36** in the full tour.
 - See the [Chinese technical notes](NOTES.zh-CN.md) for the build process and data sources.
 
@@ -174,13 +195,19 @@ The route descends about 38 m through the forest near the Gold Creek delta. [BC 
 
 The skyline uses approximate building envelopes extracted from LidarBC ground and surface surveys. Rooflines, windows, balconies, traffic lights and waterfront reflections are modelled. Deep Cove uses terrain and canopy samples around Indian Arm. Photos of [Quarry Rock](https://www.vancouvertrails.com/images/photos/quarry-rock-5.jpg) and the [Wedgemount hut](https://www.vancouvertrails.com/images/photos/wedgemount-lake-6.jpg) informed the models. The Joffre lake boardwalk is a scenic reconstruction.
 
+The [Grouse Mountain Skyride](https://www.grousemountain.com/skyride) informed the cabin silhouette, hanger and windows. The [Whistler Train Wreck](https://www.vancouvertrails.com/trails/whistler-train-wreck/) cars carry two original bird murals. The Squamish waterfront below [the Chief](https://www.vancouvertrails.com/trails/stawamus-chief/) uses the existing satellite colour map as a guide for the yards, wharves and loading cranes. Those structures are illustrative. The route elevations still come from the same source grids.
+
+[Brandywine Falls](https://www.vancouvertrails.com/trails/brandywine-falls/), [Joffre Lakes](https://www.vancouvertrails.com/trails/joffre-lakes/), [Garibaldi Lake](https://www.vancouvertrails.com/trails/garibaldi-lake/) and [Panorama Ridge](https://www.vancouvertrails.com/trails/panorama-ridge/) informed the cascades, shorelines and alpine ground cover. At [English Bay Beach](https://en.wikipedia.org/wiki/English_Bay_Beach), watch the sky and the seated crowds as each shell bursts.
+
+The steel gantry, landing and driftwood at [Porteau Cove](https://bcparks.ca/porteau-cove-park/) follow the park photographs. The [Granville Island Public Market](https://granvilleisland.com/) inspired the red lettering and glazed gable. The opposite seawall has an illustrative mix of terraces, shops and industrial buildings.
+
 ### Steveston reference notes
 
 The 225 m walk starts on Moncton Street, turns onto Second Avenue, crosses Bayview Street and descends to the sales float. The 625 × 625 m crop uses the 17 February 2024 LidarBC DEM tiles 092G015 1_1_3 and 1_3_1. The original central 401 × 401 samples are unchanged. Walkable grades, decks, doorways and boat berths are modelled separately.
 
 The [village data](dist/steveston-map.js) contains 18 shop locations, 93 building outlines and nearby street and pier lines. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). To regenerate, save the [OSM extract](https://api.openstreetmap.org/api/0.6/map?bbox=-123.1902,49.1213,-123.1807,49.1273) and run `python bake_steveston.py steveston.osm`. OSM is updated over time. Viewpoints face each business from the walking area.
 
-Nikaido occupies unit 150 at 3580 Moncton Street. The [storefront](https://nikaidotea.com/pages/contact), [interior and display photos](https://nikaidotea.com/pages/about-us) and [stationery selection](https://nikaidotea.com/pages/pen-stationery-brands) informed the reconstruction. The floor plan, fixtures, sample pen, product designs and stock are an interpretation. The other businesses have exterior or counter views.
+Nikaido occupies unit 150 at 3580 Moncton Street. The [storefront](https://nikaidotea.com/pages/contact), [interior and display photos](https://nikaidotea.com/pages/about-us) and [stationery selection](https://nikaidotea.com/pages/pen-stationery-brands) informed the reconstruction. [Glenn’s Pens](https://www.glennspens.com/storesofnote/nikaido-steveston.html) describes the counter by the door. [Visitor photos on Wanderlog](https://wanderlog.com/place/details/1511786/nikaido) show the entrance from inside, the glass cases, cards, notebooks and ceramic infusers. [Pentel Canada’s visit](https://pentel.ca/news/3680) shows the black tea tins and wooden drawers. The aisle dimensions and the positions of the tea and ceramics toward the rear are estimates. Fixtures, products and stock are artistic interpretations. The other businesses have exterior or counter views.
 
 The dog is an animated 3D model. Nikaido’s [window photo](https://nikaidotea.com/cdn/shop/files/billy.jpg?v=1666564739) and [photo of Billy on the mat](https://www.instagram.com/p/B_iIru4hNXM/) guided his profile, colouring, collar and the entrance mat. The [Vancouver Pen Club](https://www.vancouverpenclub.com/2020/08/newest-acquisitions-virtual-show-tell.html) linked to the second photo. The portrait and movements are interpretations. The game contains no copies of those photographs.
 
@@ -192,7 +219,11 @@ Three vessels sell sockeye salmon, shrimp and octopus from their sterns. Spring 
 
 ### White Rock Pier
 
-The last 168 m of the walk use a 1 m LidarBC DEM and surface model from 24 November 2023. The deck profile follows samples of the pier surface. Fixtures, people and the far shore are modelled approximations. The [Explore White Rock pier photo](https://explorewhiterock.com/see-and-do/white-rock-pier/) informed the lamp posts and landing. Choose **Lift crab trap** for a simulated Dungeness crab inspection and return. The simulation makes no claim about current fishing access or regulations.
+The last 168 m of the walk use a 1 m LidarBC DEM and surface model from 24 November 2023. The deck profile follows samples of the pier surface. Fixtures, people and the far shore are modelled approximations. The [Explore White Rock pier photo](https://explorewhiterock.com/see-and-do/white-rock-pier/) informed the lamp posts and landing. [Views along the pier](https://en.wikipedia.org/wiki/White_Rock_Pier) guided the iron arches and scrollwork. Choose **Lift crab trap** for a simulated Dungeness crab inspection and return. The simulation makes no claim about current fishing access or regulations.
+
+### Campsite wildlife
+
+The six animals are original articulated models. Photographs of [black-tailed deer](https://en.wikipedia.org/wiki/Black-tailed_deer), [Steller’s jays](https://en.wikipedia.org/wiki/Steller%27s_jay), [raccoons](https://en.wikipedia.org/wiki/Raccoon), [great blue herons](https://en.wikipedia.org/wiki/Great_blue_heron), [hoary marmots](https://en.wikipedia.org/wiki/Hoary_marmot) and [American pikas](https://en.wikipedia.org/wiki/American_pika) informed their shapes and markings. The hiker shares the waterfront characters’ skeleton and face assets. Photographs from the reference pages are not embedded in the game.
 
 ### Waterfront characters and wildlife
 

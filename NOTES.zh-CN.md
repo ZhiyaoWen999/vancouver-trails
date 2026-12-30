@@ -34,6 +34,10 @@
 
 在第 17 景的「漫步」模式下，按 **E** 就能进店，即使在渔船码头也可以。手机上点「商铺」后，选深绿色的「进 Nikaido 逛逛」。地图上的 **1** 会带你到店门外。进店后点爪印按钮或按 **H** 找到 Billy。在线版的地址会随进出店改变，可以直接分享店内链接。
 
+<img src="docs/nikaido-aisle.jpg" width="64%" alt="从街门进来，左手是收银台和钢笔柜，前面是试写桌">
+
+从 Moncton Street 进门，左手是收银台、钢笔柜和试写桌。右手是玻璃柜、挂笔立柱和卡片架。点右上角的 **Shop layout**（店内布局）或按 **L**，可以看蓝点确认自己站在哪里。选择平面图上的编号或右侧店内区域，就能走到对应的陈列前。选 **7** 后按 **N**，可在茶桌和靠墙的滤茶壶架之间切换。
+
 路线从 Moncton Street 上的 Nikaido 出发，沿 Second Avenue 走到 Bayview Street，再下坡道到渔船市集。Pajo’s 位于 Third Avenue 附近，有独立的水上平台。按 G 打开「商铺」地图，点击编号或列表可直接到店前。渔市外的浮桥可以自由步行约 50 米，这段不计入 225 米的主线路。
 
 - 在 Nikaido 门前还可以点玻璃门或黄色的「进文具店」按钮。也可以按 F 进入自由走，按住 W 穿过门口。入店后用 W A S D 或触屏方向键走动，拖动环视。按 Q 可以轮流看 12 处陈列，包括钢笔、试写本、贺卡与手账、绘画与手作、彩铅、和纸胶带、裁切工具、橡皮章、茶叶、茶具、柜台和抽屉柜。
@@ -42,8 +46,28 @@
 - 进店按 H 找到棕色腊肠犬 Billy，再按 H 或点它，就能看它起身、走近、嗅闻，再绕回地垫。按 N 在门边、站姿和近照之间切换。滚轮或双指缩放，按 P 或点相机按钮保存无界面的 PNG。分辨率依设备而定。
 - Billy 的轮廓、毛色、项圈和地垫参考店方的[门边照](https://nikaidotea.com/cdn/shop/files/billy.jpg?v=1666564739)和[地垫上的站姿](https://www.instagram.com/p/B_iIru4hNXM/)。后者也由[温哥华钢笔俱乐部](https://www.vancouverpenclub.com/2020/08/newest-acquisitions-virtual-show-tell.html)提及。正面细节和动作是根据参考资料制作的三维模拟。游戏中没有嵌入这些照片。
 - 在店后方点击 Sencha 茶样抽屉或按 T 拉开和关上。可从门口走回街上，也可以按 E 或 Esc 出店。
-- [Nikaido 门面](https://nikaidotea.com/pages/contact)、[店内照片](https://nikaidotea.com/pages/about-us)及[文具品类](https://nikaidotea.com/pages/pen-stationery-brands)用于参考。室内布局、陈列和商品款式为推测建模。其余店铺提供外观或柜台视角。
+- [Glenn’s Pens 的到店记录](https://www.glennspens.com/storesofnote/nikaido-steveston.html)提到柜台靠近店门，钢笔集中在收银机旁。[Wanderlog 的顾客照片](https://wanderlog.com/place/details/1511786/nikaido)中有一张从店内回望街门，柜台在画面右边，玻璃柜在左边。进门时左右相反。
+- 门面和商品细节参考 [Nikaido 门面](https://nikaidotea.com/pages/contact)、[店内照片](https://nikaidotea.com/pages/about-us)、[文具品类](https://nikaidotea.com/pages/pen-stationery-brands)及 [Pentel Canada 的探店照片](https://pentel.ca/news/3680)。照片能看清黑色茶罐、木制抽屉和茶具，但没有拍全店铺后半段。散茶摆在左后方、茶具摆在右后方、抽屉柜靠后墙，这些位置及过道宽度均为估计。其余店铺提供外观或柜台视角。
 - 商铺位置、建筑轮廓和街道参考 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。[内置地图数据](dist/steveston-map.js)按 ODbL 1.0 提供。用 `python bake_steveston.py steveston.osm` 可从脚本所列范围的 OSM 数据重新生成。地形扩至 625 × 625 个 1 米采样点，原有居中 401 × 401 个高程样本不变。街面、坡道与店内地板单独建模。
+
+## 营地动物和观察图鉴
+
+<img src="docs/camp-deer.jpg" width="32%" alt="金耳省立公园的黑尾鹿"> <img src="docs/camp-heron.jpg" width="32%" alt="波尔图湾浅水处的大蓝鹭"> <img src="docs/camp-marmot.jpg" width="32%" alt="楔山湖岩石上的灰白旱獭">
+
+在以下三景的步道或露营过程中按 **G**，或点 **Wildlife**（观察动物）。从小径上也可以点爪印找动物。
+
+| 营地 | 第一个观察点 | 按 Q 换到第二个观察点 |
+| --- | --- | --- |
+| 12 · 波尔图湾 | 浣熊在漂木旁翻找食物 | 大蓝鹭俯身捕鱼 |
+| 15 · 楔山湖 | 灰白旱獭站立放哨 | 美洲鼠兔衔草 |
+| 19 · 金耳省立公园 | 黑尾鹿低头吃草 | 暗冠蓝鸦鸣叫 |
+
+- 用 **W / S** 调整距离，**A / D** 换角度，**Z** 蹲下，**R** 回正镜头。靠得太近会惊动动物，后退一点再等它放松。
+- 取景框变绿后按 **P** 拍照并记入图鉴。出现星号时可以记录特殊动作。按 **B** 切换望远镜和宽景，**Shift + P** 下载当前照片。
+- 观察时按 **J** 打开图鉴，选择物种可前往对应营地。点 **Save field card**（保存图鉴）可导出 2160 × 1548 的图片。每个物种保留一张照片，优先保留星标动作。记录保存在当前浏览器，本地存储不可用时仅保留到本次结束。
+- 按 **Esc** 返回原来的步道或露营步骤。夜间开始观察会暂时调亮环境，退出后恢复原来的时间。
+
+游戏里的距离和动物反应经过模拟。实际探访请留在步道上，远距离观察，不投喂、不惊扰动物。
 
 ## 金耳省立公园划船
 
@@ -95,6 +119,7 @@ dist/habitat.js 生成近景植物与远景树丛，dist/surfaces.js 在切换�
 
 ## 操作
 
+- 在 20 景的漫步模式按 **X** 切换第一、第三人称。拖动可环绕人物查看。进店、划船、骑车或参加特写活动时，游戏会暂时切到对应的视角。
 - 空格播放或暂停，W、S 前后移动，A、D 侧移。右下角调整 1、2、5、10、30 倍行走速度。1 倍按平面距离每秒 1.4 米计算。
 - F 切换自由移动。拖动转向，滚轮或双指缩放，双击回正。触屏可使用画面中的方向键。按 R 回起点，P 保存照片。
 - 各地的黄色按钮打开自动演示。可在观看时拖动环视。再次点击返回原里程。太阳图标调整时刻、季节、降水和独立时钟流速。
@@ -155,7 +180,7 @@ LidarBC 地面模型网格 1 米，按 1 厘米步长存储高程。Copernicus G
 
 ### 画面与声音复核
 
-- 在项目根目录生成 `index.html` 后，运行 `node verify.cjs` 测试交互。设置 `TRAIL_CHROME` 可指定 Chromium 路径。设置 `TRAIL_SMOKE=1` 可按需绘制每一景的漫步和地形画面，检查露营流程、地图和中英文切换。在使用 Mesa 软件渲染的 Linux 环境可另设 `TRAIL_SOFTWARE=1`。
+- 在项目根目录生成 `index.html` 后，运行 `node verify.cjs` 测试交互。设置 `TRAIL_CHROME` 可指定 Chromium 路径。设置 `TRAIL_SMOKE=1` 可按需绘制 20 景的两种漫步视角和地形画面，检查文具店布局、六种动物的星标照片、图鉴保存与恢复、露营流程、地图和中英文切换。使用 Mesa 软件渲染的 Linux 环境可另设 `TRAIL_SOFTWARE=1`。
 - `node check-field.cjs` 用 48 kHz 立体声离线音频上下文测试 20 景、雨雪、静音和动作触发。导出的试听文件为 16 kHz 单声道 16 位 PCM。
 - `node make-thumbs.cjs frames` 读取目录内按路线编号排列的 `01.jpg` 至 `20.jpg`，需要 sharp。更新缩略图后再次执行 `node build.cjs index.html`。
 - `node film-all.cjs <工作目录>` 用 Playwright 逐帧渲染，调用 sharp 与 FFmpeg 生成含 20 个章节的 111 秒视频。市中心章节从 1 分 36 秒开始。在命令末尾加 `--downtown`，可在工作目录单独生成 15 秒的 `Downtown.mp4`。需要可用的中英文字体和 libx264。原有十景及十六景视频脚本保留作历史参考。

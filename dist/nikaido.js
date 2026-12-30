@@ -9,15 +9,8 @@ function paperAndTea({decor,U,village,animations,maps,gl}){
  const front=(x,y,z,w,h,d,c=ivory)=>frame.box(x,y,z,w,h,d,c);
  const floor=batch('FLOOR');
  frame.box(0,-.133,-6.135,8.26,.24,13.02,0x533a29);
- for(let j=0;j<45;j++){
-   const x=-3.982+j*.181;
-   let z=-12.55;
-   while(z<-.11){
-     const end=min(-.1,z+rng(1.36,3.12));
-     floor.box(x,-.007,(z+end)/2,.180,.042,end-z-.004,shade(0xbb865c,rng(.86,1.076)));
-     z=end
-   }
- }
+ // The shop's dark flecked floor continues to the door mat.
+ floor.box(0,-.007,-6.323,8.105,.042,12.456,0x46464a);
  // Plaster, crown moulding, skirting and the upper part of the street wall.
  for(const k of [-1,1]){
    front(4.017*k,1.688,-6.246,.185,3.58,12.512,0xe7dfd1);
@@ -122,7 +115,11 @@ function paperAndTea({decor,U,village,animations,maps,gl}){
      lit.rod([x+dx,3.078,z+.032],[x+dx,3.067,z+.032],.059,0xffefd4,.057,16,true)
    }
  }
- for(const x of [-1.846,1.811])for(let z of [-3.32,-7.14,-10.05]){
+ // Beam and return post framing the glass cabinets opposite the till.
+ front(2.183,1.697,-3.958,.419,3.394,.236,0xebe3d0);
+ front(2.183,.078,-3.958,.441,.152,.258,0x343436);
+ front(2.181,3.259,-2.155,.421,.424,3.828,cream);
+ for(const {x,z} of [village.fittings.pens,village.fittings.cards,village.fittings.tea,village.fittings.ceramics]){
    b.rod([x,3.432,z],[x,2.717,z],.009,ink,.009,4);
    turn(gold,x,2.633,z,[[0,.038],[.099,.038],[.11,.009]],brass);
    turn(oak,x,2.416,z,[[0,.249],[.024,.246],[.15,.14],[.195,.078],[.232,.061],[.239,.043]],0x37332b,32);

@@ -144,7 +144,11 @@ async function upgradeBay(ctx) {
     for (let k = 0; k < 4; k++) solids.box(bx - 0.19 + k * 0.125, by + 0.49, bz, 0.10, 0.06, 2.05, 0x9b6639);
     for (let k = 0; k < 3; k++) solids.box(bx + 0.21, by + 0.64 + k * 0.125, bz, 0.055, 0.10, 2.05, 0xac7946);
   }
-  bayCedar(drift,ground,decor,U);
+  // Separate a pair of overlapping placements. Seating coordinates are
+  // taken from the final bent log, rather than from an estimated height.
+  drift[14]=[14.35,ground(14.35,-35.78),-35.78,3.72];
+  bayCedar(drift,ground,decor,U,ctx.beachSeats);
+  festivalPicnics(ctx);
   archBatch.bake(decor, mat(U, 'OBJECT', true));
   if (setSeed && savedSeed !== null) setSeed(savedSeed);
   // 5) Blender 3.6 DHC-2 Beaver floatplane on exact original flight/landing trajectory
@@ -263,7 +267,7 @@ async function upgradeCove(ctx) {
 
 // Weathered western red cedar on the sand, with fractured end-grain and
 // contact shadows following the same measured beach surface as the log.
-function bayCedar(drift,ground,decor,U){
+function bayCedar(drift,ground,decor,U,seats){
  const wood=new Batch(),chips=new Batch(),r=habitatRandom(260259);
  const shadows=[];
  for(let j=0;j<drift.length;j++){
@@ -281,6 +285,13 @@ function bayCedar(drift,ground,decor,U){
      const split=(.027+.056*sin(4*a+phase)+.028*cos(a*8.))*(ease(.88,1,t)-1+ease(0,.15,t));
      return [x+b*cos(a),y+b*sin(a),z+split-tilt*b*cos(a)]
    };
+   const occupied=j===15?[.57]:j===0||j===9?[.31,.67]:[];
+   if(occupied.length){
+     for(const t of occupied){
+       const [X,Y,Z]=rib(PI*.5,t);
+       seats.push({x:X-.046,y:Y,z:Z,yaw:-1.46+tilt*.54+(t-.5)*.42});
+     }
+   }
    const n=27;
    for(let i=0;i<n;i++){
      const a=TAU*i/n,b=TAU*(i+1)/n;
@@ -303,7 +314,10 @@ function bayCedar(drift,ground,decor,U){
    }
    for(let k=0;k<(j%3===0?5:2);k++){
      const a=r(.25,2.79),t=r(.08,.91),p=rib(a,t),v=r(.075,.29);
-     wood.rod(p,[p[0]+cos(a)*v,p[1]+sin(a)*v,p[2]-v*.48],rad*r(.139,.31),shade(bark,.74),.025,5,true)
+     const width=rad*r(.139,.31);
+     // A broken limb must not cross a seated visitor's back or elbow.
+     if(occupied.some(s=>abs(s-t)*len<.49))continue;
+     wood.rod(p,[p[0]+cos(a)*v,p[1]+sin(a)*v,p[2]-v*.48],width,shade(bark,.74),.025,5,true)
    }
    shadows.push([x,z,tilt*len,len]);
    for(let k=0;k<25;k++){
@@ -332,4 +346,74 @@ function bayCedar(drift,ground,decor,U){
  const map=new T.CanvasTexture(c);map.flipY=false;
  U.shorePrints=uniform(map);
  wood.bake(decor,mat(U,'BARK',true));chips.bake(decor,mat(U,'OBJECT',true));
+}
+
+// Small pools of portable light among the logs. The blanket follows the
+// beach grade and the same lamp positions light the sand and the crowd.
+function festivalPicnics({U,decor,ground,solids}){
+ const blankets=new Batch(),lantern=new Batch(),glows=new Batch();
+ const bronze=0x554a39,ivory=0xede1bd;
+ for(const [i,p] of U.bayLamps.value.entries()){
+   const {x,y,z}=p,a=1.09-1.17*i;
+   const pt=(u,v,h)=>{
+     const X=x+u*cos(a)-v*sin(a),Z=z+u*sin(a)+v*cos(a);
+     return [X,ground(X,Z)+h,Z]
+   };
+   const cloth=(i%2===1?0x984632:0x365566);
+   const corner=(j,k)=>{
+     const u=j/24,v=k/18;
+     return pt(2.13*u-.17+.019*cos(19*v),1.43*v-.21+.033*sin(13*u),.018+.011*abs(sin(17.*v+2.*sin(15.*u)))+.009*abs(sin(27.*u+v)))
+   };
+   for(let j=0;j<24;j++)for(let k=0;k<18;k++){
+     const tint=(k===1||k===16||j===1||j===22)?ivory:shade(cloth,(j%5===0?.8:1)*(k%5===0?.79:1));
+     blankets.quad(corner(j,k),corner(j+1,k),corner(j+1,k+1),corner(j,k+1),tint)
+   }
+   for(let j=0;j<25;j++){
+     for(const k of [0,18]){
+       const start=corner(j,k),end=pt(j/24*2.13-.17,k===0?-.289:1.299,.026);
+       solids.rod(start,end,.011,ivory,.004,3);
+     }
+   }
+   // Enamel cups, a vacuum flask and a canvas bag with a webbing handle.
+   const cup=(u,v,h,r,c)=>{
+     const bottom=pt(u,v,.025),top=pt(u,v,h);
+     solids.rod(bottom,top,r*.88,c,r,10,true);
+     solids.rod(top,pt(u,v,h+.014),r*1.04,ivory,r,10,true);
+     solids.rod(pt(u,v,h+.014),pt(u,v,h+.016),r*.86,0x372c22,r*.86,10,true)
+   };
+   cup(.32,.47,.178,.052,0xf2dfb7);cup(.64,.28,.17,.049,0x4b8b8a);cup(.452,.68,.361,.071,0x617e75);
+   solids.box(...pt(1.61,.22,.208),.4,.36,.31,0x937f59,a);
+   solids.box(...pt(1.61,.22,.377),.424,.071,.32,0x4d5543,a);
+   for(const u of [1.5,1.72])solids.box(...pt(u,.22,.426),.024,.111,.023,bronze,a);
+   solids.box(...pt(1.61,.22,.481),.241,.022,.024,bronze,a);
+   for(const h of [-.111,.121])solids.rod([x,y+h-(h<0?.067:.04),z],[x,y+h+.022,z],.102,bronze,.092,11,true);
+   lantern.rod([x,y-.092,z],[x,y+.091,z],.069,0xfffbdb,.072,12,true);
+   for(const s of [-1,1])solids.rod([x+s*.081,y-.147,z],[x+s*.081,y+.132,z],.007,bronze,.007,4);
+   for(let k=0;k<13;k++){
+     const loop=j=>[x+.073*cos(PI*j/13),y+.142+.092*sin(PI*j/13),z];
+     solids.rod(loop(k),loop(k+1),.005,bronze,.005,4)
+   }
+   glows.quad(p.toArray(),p.toArray(),p.toArray(),p.toArray(),0xffb552);
+ }
+ blankets.bake(decor,mat(U,'BOTANIC',true));
+ lantern.bake(decor,new T.ShaderMaterial({uniforms:U,side:T.DoubleSide,vertexShader:worldVert,fragmentShader:GLSL+`
+   void main(){gl_FragColor=vec4(mix(vec3(.76,.72,.61),vec3(2.33,1.29,.458),max(.28*lightMix,night)),1.);}
+ `}));
+ harbourLightHalo(glows,decor,U,.85,.134);
+}
+
+// Each entry is a point expanded into a camera-facing quad. One batch
+// supplies all the lanterns on a beach or along the length of a pier.
+function harbourLightHalo(glows,decor,U,size,offset){
+ const aura=glows.bake(decor,new T.ShaderMaterial({
+   uniforms:{night:U.night,lightMix:U.lightMix,radius:uniform(size),lift:uniform(offset)},
+   transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+   vertexShader:`varying vec2 q;uniform float radius,lift;void main(){
+     q=2.*uv-1.;vec4 p=viewMatrix*vec4(position,1.);p.z+=lift;p.xy+=q*radius;gl_Position=projectionMatrix*p;
+   }`,
+   fragmentShader:`varying vec2 q;uniform float night,lightMix;void main(){
+     float r=length(q);float a=(.61*exp(-r*8.)+.102*exp(-r*3.))*(1.-smoothstep(.67,1.,r));
+     gl_FragColor=vec4(1.,.54,.218,a*(night+.24*lightMix));
+   }`}));
+ aura.renderOrder=20;aura.userData.noBake=true;
 }

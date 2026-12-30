@@ -127,8 +127,8 @@ const Life = (()=>{
        uniforms:{...U,poseMatrix:uniform(this.joints),wink:uniform(0),smile:uniform(0),complexion:uniform(options.map||null),
          features:uniform(options.features||null),
          occlusion:uniform(options.shade??1),waterline:uniform(options.level??-100),ivory:uniform(options.tint??1)},
-       defines:{BONE_COUNT:this.joints.length,...(U.lightPlan?{GRANVILLE:1}:{}),...(options.cedar?{CEDAR:1}:{}),...(this.delta?{HAS_BLINK:1}:{}),...(options.map?{FACE_UV:1}:{}),
-         ...(options.feathers?{PLUMAGE:1}:{}),...(options.shellfish?{PRAWN:1}:{}),...(options.pelt?{SEAL_FUR:1}:{}),...(options.crab?{CARAPACE:1}:{}),...(options.cloth?{WORKWEAR:1}:{})},
+       defines:{BONE_COUNT:this.joints.length,...(U.bayGlow?{FESTIVAL:1}:{}),...(U.siteId?.value==='whiterock'?{PIER:1}:{}),...(U.lightPlan?{GRANVILLE:1}:{}),...(options.cedar?{CEDAR:1}:{}),...(this.delta?{HAS_BLINK:1}:{}),...(options.map?{FACE_UV:1}:{}),
+         ...(options.wild?{TRAIL_FUR:1}:{}),...(options.feathers?{PLUMAGE:1}:{}),...(options.shellfish?{PRAWN:1}:{}),...(options.pelt?{SEAL_FUR:1}:{}),...(options.crab?{CARAPACE:1}:{}),...(options.cloth?{WORKWEAR:1}:{})},
        vertexShader:vertex,fragmentShader:GLSL+fragment
      });
      const mesh=new T.Mesh(geo,mat);
@@ -176,6 +176,10 @@ const Life = (()=>{
      gl_Position=projectionMatrix*viewMatrix*w;
    }`;
  const fragment=`
+   #ifdef FESTIVAL
+     uniform vec4 bayGlow[6];
+     uniform vec3 bayLamps[4];
+   #endif
    #ifdef GRANVILLE
      uniform sampler2D lightPlan;
    #endif
@@ -321,6 +325,20 @@ const Life = (()=>{
          rim=.133;spec=.34;gloss=122.;scatter=.074;
        }
      #endif
+     #ifdef TRAIL_FUR
+       if(mode==3){
+         // Individual guard hairs in bind space, on a softer two-tone coat.
+         // Retain the underfur as fine strands drop below a pixel.
+         vec3 hair=vec3(q.x+.25*q.z,q.y-.29*q.z,q.z);
+         float locks=grain3(61.*hair+noiseMid*.16);
+         float strand=grain3(hair*vec3(1180.,1560.,145.)+locks*.52);
+         float lod=1.-smoothstep(.001,.005,length(fwidth(q)));
+         float tone=.68+.28*locks+.19*noiseMid+.17*noiseFine;
+         albedo*=tone+(.485*strand-.235)*lod;
+         n=normalize(n+vec3(.19*(strand-.5),.11*(noiseFine-.5),.08*(locks-.5))*lod);
+         spec=.026;gloss=9.;rim=.085;scatter=.16;
+       }
+     #endif
      #ifdef SEAL_FUR
        if(mode==3){
          // Spots and short wet guard hairs vary in size along the spine.
@@ -363,6 +381,24 @@ const Life = (()=>{
      }
      c*=occlusion;
      vec3 result=grade(c,d,worldP.y);
+     #ifdef PIER
+       vec3 pierKey=pierLampVector(worldP);
+       float wrap=.25+.75*max(.0,dot(n,normalize(pierKey)));
+       float energy=smoothstep(.055,.59,night)*max(0.,normalize(pierKey).y);
+       result+=vec3(1.05,.621,.316)*energy*(.055+albedo)*wrap/(.55+.061*dot(pierKey,pierKey));
+     #endif
+     #ifdef FESTIVAL
+       vec3 spill=vec3(0.);
+       for(int j=0;j<4;j++){
+         vec3 dir=bayLamps[j]-worldP;
+         float lambert=.17+.83*max(.0,dot(n,normalize(dir)));
+         spill+=lambert*vec3(1.26,.628,.256)/(.51+.764*dot(dir,dir));
+       }
+       vec3 bounceLight=vec3(0.);
+       for(int j=0;j<6;j++)bounceLight+=bayGlow[j].rgb;
+       float key=max(.0,dot(n,normalize(vec3(-.82,.48,.17))));
+       result+=night*(albedo*spill+min(vec3(.66),bounceLight)*(.36*edge+.27*key)*(.25+albedo));
+     #endif
      #ifdef GRANVILLE
        // Sidewalk and marquee spill follows the actor past each lamp.
        vec2 st=(worldP.xz-vec2(-82.,0.))/vec2(440.,740.)+.5;

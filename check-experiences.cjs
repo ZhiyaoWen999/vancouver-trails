@@ -16,6 +16,20 @@ assert.equal(steve.sz,625);
 assert.equal(Object.keys(map.map.shops).length,18);
 assert.equal(map.stops.length,19);
 assert.equal(map.exhibits.length,12);
+// Walking into Nikaido is along local -Z. Protect the relative order of
+// the counter run and aisle, irrespective of the building's world rotation.
+const {checkout,pens,vitrines,cards,tools,tea:leaf,ceramics}=map.fittings;
+const [entranceX,entranceZ]=tea.local(map.door.x,map.door.z);
+assert(checkout.x+checkout.w/2<entranceX&&vitrines.x-vitrines.w/2>entranceX);
+assert(entranceZ>checkout.z&&entranceZ-checkout.z<2);
+assert.equal(checkout.x,pens.x);
+assert(checkout.z>pens.z&&pens.z>leaf.z&&leaf.x<entranceX);
+assert(vitrines.z>cards.z&&cards.z>tools.z&&tools.z>ceramics.z&&ceramics.x>entranceX);
+const sections=new Set([...map.exhibits,map.displayCase].map(s=>s.id));
+for(const id of Object.values(map.sectionFor))assert(sections.has(id),id+' has no destination');
+for(const [f,[x,z]] of [[pens,map.notebook],[tools,map.stamps]]){
+ assert(abs(f.x-x)<f.w/2&&abs(f.z-z)<f.d/2,'Counter activity is outside the case')
+}
 assert.equal(new Set(map.stops.map(x=>x.id)).size,map.stops.length);
 const xy=s=>[s.x,s.z];
 function walk(points){
@@ -55,7 +69,8 @@ assert(!map.atShopFront(...xy(map.stops.find(s=>s.id==='splash'))));
 assert(!map.atShopFront(...xy(map.stops.find(s=>s.id==='wharf'))));
 walk([from,xy(map.door),tea.world(-.418,-8.87),tea.world(-2.111,-8.87),
   tea.world(-2.111,-10.843),tea.world(-2.111,-8.87),tea.world(.016,-8.87),tea.world(.016,-2.32),tea.world(-.425,-2.32),xy(map.door),from]);
-for(const s of [...map.exhibits,...map.dogAngles,map.sample]){
+walk([xy(map.door),tea.world(-.4,-8.21),tea.world(2.8,-8.21),xy(map.infusers)]);
+for(const s of [...map.exhibits,map.displayCase,...map.dogAngles,map.sample]){
  const [,z]=tea.local(...xy(s));
  assert(map.inside(...xy(s)));
  walk([xy(map.door),tea.world(-.425,max(-8.855,z)),
@@ -108,7 +123,7 @@ for(const stop of map.stops){
    walk([[54,-132],[54,-21.8],[54,z],[x,z]]);
  else walk([[54,-132],[54,z],[x,z]])
 }
-console.log('Steveston — 18 mapped shops, both gangways, the doorway and all 12 displays and 3 views of Billy accessible.');
+console.log('Steveston — 18 mapped shops, both gangways, the doorway, 12 displays, the glass cases, tea shelf and 3 views of Billy accessible.');
 
 // The greeting follows a physical loop. Sample the same path at a higher
 // rate than the screen refresh to catch a discontinuity at a bend or a snap

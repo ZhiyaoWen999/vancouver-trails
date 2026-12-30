@@ -15,33 +15,43 @@ function mountainSun(id){
  if(id==='wedge')return [-.82,.59,-.56];
  return id==='panorama'?[.84,.62,-.54]:[.87,.65,-.5]
 }
-function mountainLighting(geo,d,at){
+function mountainLighting(geo,d,at,far){
  const pos=geo.getAttribute('position'),n=pos.count,lighting=new Float32Array(2*n);
- // Sample the horizon in the site's sun direction and the local valley
- // shape at two scales. This is visit-time work, never per animation frame.
- const [ax,,az]=mountainSun(d.id);
+ // Walk a ray through the measured heights once, at load. In the outer
+ // ring, sample the same lower-resolution DEM that supplies the skyline.
+ // The near survey often ends well before the opposite side of a lake.
+ const [ax,,az]=mountainSun(d.id),farStart=far?.baseI??n;
+ const sample=(x,z)=>{
+   const k=(far.sz-1)*.5,a=x/far.step+k,b=z/far.step+k;
+   if(a<0||b<0||a>=far.sz-1||b>=far.sz-1)return NaN;
+   const j=Math.floor(b),i=Math.floor(a),p=j*far.sz+i,q=p+far.sz,h=far.z;
+   return far.offset+mix(mix(h[p],h[p+1],a-i),mix(h[q],h[q+1],a-i),b-j)/far.quant;
+ };
  for(let i=0;i<n;i++){
-   const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
-   if(Math.abs(x)>d.sx*(d.sz/2-2)||Math.abs(z)>d.sy*(d.sz/2-2)){
-     lighting[2*i]=1;lighting[2*i+1]=.5;
-     continue
-   }
+   const x=pos.getX(i),z=pos.getZ(i),outer=i>=farStart;
+   // Overlap skirts are lowered to hide cracks. Read the unlowered value
+   // for lighting so that the seam cannot cast a false band of shadow.
+   const y=outer?far.offset+far.z[i-farStart]/far.quant:pos.getY(i);
+   const radius=outer?max(49,far.step*1.26):49;
    let shadeH=0;
-   for(let span=43;span<3000;span*=1.74){
-     const h=at(x+ax*span,z+az*span);
+   for(let span=radius;span<3840;span*=1.75){
+     const xx=x+ax*span,zz=z+az*span;
+     let h=outer?sample(xx,zz):at(xx,zz);
+     if(!outer&&!Number.isFinite(h)&&far)h=sample(xx,zz);
      if(Number.isFinite(h))shadeH=max(shadeH,(h-y)/span);
    }
    let hollow=0;
-   for(const s of [49,127]){
+   for(let s=radius;s<=radius*3;s*=2.8){
      let sum=0;
      for(let k=0;k<4;k++){
-       let h=at(x+[0,1,0,-1][k]*s,z+[1,0,-1,0][k]*s);
+       const xx=x+(k===0?s:k===2?-s:0),zz=z+(k===1?s:k===3?-s:0);
+       const h=outer?sample(xx,zz):at(xx,zz);
        if(Number.isFinite(h))sum+=h-y
      }
      hollow+=sum/(s*4)
    }
-   lighting[2*i]=1-ease(.48,.81,shadeH);
-   lighting[2*i+1]=clamp(.5+.87*hollow)
+   lighting[2*i]=1-ease(.375,.68,shadeH);
+   lighting[2*i+1]=clamp(.5+1.08*hollow)
  }
  geo.setAttribute('relief',new T.BufferAttribute(lighting,2));
 }
@@ -88,7 +98,7 @@ function rangeMaterial(U,id){
  const lake=id==='joffre'||id==='lake';
  const direction=mountainSun(id);
  return new T.ShaderMaterial({side:T.DoubleSide,uniforms:{...U,slopeLight:uniform(v(...direction).normalize()),bounds:uniform(v(...rangeTile[id]))},
-    defines:{...(summit?{RIDGE:1}:{}),...(lake?{ALPINE_LAKE:1}:{}),...(moraine?{MORAINE:1}:{}),...(coast?{SOUND:1}:{}),...(id==='porteau'?{PORTEAU:1}:{})},
+    defines:{...(summit?{RIDGE:1}:{}),...(lake?{ALPINE_LAKE:1}:{}),...(moraine?{MORAINE:1}:{}),...(coast?{SOUND:1}:{}),...(id==='porteau'?{PORTEAU:1}:{}),...(id==='chief'?{TERMINAL:1}:{})},
     vertexShader:worldVert.replace('void main(){','attribute vec2 relief;varying vec2 zone;void main(){zone=relief;'),
     fragmentShader:GLSL+siteLight+rangeStone+`
     varying vec3 wp,hue,vNormal;
@@ -162,6 +172,25 @@ function rangeMaterial(U,id){
           #endif
         #endif
         c*=.72+.19*scatter+.28*gravel+.12*soil;
+        #if defined(RIDGE)||defined(MORAINE)
+          // Pockets of soil among the talus hold heather and lichen. Use
+          // two different scales so the edge of a patch dissolves into grit.
+          float pocket=fnoise(g*vec2(.212,.371)+.36*mineral);
+          float turf=smoothstep(.513,.68,pocket*.48+.21*mineral+.19*rough+.21*gravel);
+          vec3 heath=mix(vec3(.073,.119,.042),vec3(.473,.435,.164),clamp(.42+1.4*(gravel-.39)+.44*(scatter-.43),0.,1.));
+          heath*=.39+.64*cracks+.52*mineral+.47*rough;
+          heath=mix(heath,heath*vec3(1.64,.70,.41),autumn);
+          #ifdef RIDGE
+            float alpineBed=smoothstep(.32,.84,pocket+.16*(rough-.5));
+            c*=mix(vec3(1.017,1.,.97),vec3(.75,.78,.69),alpineBed);
+            c=mix(c,heath,turf*.89);
+          #else
+            float basin=1.-smoothstep(6.,26.,above);
+            c=mix(c,heath,turf*basin*.74);
+            float banding=fnoise(vec2(.065*wp.x+.032*wp.z,.48*wp.y)+pocket*.73);
+            c*=.687+.63*banding;
+          #endif
+        #endif
         #ifdef ALPINE_LAKE
           float leaf=smoothstep(.001,.053,hue.g-hue.r);
           vec3 pebbles=mix(vec3(.275,.322,.35),vec3(.682,.612,.473),.43*gravel+.57*mineral);
@@ -173,8 +202,16 @@ function rangeMaterial(U,id){
           c=mix(pebbles,moss,leaf*smoothstep(1.57,3.95,above+soil*.63));
         #endif
         #ifdef ALPINE_LAKE
-          c*=mix(vec3(.77,.847,.88),vec3(1.),smoothstep(.011,.37,above+gravel*.23));
-          c*=1.-.16*(1.-smoothstep(.028,.162,abs(above-.069+.111*(rough-.54))));
+          float silt=fnoise(g*.56+vec2(.82,.52)*rough);
+          float band=above+.124*(silt-.42)+.191*(gravel-.45);
+          float beach=1.-smoothstep(1.04,2.82,above);
+          float sand=smoothstep(.228,.579,.41*cracks+.31*silt+.33*scatter);
+          vec3 shingle=mix(vec3(.147,.168,.166),vec3(.488,.426,.337),sand);
+          shingle*=.283+.76*gravel+.637*mineral+.35*scatter;
+          c=mix(c,shingle,beach*(.39+.45*rough));
+          c*=mix(vec3(.57,.67,.694),vec3(1.),smoothstep(.019,.44,band));
+          c*=1.-.29*(1.-smoothstep(.014,.163,abs(band-.079)));
+          c+=vec3(.067,.085,.113)*smoothstep(.54,.78,gravel)*(1.-smoothstep(.03,.32,band));
         #else
           c*=mix(vec3(.45,.557,.64),vec3(1.),smoothstep(.034,.72,above+gravel*.18));
         #endif
@@ -208,7 +245,7 @@ function rangeMaterial(U,id){
           float trees=(1.-smoothstep(line-264.,line+131.,altitude))*(1.-rockEdge);
           float veg=smoothstep(.36,.81,runnels*.59+.31*etched+.33*rough);
           float stipple=N(g*.158+wp.y*.22);
-          vec3 canopy=mix(vec3(.041,.117,.116),vec3(.217,.293,.145),veg);
+          vec3 canopy=mix(vec3(.017,.067,.079),vec3(.148,.242,.106),veg);
           canopy*=.45+.42*stipple+.58*loose+.26*ridges+.29*runnels;
           canopy=mix(canopy,vec3(.201,.178,.083),autumn*.38);
           c=mix(c,canopy,trees);
@@ -274,7 +311,7 @@ function rangeMaterial(U,id){
         baseCol*=.453+.28*loose+.33*etched+.23*pits+.398*glacialDetail;
         baseCol=mix(baseCol,baseCol*vec3(1.35,.93,.66),grove*autumn*.51);
         #ifdef SOUND
-          c=mix(c,baseCol,.51*support);
+          c=mix(c,baseCol,.42*support);
           float needles=N(g*.39+altitude*.51);
           c*=.658+.40*loose+.35*needles+.128*etched;
         #else
@@ -312,7 +349,15 @@ function rangeMaterial(U,id){
         #else
           c=mix(c,vec3(.412,.394,.336)*(.33+.57*loose+.64*etched),bank*.86);
         #endif
-        float channelShade=1.-.28*smoothstep(.53,.94,lee);
+        #ifdef TERMINAL
+          // A few returns hit the old shed roofs. Give those high points
+          // yard aggregate rather than grass where they meet the new sheds.
+          if(g.x< -1510.&&g.x> -1965.&&g.y> -757.&&g.y< -161.&&above<16.)
+            c=mix(c,vec3(.31,.295,.267)*(.7+.51*rough),.91);
+        #endif
+        // Divide the rock faces along gullies instead of tinting entire
+        // mountains uniformly. Snow in those bowls keeps a cool sky fill.
+        float channelShade=1.-.41*smoothstep(.47,.92,lee)*(1.-.52*snow);
         result=mix(c*channelShade,result,closeView);
         rockMask=vertical;
       }
@@ -321,23 +366,32 @@ function rangeMaterial(U,id){
       vec3 diffuse=bounce+vec3(.918,.786,.602)*glint;
       diffuse=mix(diffuse,vec3(.78,.834,.871),.73*haze);
       diffuse=mix(diffuse,vec3(.672,.782,.918)+glint*.58,snow*.73);
+      float fieldDepth=smoothstep(91.,510.,d);
+      float sunlit=sunAccess*smoothstep(.045,.77,sun+.218*(rough-.5)-.29*(lee-.5));
+      vec3 skylight=mix(vec3(.291,.415,.613),vec3(.438,.586,.774),up);
+      vec3 keylight=mix(skylight,vec3(1.292,1.193,1.037),sunlit);
+      keylight+=vec3(.123,.16,.184)*snow;
+      diffuse=mix(diffuse,keylight,fieldDepth*.81*(1.-haze*.81));
       result*=diffuse;
       float frost=ice*smoothstep(.48,.94,up+.14*(rough-.5));
       result=mix(result,vec3(.798,.871,.941)*diffuse,frost*.88);
       if(d<169.)result=mix(result,siteShade(wp,d,result),closeView);
       result=mix(result,result*vec3(1.17,.85,.649)+vec3(.058,.031,.076),lightMix*.878);
-      float aerial=1.-exp(-max(0.,d-89.)*.000072);
+      float aerial=1.-exp(-max(0.,d-124.)*.000093);
       vec3 fog=mix(vec3(.28,.474,.681),vec3(.586,.733,.861),smoothstep(3850.,19300.,d));
       fog=mix(fog,vec3(.974,.673,.492),lightMix);
       #ifdef SOUND
-        aerial=1.-exp(-max(0.,d-184.)*.000108);
+        aerial=1.-exp(-max(0.,d-267.)*.000093);
         fog=mix(vec3(.367,.504,.659),vec3(.586,.761,.857),smoothstep(2810.,14880.,d));
         fog=mix(fog,vec3(.96,.657,.449),lightMix);
       #endif
       #ifdef ALPINE_LAKE
         aerial=1.-exp(-max(0.,d-165.)*.000059);
       #endif
-      result=mix(result,fog,min(.897,aerial*(1.-.12*rockMask)));
+      float valley=1.-smoothstep(62.,954.,above);
+      float vapour=.19*valley*smoothstep(740.,7390.,d);
+      fog=mix(fog,vec3(.114,.291,.514),(.42+.29*valley)*(1.-lightMix)*(1.-smoothstep(4760.,15800.,d)));
+      result=mix(result,fog,min(.91,(aerial+vapour)*(1.-.09*rockMask)*(1.-.36*snow)));
       result=mix(result,vec3(.667,.762,.82),.91*(1.-exp(-haze*.0042*d)));
       result=mix(result,result*vec3(.136,.221,.358)+vec3(.009,.023,.066),night);
       gl_FragColor=vec4(result,1.);
@@ -507,7 +561,47 @@ async function mountainLayer({U,id,decor,ground,pos,L,waterY,roadDistance}){
      block(x,z,w,w*R(.43,.91),pick([1,3,5,9,13,17]))
    }
  }
+ // Small groups of wind-pruned heather among the larger clasts. Short
+ // shoots shelter behind the raised centre. Keep the path and the tent
+ // pad open, including in free walk. The seed is local to this layer.
+ const heather=[];
+ function heath(x,z,r,lush){
+   const colour=pick([0x7a7728,0x485025,0x39411e,0x60662b,0x787036,0x485025]);
+   const petal=pick([0xf0a9d8,0xd688b3,0xf7df93,0xd1b4ef,0xf5e5d7]);
+   for(let i=0;i<26;i++){
+     const a=i*2.4,t=Math.sqrt(rand()),X=x+r*t*cos(a),Z=z+r*t*sin(a)*.68,y=ground(X,Z);
+     if(y<waterY+.34||roadDistance(X,Z)<1.05||!clear(X,Z,.29))continue;
+     const h=R(.101,.29)*(1.65-.78*t)*min(1.3,.53+r*.52);
+     heather.push([X,y-.039,Z,h,shade(colour,R(.69,1.16)),lush&&i%5===0?petal:0]);
+   }
+ }
+ if(summit||wedge){
+   for(let i=0;i<(summit?107:75);i++){
+     const [x,z]=summit?[R(-22,8),R(1.3,23)]:[R(-61,-27),R(192,222)];
+     const size=R(.54,1.57);
+     if(roadDistance(x,z)<1.1||!clear(x,z,.6))continue;
+     heath(x,z,size,i%3===0);
+     for(let j=0;j<4;j++)tuft(x+R(-size,size),z+R(-.56,.56),R(.14,.43),j===0);
+   }
+   const pocket=summit?[[-2.2,1.1],[-1.51,3.41],[-3.2,3.3],[.52,4.17],[-4,5.91],[-4.8,2.52]]:
+     [[-45.54,208.37],[-46.79,203.7],[-48.79,205.76],[-40.39,204.9],[-38.6,207.58]];
+   for(const [x,z] of pocket)heath(x,z,R(.66,.97),true);
+ }
+ if(wedge){
+   // Fans of stones below the left cirque, with bare channels between
+   // them. These distant pieces reuse only the low-resolution scans.
+   for(let i=0;i<76;i++){
+     const cx=R(-121,56),cz=R(100,261);
+     if(roadDistance(cx,cz)<7||ground(cx,cz)<waterY+.74)continue;
+     for(let k=0;k<13;k++){
+       const x=cx+R(-15,15),z=cz+R(-7,7),w=R(.34,1.46)*(1.+.61*k/6);
+       if(roadDistance(x,z)<1.88+w*.51)continue;
+       block(x,z,w,w*R(.42,.87),pick([1,3,5,7,9,13,17]));
+     }
+   }
+ }
  rocks.bake(decor,boulderSurface(U,chief));
  tufts.bake(decor,mat(U,'BOTANIC',true));
- seed=saved
+ seed=saved;
+ return heather;
 }

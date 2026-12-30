@@ -100,6 +100,21 @@ async function indianArmShore({decor,U,ground,waterY,firTree}){
      break
    }
  }
+ // The LiDAR canopy layer ends before the GLO-30 foothills. Carry a
+ // sparse tree line across that transition. Evaluate the actual triangles
+ // of the 90 m mesh so even the saddle does not acquire floating trees.
+ const line=habitatRandom(47892);
+ for(let j=0;j<15400;j++){
+   const x=line(-6110,3790),z=line(-2430,5730);
+   if((Math.abs(x)<2600&&z> -448&&z<2340)||Math.hypot(x,z)>5500)continue;
+   const X=90*Math.floor(x/90),Z=90*Math.floor(z/90),a=(x-X)/90,b=(z-Z)/90;
+   const h=sample(X+90,Z),k=sample(X,Z+90);
+   const y=a+b<=1?(1-a-b)*sample(X,Z)+a*h+b*k:
+                      (a+b-1)*sample(X+90,Z+90)+(1-b)*h+(1-a)*k;
+   const group=noise(x*.006,z*.006);
+   if(y<13||y>1100+group*178||group<.28)continue;
+   firTree(x,y-4,z,line(9,17)*(group+.58),'distantInlet')
+ }
  // The western marina is seen from a distance. Finger floats, mastheads
  // and the cabin bands stay distinguishable when zooming in from the cliff.
  dock.box(-754,waterY+.49,570,340,.54,3.4,grey);

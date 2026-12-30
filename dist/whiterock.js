@@ -3,6 +3,8 @@ function pierHeight(z){return 4.01-.14*ease(-84,28,z)+.03*ease(48,84,z)}
 function buildWhiteRock({decor,U,portraits,boards,logs,animations,waterY}){
  const r=habitatRandom(194),b=new Batch(),box=b.box.bind(b),rod=(a,d,w,c)=>b.rod(a,d,w,c,w,4);
  const iron=0x213840,blue=0x126591,wood=0x856345,cream=0xffe7b4;
+ const lanterns=new Batch(),flares=new Batch();
+ const cast=0x28363a,collar=0x56676a,cap=0x283b40;
  const sphere=new T.SphereGeometry(1,18,12);
  const oval=(B,x,y,z,w,h,d,c,a=0)=>B.addGeometry(sphere,x,y,z,a,w,h,d,c);
  for(let z=-190;z<89;z+=.25){
@@ -20,24 +22,74 @@ function buildWhiteRock({decor,U,portraits,boards,logs,animations,waterY}){
      box(a,y+.51,t,.173,1.13,.173,wood);
      for(const k of [.19,.53,.86,1.08])rod([a,y+k,t],[c,h+k,d],k>1?.106:.058,k>1?0xc19f70:0x896447);
      box(a,y+1.155,t,.209,.045,.209,iron);
+     if(abs(a)===abs(c)){
+       const side=Math.sign(a);
+       for(const h of [.315,.701,.981]){
+         const x=a-.09*side;
+         b.rod([x,y+h,t],[x-.016*side,y+h,t],.023,0x6c6b60,.019,6,true);
+       }
+       box(a,y+.063,t,.196,.127,.196,0x5c615a)
+     }
      if(j%2===0)logs.rod([a,-2,t],[a,y,t],.185,wood,.175,6,true)
    }
  }
  function lamp(x,z){
    const y=pierHeight(z),k=y+4.23;
-   b.rod([x,y,z],[x,k,z],.088,blue,.055,8);
-   for(const [h,w] of [[0,.15],[.26,.109],[3.95,.105],[4.12,.146],[4.24,.18]])
-     b.rod([x,y+h,z],[x,y+h+.088,z],w,blue,w,8,true);
-   b.rod([x,k+.06,z],[x,k+.57,z],.156,cream,.245,6,true);
+   b.rod([x,y,z],[x,k,z],.082,cast,.055,10);
+   b.rod([x,y+.16,z],[x,y+.86,z],.14,cast,.101,9);
+   for(const [h,w] of [[0,.18],[.14,.154],[.823,.124],[.917,.103],[3.73,.087],[4.06,.116],[4.194,.157]])
+     b.rod([x,y+h,z],[x,y+h+.071,z],w,cast,w,8,true);
+   for(const h of [.23,.81,3.793,4.135])
+     b.rod([x,y+h,z],[x,y+h+.016,z],h<1?.143:.125,collar,h<1?.143:.125,8,true);
+   for(let j=0;j<12;j++){
+     const a=j*PI/6;
+     rod([x+.133*cos(a),y+.236,z+.133*sin(a)],[x+.098*cos(a),y+.811,z+.098*sin(a)],.009,collar)
+   }
+   // Six panes taper towards the casting. The glowing diffuser occupies
+   // the actual lantern, leaving the black ribs visible after dark.
+   const glass=(i,top)=>{
+     const a=i*PI/3,w=top?.235:.156;
+     return [x+w*cos(a),k+(top?.576:.049),z+w*sin(a)]
+   };
    for(let j=0;j<6;j++){
      const a=j*PI/3;
-     rod([x+.16*cos(a),k,z+.16*sin(a)],[x+.253*cos(a),k+.59,z+.253*sin(a)],.019,iron)
+     rod([x+.16*cos(a),k,z+.16*sin(a)],[x+.242*cos(a),k+.59,z+.242*sin(a)],.017,cast);
+     lanterns.quad(glass(j,false),glass(j+1,false),glass(j+1,true),glass(j,true),0x867a5e,0xfff1d6)
    }
-   b.rod([x,k+.57,z],[x,k+.83,z],.32,iron,.047,6,true);
-   oval(b,x,k+.86,z,.061,.079,.061,iron);
-   const glow=new T.Mesh(new T.SphereGeometry(.19,10,7),new T.MeshBasicMaterial({color:0xffcb76}));
-   glow.position.set(x,k+.31,z);glow.scale.y=1.48;glow.userData.noBake=true;decor.add(glow);
-   animations.push(()=>{glow.visible=U.night.value>.18})
+   b.rod([x,k+.564,z],[x,k+.611,z],.275,cap,.29,9,true);
+   b.rod([x,k+.611,z],[x,k+.763,z],.304,cap,.102,9,true);
+   oval(b,x,k+.783,z,.117,.092,.117,cast);
+   b.rod([x,k+.81,z],[x,k+.964,z],.057,cap,.018,8,true);
+   const pos=[x,k+.331,z];flares.quad(pos,pos,pos,pos,cream);
+ }
+ // Paired columns and iron scrolls repeat along the narrow deck. There
+ // is no entrance sign here: the playable stretch is the seaward end.
+ function arch(z){
+   const base=pierHeight(z)+3.979;
+   const arc=x=>[x,base+.575*(1.-(x/2.44)**2),z];
+   for(let j=0;j<32;j++){
+     const x=4.88*(j/32-.5),a=arc(x),c=arc(x+4.88/32);
+     rod(a,c,.053,cast);
+     rod([a[0],a[1]+.047,z],[c[0],c[1]+.047,z],.016,collar)
+   }
+   function curl(x,y,rad,turn,sign,depth){
+     const n=22;
+     const tip=t=>{
+        const a=turn+TAU*t*(depth?1.27:1.),w=rad*(1-depth*t);
+        return [x+sign*w*cos(a),y+w*sin(a),z]
+     };
+     for(let k=0;k<n;k++)rod(tip(k/n),tip((k+1)/n),.015,cast)
+   }
+   const crown=base+.617;
+   curl(0,crown+.164,.167,-PI/2,1,0);
+   for(let s of [-1,1]){
+     curl(.272*s,crown+.112,.13,-1.63,s,.61);
+     curl(.483*s,crown+.048,.09,-1.58,s,.61);
+     curl(.167*s,crown+.316,.074,-1.53,-s,.61);
+     curl(2.253*s,base-.089,.155,.962,s,.68);
+     curl(2.361*s,base-.334,.085,1.81,s,.66);
+     rod([2.434*s,base-.4,z],[2.008*s,base+.168,z],.019,cast)
+   }
  }
  for(const s of [-1,1]){
    fence(s*2.54,-190,s*2.54,52);fence(s*2.54,52,s*5.34,52);
@@ -51,6 +103,34 @@ function buildWhiteRock({decor,U,portraits,boards,logs,animations,waterY}){
    }
  }
  fence(-2.56,86,2.56,86);
+ for(let z=-176;z<=48;z+=16)arch(z);
+ const glass=lanterns.bake(decor,new T.ShaderMaterial({uniforms:U,side:T.DoubleSide,vertexShader:worldVert,fragmentShader:GLSL+`
+   varying vec2 coord;
+   varying vec3 hue,wp;
+   void main(){
+     float d=length(wp-cameraPosition);
+     float beam=exp(-8.*dot(coord-.5,coord-.5));
+     float amp=smoothstep(.09,.49,night);
+     vec3 day=grade(hue*(.73+.28*beam),d,wp.y);
+     vec3 glow=mix(vec3(1.12,.631,.265),vec3(1.69,1.33,.795),beam);
+     gl_FragColor=vec4(mix(day,glow,amp*exp(-d*haze*.004)),1.);
+   }`}));
+ glass.userData.noBake=true;
+ harbourLightHalo(flares,decor,U,1.86,.33);
+ // Orange life rings hang from the inside face of the railing.
+ for(const [side,z] of [[-1,-63],[1,-31],[-1,11.8],[1,37],[-1,55]]){
+   const x=side*(z>52?5.15:2.36),y=pierHeight(z)+.671;
+   const ring=(i,rope=false)=>{
+     const a=i*TAU/40,rad=rope?.416-.03*abs(sin(4*a)):.324;
+     return [x-(rope?.05*side:0),y+rad*cos(a),z+rad*sin(a)]
+   };
+   for(let k=0;k<40;k++){
+     const c=(k+6)%10<2?0xffefc4:0xe45018;
+     b.rod(ring(k),ring(k+1),.072,c,.072,6);
+     rod(ring(k,true),ring(k+1,true),.014,cream)
+   }
+   for(let s of [-1,1])box(x,y+.337,z+s*.171,.144,.139,.046,iron)
+ }
  // Breakwater bends west of the pier end, matching the scanned rock crest.
  const rock=new Batch(),lump=new T.DodecahedronGeometry(1,0);
  const idx=Array.from({length:lump.attributes.position.count},(_,i)=>i);lump.setIndex(idx);
@@ -60,6 +140,7 @@ function buildWhiteRock({decor,U,portraits,boards,logs,animations,waterY}){
  }
  rock.bake(decor,mat(U,'STONE',true));lump.dispose();
  // Overlapping headlands with a continuous ridgeline and a low tree fringe.
+ const waterfront=new Batch(),pickLight=habitatRandom(743221);
  for(let layer=0;layer<3;layer++){
    const span=layer===0?1500:layer===1?1120:835;
    const edge=i=>{
@@ -73,9 +154,31 @@ function buildWhiteRock({decor,U,portraits,boards,logs,animations,waterY}){
      const p=edge(i),q=edge(i+1),a=[p[0],-3,p[2]-96],c=[q[0],-3,q[2]-96];
      const tint=blend(0x173c36,0x556e60,noise(i*.018,12+layer)*.67);
      b.quad(a,c,q,p,shade(tint,.76),tint);
-     if(layer===2)b.tri(p,[p[0]+1,p[1]+r(1,6),p[2]],q,tint);
+     if(layer===2){
+       b.tri(p,[p[0]+1,p[1]+r(1,6),p[2]],q,tint);
+       const f=pickLight(.18,.7),u=p[0]+pickLight(-1.4,1.4),h=mix(-3,p[1],f);
+       if(h<.8||pickLight(.1,.98)>noise(i*.051,56))continue;
+       const light=[u,h,p[2]-101+96*f];
+       const body=pickLight()<.74?0xffba65:0xc8e4ff;
+       const c=shade(body,pickLight(.42,1.5));
+       waterfront.quad(light,light,light,light,c);
+     }
    }
  }
+ // A faint, discontinuous line of windows follows the opposite shore.
+ const pixels=waterfront.bake(decor,new T.ShaderMaterial({
+   transparent:true,blending:T.AdditiveBlending,depthWrite:false,uniforms:U,side:T.DoubleSide,forceSinglePass:true,
+   vertexShader:`attribute vec3 tint;varying vec3 c;varying vec2 q;void main(){
+      vec4 p=viewMatrix*vec4(position,1.);
+      q=uv*2.-1.;p.xy+=q*4.21;
+      c=tint;gl_Position=projectionMatrix*p;
+   }`,
+   fragmentShader:`uniform float night,haze;varying vec3 c;varying vec2 q;void main(){
+      float a=dot(q,q);
+      float f=.155*exp(-6.*a)+1.05*exp(-44.*a);
+      gl_FragColor=vec4(c,smoothstep(.09,.6,night)*f*exp(-1.93*haze));
+   }`}));
+ pixels.renderOrder=21;pixels.userData.noBake=true;
  // Anglers at the rail, with rods, line, tackle boxes and bait pails.
  for(const [id,[s,z,coat]] of [[-1,-69,0x973e23],[1,-57,0x394b68],[-1,-36,0xe3a039],[1,-8,0x196260],[-1,24,0x733d37],[1,47,0xc29b47]].entries()){
    const y=pierHeight(z),x=2.03*s;

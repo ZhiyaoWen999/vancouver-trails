@@ -25,9 +25,29 @@ if(smoke){
   window.simulateForTest=seconds=>{
     const samples=Math.ceil(seconds*30);
     for(let k=0;k<samples;k++)advanceSimulation(seconds/samples);
-    return {inside:villageUI.indoor(),drawer:!!viewer.area?.shop?.drawer.open,free:st.free,
+    const h=(viewer.area?.scene||viewer.bank.b.world).getObjectByName('Trail hiker');
+    return {hiker:!!h?.visible,kind:st.watch?.kind,shot:st.watch?.state,inside:villageUI.indoor(),drawer:!!viewer.area?.shop?.drawer.open,free:st.free,
       dog:!!st.dogView,angle:st.dogAngle,pet:viewer.area?.shop?.dog.root.position.x,
       chase:!!st.canoe?.chase,auto:!!st.canoe?.auto,distance:st.canoe?.distance,strokes:st.canoe?.strokes}
+  };
+  window.checkMarket=()=>{
+    const walker={free:[-58,4.13,-36.34],face:Math.PI,yaw:0};
+    const positions=[];
+    for(const v of [5,10,-10]){
+      viewer.area.move(walker,v,0);
+      positions.push(walker.free.slice());
+    }
+    return positions;
+  };
+  window.checkPorteau=()=>{
+    const area=viewer.area;
+    const walker={free:[-2,area.at(-2,-10),-10],face:-Math.PI/2,yaw:0};
+    const positions=[];
+    for(const [along,across] of [[30,0],[55,0],[0,8],[0,-16],[-66,0]]){
+      area.move(walker,along,across);
+      positions.push(walker.free.slice());
+    }
+    return positions;
   };
   window.streetClearance=()=>{
     const {layout}=viewer.area;
@@ -43,7 +63,7 @@ if(smoke){
     return issues
   };
   window.renderTestFrame=()=>{
-   timeStep(0);weather();viewer.render(st);
+   timeStep(0);weather();viewer.render(st);observer.tick();
    const gl=viewer.gl.getContext();gl.finish();
    return [site,st.s,st.hr,Boolean(st.special),gl.getError(),gl.isContextLost()];
   };
@@ -101,7 +121,7 @@ await modal('travel');assert.equal(await p.locator('.choice img').count(),20);aw
   }
   const step=seconds=>p.evaluate(n=>window.simulateForTest(n),seconds);
   const press=key=>p.keyboard.press(key);
-  let layers=0,distance=0;
+  let layers=0,distance=0,sightings=0;
   for(let i=0;i<20;i++){
    if(i===0)await click('#close');
    else{
@@ -132,6 +152,17 @@ await modal('travel');assert.equal(await p.locator('.choice img').count(),20);aw
     await press('e');assert((await step(0)).inside);assert.equal(hash(),'#nikaido');
     await press('Escape');assert.equal(hash(),'#steveston');
     await click('#shopMap');await click('#insideNikaido');assert((await step(.3)).inside);
+    assert(!await p.isVisible('#thirdView'));
+    await press('l');
+    assert.equal(await p.locator('[data-section]').count(),8);
+    await click('[data-section="till"]');
+    assert.match(await p.textContent('#part'),/Checkout/);
+    await click('#shopPlan');await click('[data-aisle="glass"]');
+    assert.match(await p.textContent('#part'),/Glass/);
+    await press('l');await click('[data-aisle="pots"]');
+    await press('n');assert.equal(await p.textContent('#part'),'Infuser pots');
+    await click('#writeInk');assert.equal(await p.textContent('#part'),'Teapots & cups');
+    await press('l');await click('[data-aisle="inside"]');
     await press('q');assert.equal(await p.textContent('#part'),'Fountain pens');
     await click('#language');assert.equal(await p.textContent('#part'),'钢笔与墨水');
     await click('#language');await click('#writeInk');
@@ -201,6 +232,103 @@ await modal('travel');assert.equal(await p.locator('.choice img').count(),20);aw
    await go(.53);
    const start=await frame(i);
    assert.ok(Math.abs(start[1]-meters*.53)<.1);
+   await press('x');
+   await p.waitForFunction(()=>document.querySelector('#thirdView').getAttribute('aria-pressed')==='true',null,{timeout:30000});
+   await frame(i);
+   assert((await step(0)).hiker,'No hiker at '+i);
+   await press('x');assert.equal(await p.getAttribute('#thirdView','aria-pressed'),'false');
+   const wildlife={11:['raccoon','heron'],14:['marmot','pika'],18:['doe','jay']}[i];
+   assert.equal(await p.isVisible('#wildlife'),!!wildlife);
+   if(wildlife){
+     const placeHash=new URL(p.url()).hash;
+     for(const [slot,kind] of wildlife.entries()){
+       await press(slot?'q':'g');
+       assert.equal(new URL(p.url()).hash,placeHash+'-wildlife');
+       assert.equal((await step(0)).kind,kind);
+       await press('z');await frame(i);
+       await step(2.24);await frame(i);
+       assert.equal((await step(0)).shot,'action',kind);
+       assert(await p.locator('#snapAnimal.armed').count(),kind);
+       await press('p');sightings++;
+     }
+     await press('j');
+     assert.equal(await p.locator('.sighting img').count(),sightings);
+     assert.equal(await p.locator('.sighting .earned').count(),sightings);
+     if(i===18){
+       const [card]=await Promise.all([p.waitForEvent('download'),click('#saveCard')]);
+       assert.equal(card.suggestedFilename(),'Vancouver-Trails-Wildlife.jpg');
+       const bytes=fs.readFileSync(await card.path());
+       assert(bytes.length>70000&&bytes.readUInt16BE(0)===0xffd8);
+     }
+     await press('Escape');
+     if(i===18){
+       await press('e');await step(.48);await frame(i);
+       assert.equal((await step(0)).shot,'alert');
+       await p.keyboard.down('w');await step(4.1);await p.keyboard.up('w');await frame(i);
+       assert.equal((await step(0)).shot,'flee');
+       await press('b');await click('#watchWalker');await step(.16);await frame(i);
+       assert((await step(0)).hiker);await press('x')
+     }
+     await press('Escape');
+     assert.equal(new URL(p.url()).hash,placeHash);
+     assert.deepEqual(await frame(i),start);
+   }
+   if(i===7){
+    const [slope,door,back]=await p.evaluate(()=>window.checkMarket());
+    assert(slope[1]>3.85&&slope[1]<4.1&&Math.abs(slope[2]+31.34)<.01);
+    assert(door[2]>-26.16&&door[2]<-25.78);
+    assert(back[2]<-35.78&&Math.abs(back[1]-4.13)<.005);
+    // On a short landscape viewport the Mobi label used to overflow
+    // into the neighbouring ferry action. Check visible content, not
+    // just the button rectangles.
+    for(const [width,height] of [[320,568],[390,844],[568,320],[912,513],[1024,768],[1320,776]]){
+      await p.setViewportSize({width,height});
+      for(const lang of ['en','zh-CN']){
+        assert.equal(await p.getAttribute('html','lang'),lang);
+        assert.match(await p.getAttribute('#bike','aria-label'),/Mobi/);
+        const clipped=await p.evaluate(()=>{
+          const outside=b=>{const r=b.getBoundingClientRect();
+            if(r.left<0||r.right>innerWidth||r.width<34||r.height<33)return true;
+            return Array.from(b.querySelectorAll('span,svg')).some(el=>{
+              const s=el.getBoundingClientRect();
+              return s.width>0&&(s.left<r.left-1||s.right>r.right+1||s.top<r.top-1||s.bottom>r.bottom+1)
+            })};
+          return Array.from(document.querySelectorAll('#info .quick button:not([hidden])')).filter(outside).map(e=>e.id)
+        });
+        assert.deepEqual(clipped,[],'Clipped actions at '+width+' × '+height+' '+lang);
+        await click('#language');
+      }
+    }
+    await press('b');assert.equal(await p.getAttribute('#bike','aria-pressed'),'true');
+    await press('b');assert.equal(await p.getAttribute('#bike','aria-pressed'),'false');
+   }
+   if(i===11){
+    // The transfer bridge connects to shore. Both rails and the end gate
+    // should catch a walker even on a long frame.
+    const [ramp,gate,right,left,shore]=await p.evaluate(()=>window.checkPorteau());
+    assert(Math.abs(ramp[0]+32)<.02&&ramp[1]>2.5&&ramp[1]<3.0);
+    assert(gate[0]<-67.38&&gate[0]>-67.78&&gate[1]>2.4&&gate[1]<2.54);
+    assert(right[2]<-12.8&&right[2]>-13.18&&left[2]>-7.2&&left[2]<-6.82);
+    assert(shore[0]>-2&&shore[1]>4);
+   }
+   if(i===10){
+    // A trail photo should survive a small viewport without changing the
+    // live resolution, current position or view mode.
+    const buffer=()=>p.locator('#game').evaluate(g=>[g.width,g.height]);
+    const size=await buffer();
+    const [capture]=await Promise.all([p.waitForEvent('download'),press('p')]);
+    assert.match(capture.suggestedFilename(),/^Vancouver-panorama-walk-\d+m\.jpg$/);
+    const data=fs.readFileSync(await capture.path());
+    assert.equal(data.readUInt16BE(0),0xffd8);
+    const [w,h]=await p.evaluate(async src=>{
+      const bytes=Uint8Array.from(atob(src),c=>c.charCodeAt(0));
+      const image=await createImageBitmap(new Blob([bytes],{type:'image/jpeg'}));
+      const wh=[image.width,image.height];image.close();return wh;
+    },data.toString('base64'));
+    assert(w>=2048&&Math.abs(w/h-size[0]/size[1])<.004);
+    assert.deepEqual(await buffer(),size);
+    assert.deepEqual((await frame(i)).slice(0,2),start.slice(0,2));
+   }
    await click('#experience');
    if(i===18){
     for(const [en,zh] of [['Pitch tent','搭帐篷'],['Light lantern','点亮营灯'],['Secure food','收好食物'],['Dawn at the lake','去湖边看日出']]){
@@ -276,6 +404,14 @@ await modal('travel');assert.equal(await p.locator('.choice img').count(),20);aw
   assert.equal(await p.textContent('#sceneTitle'),'Nikaido');
   assert.equal(await p.textContent('#idx'),'17 / 20');
   await press('e');assert.equal(new URL(p.url()).hash,'#steveston');
+  assert.equal(sightings,6);
+  await p.goto(offline+'#golden-wildlife');
+  await p.waitForSelector('#observe',{state:'visible'});
+  assert.equal((await step(0)).kind,'doe');
+  await press('j');assert.equal(await p.locator('.sighting img').count(),6);
+  await click('[data-visit="heron"]');
+  await p.waitForFunction(()=>window.simulateForTest(0).kind==='heron');
+  await frame(11);
   assert.equal(layers,9);assert.equal(distance.toFixed(3),'2741.849');assert.deepEqual(errors,[]);
   console.log('PASS',distance.toFixed(3),'m',layers,'surface layers');return;
  }

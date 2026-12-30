@@ -112,8 +112,8 @@ async function upgradeCamp(ctx) {
     const tentG = new T.Group(), lanternG = new T.Group(), fireG = new T.Group(), bagG = new T.Group(), dawnG = new T.Group();
     for (const g of [tentG, lanternG, fireG, bagG, dawnG]) { g.visible = false; g.userData.noBake = true; decor.add(g); }
     // Coastal Howe Sound timber pier extending west into open fjord + bleached beach driftwood.
-    solids.addGeometry(campM.porteau_pier, -42.5, d.water + 1.6, -10.0, 0, 1.65, 1.05, 1.2);
-    for (const [dx, dz, ry, sc] of [[cx - 7.8, cz + 4.8, .35, 1.05], [cx - 10.5, cz - 4.5, -.65, 1.15], [-24, 6, .2, 1.35], [-31, -2, -.4, 1.25], [-34, 15, .9, 1.18]])
+    const landing=porteauLanding(ctx);
+    for (const [dx, dz, ry, sc] of [[cx - 10.5, cz - 4.5, -.65, 1.15], [-24, 6, .2, 1.35], [-31, -2, -.4, 1.25], [-34, 15, .9, 1.18]])
       solids.addGeometry(campM.bleached_driftwood, dx, gy(dx, dz) - .06, dz, ry, sc, sc, sc);
     // Always-present pitch: gravel tent pad with timber border, picnic table, fire ring and hang pole.
     solids.box(cx, gy(cx, cz) - .02, cz, 4.4, .14, 4, 0x9a8d78, 0);
@@ -164,7 +164,7 @@ async function upgradeCamp(ctx) {
       if (n >= 1 && n !== 1) tentG.scale.set(1, 1, 1);
       if (n > 3) bagG.position.y = py + 2.5;
     }
-    return { stage: () => stage, set: (n, t) => set(n, t), view, max: 4, spot: [cx, cz] };
+    return { stage: () => stage, set: (n, t) => set(n, t), view, max: 4, spot: [cx, cz],landing };
   } finally { setSeed(saved); }
 }
 
@@ -258,4 +258,128 @@ function buildWedgemountShelter({decor,U,hx,hy,hz,hRot,tx,ty,tz}){
  wood.bake(decor,mat(U,'CEDAR',true));
  metal.bake(decor,mat(U,'HARDWARE',true));dark.bake(decor,mat(U,'PLACE',true));
  return P(0,3.29,2.694)
+}
+
+// A coastal transfer bridge seen end-on from the Porteau beach.
+// Reference: BC Parks, Porteau Cove gallery (RS_2679, RS_2678). Model
+// dimensions are illustrative. Only this deck changes the walking surface.
+function porteauLanding({d,ground,decor,U,logs,solids}){
+  const steel=0x485659,rail=0x8e9490,black=0x2a3030,timber=0x796550,cream=0xe7e1c6;
+  const r=habitatRandom(13032),floor=d.water+2.23,z0=-10;
+  const deck=(u,v=0)=>mix(ground(-u,z0+v)+.066,floor,ease(16,34,u))-.47*ease(57,69,u);
+  const at=(u,v,h=0)=>[-u,deck(u,v)+h,z0+v];
+  const pipe=(a,b,w,c,q=w)=>solids.rod(a,b,w,c,q,4);
+  const half=3.68;
+  // Short apron follows the slope of the bank before it meets the
+  // level span. Split the concrete to match expansion joints.
+  for(let k=0;k<53;k++){
+    const a=16+k,b=a+1;
+    for(let j=-4;j<4;j++){
+      const x=half*j/4,y=half*(j+1)/4;
+      solids.quad(at(a,x),at(b,x),at(b,y),at(a,y),shade(0x948b79,.968+.048*noise(k*.23,j*.17)));
+    }
+    for(const sign of [-1,1]){
+      const h=half*sign;
+      solids.quad(at(a,h),at(a,h,-.52),at(b,h,-.52),at(b,h),0x544d43);
+      solids.quad(at(a,h*.774,.012),at(b,h*.774,.012),at(b,h*.747,.012),at(a,h*.747,.012),0xecc473);
+      if(k%3===0&&k<50){
+        const v=sign*3.52;
+        const p=at(a,v);
+        pipe([p[0],Math.min(ground(p[0],p[2])-.4,d.water-.34),p[2]],at(a,v,.081),.207,0x565550);
+        pipe(at(a,v,-.014),at(a,v,1.12),.104,timber);
+        for(const y of [.25,.656,1.067])pipe(at(a,v,y),at(a+3,v,y),y>1?.086:.054,y>1?timber:rail);
+        pipe(at(a,v,-1.89),at(a+3,v,-.26),.106,steel)
+      }
+    }
+    if(k%6===1)pipe(at(a,-half,.003),at(a,half,.003),.024,0x45413c);
+    if(k>39&&k%2)pipe(at(a,-3.46,.021),at(a,3.46,.021),.061,steel);
+  }
+  // Bolted end frames, overhead sheaves, catwalk, diagonals, push knees.
+  const head=55.5,H=10.31,q=(u,v,h)=>[-head-u,floor+h,z0+v];
+  for(const sign of [-1,1]){
+    const a=sign*3.77;
+    for(const u of [-1.57,1.57]){
+      const P=h=>q(u*(1.34-.07*h),a+.034*sign*(H-h),h);
+      pipe(P(-3.82),P(H),.218,steel,.141);
+      for(let j=0;j<5;j++){
+        const h=2*j,A=P(h),B=P(h+2),C=q(-u*(1.34-.07*(h+2)),a+.034*sign*(H-h-2),h+2);
+        pipe(A,C,.059,steel);
+        pipe(C,B,.085,rail)
+      }
+      pipe(P(H-.27),P(H+.265),.248,black);
+      // Upper stay cables down to the timber dolphins.
+      pipe(P(H),q(6.3*Math.sign(u),a,.15),.036,black);
+      pipe(P(H-.21),q(6.3*Math.sign(u),a+sign*.22,.14),.032,steel)
+    }
+    for(const u of [-.69,.21,.86]){
+      for(const offset of [-.22,.22]){
+        const axis=a+offset;
+        solids.rod(q(u,axis-.095,H+.21),q(u,axis+.095,H+.21),.374,black,.374,12,true);
+        solids.rod(q(u,axis-.125,H+.21),q(u,axis+.125,H+.21),.227,rail,.227,12,true);
+      }
+      pipe(q(u,a,H+.21),q(4.8+.13*u,a,.29),.039,black)
+    }
+    for(let j=0;j<=27;j++)pipe(q(-1.31,a-.22,H*j/28),q(-1.31,a+.22,H*j/28),.026,rail);
+    for(const u of [49.1,60,65.6,68.24]){
+      const z=z0+sign*4.06;
+      logs.rod([-u,d.water-1.75,z],[-u,floor+1.4,z],.28,0x534637,.253,9,true);
+      solids.rod([-u,floor+1.11,z],[-u,floor+1.42,z],.27,cream,.26,10,true);
+      pipe([-u,d.water+.32,z],[-u,floor-.18,z],.392,black)
+    }
+    const x=-31,base=deck(31,sign*3.47),z=z0+sign*3.56;
+    for(const u of [-.79,.79]){
+      const top=[x+u,base+4.22,z];
+      solids.rod([x+u,base-.08,z],top,.196,black,.176,8,true);
+      for(let j=0;j<3;j++)solids.rod([x+u,base+3.01+.24*j,z],[x+u,base+3.107+.24*j,z],.193,cream,.193,8);
+      pipe(top,[x,base+5.77,z],.071,rail)
+    }
+    pipe([x,base+5.46,z],[x,base+7.91,z],.048,steel,.023);
+    for(let j=0;j<5;j++)solids.box(x,base+5.61+j*.148,z,.45,.078,.32,steel)
+  }
+  for(const h of [H,H-.52,H+1.24]){
+    for(const u of [-.87,.87])pipe(q(u,-4.3,h),q(u,4.3,h),h===H?.209:h>H?.036:.128,h>H?rail:steel)
+  }
+  for(let i=-6;i<=6;i++){
+    const v=.68*i;
+    for(const u of [-.87,.87])pipe(q(u,v,H),q(u,v,H+1.24),.032,rail);
+    if(i<6)pipe(q(-.87,v,H-.52),q(-.87,v+.68,H),.048,steel)
+  }
+  for(let i=-5;i<=5;i++)pipe(at(68.14,i*.6,0),at(68.14,i*.6,1.19),.035,rail);
+  for(const h of [.49,1.18])pipe(at(68.14,-3.46,h),at(68.14,3.46,h),.056,rail);
+  // Shingle, salt-bleached wrack and eroded rock outcrops on the two
+  // sides. A separate random stream keeps camp and trail details stable.
+  const pebble=new Batch();
+  for(let k=0;k<1832;k++){
+    const x=r(-47,-2.4),z=r(-47,12),y=ground(x,z);
+    if(y<d.water-.18||y>d.water+5.41||x< -14.5&&abs(z-z0)<4.44||noise(.27*x,.42*z)<r(.19,.61))continue;
+    const w=r(.028,.12)+.14*pow(r(),4),c=blend(0x3e4142,0xaca18b,r(.03,.98)),h=w*r(.26,.68);
+    const edge=(i,t)=>[x+w*cos(i*TAU/5)*t,y+(t===1?-.51:.57)*h,z+w*.78*sin(i*TAU/5)*t];
+    for(let j=0;j<5;j++){
+      pebble.quad(edge(j,1),edge(j+1,1),edge(j+1,.71),edge(j,.71),shade(c,.46),c);
+      pebble.tri(edge(j,.71),edge(j+1,.71),[x,y+h,z],c,shade(c,.82),shade(c,1.11))
+    }
+  }
+  pebble.bake(decor,mat(U,'STONE',true));
+  for(const [x,z,size,a] of [[-11.5,-17,.86,-.2],[-17,-4,1.15,.35],[-29,-21,1.03,-.5],[-9.2,-7,.66,-1.14],[-41,3,1.06,.28]]){
+    const length=size*r(3.41,5.2),radius=size*r(.14,.22);
+    const p=(j,dx=0,dz=0,h=0)=>{
+      const X=x+length*j*sin(a),Z=z+length*j*cos(a);
+      return [X+dx,ground(X,Z)+radius*.676+h,Z+dz]
+    };
+    for(let i=0;i<6;i++)logs.rod(p(i/6),p((i+1)/6),radius*(1.2-.086*i),shade(0xb3a18c,r(.87,1.04)),radius*(1.114-.086*i),9,true);
+    for(let i=0;i<12;i++){
+      const b=2.4*i,h=size*r(.2,.77),end=p(0,-h*cos(b),-h*.61,h*sin(b));
+      logs.rod(p(0),end,radius*.5,0x9f8669,radius*.13,5,true)
+    }
+  }
+  return {
+    height(x,z){if(x<=-16&&x>=-69&&abs(z-z0)<3.72)return deck(-x,z-z0)+.071},
+    allows(x,z,X,Z){
+      const on=(a,b)=>a<=-16&&a>=-69&&abs(b-z0)<3.72;
+      if(!on(x,z)&&!on(X,Z))return true;
+      if(X>-16)return true;
+      // Allow entry at the beach end and keep the ironwork solid.
+      return abs(Z-z0)<3.17&&X> -67.77&&on(X,Z)
+    }
+  }
 }

@@ -250,7 +250,12 @@ const cityCladding=`
   nightCity+=vec3(.034,.036,.032)*light*(1.-pane);
   vec3 lights=lamp*windowShape*power;
   #ifdef DOWNTOWN
-    lights*=1.20;
+    // Glass and concrete remain visible between the lit offices. Steeper
+    // haze near the ground gives the river of lights a lower boundary.
+    lights*=1.33;
+    float hazeBand=exp(-max(0.,wp.y-5.)*.013);
+    nightCity+=vec3(.031,.067,.111)*(.46+.79*reflection)*(.46+.61*mass);
+    nightCity+=vec3(.073,.043,.033)*hazeBand;
     nightCity+=vec3(.033,.028,.031)*smoothstep(52.,163.,wp.y);
     lights*=mix(vec3(1.,.889,.731),vec3(.83,.984,1.),suite);
     lights+=vec3(.97,.727,.367)*.125*pow(1.-smoothstep(2.,62.,wp.y),3.);
@@ -275,7 +280,9 @@ function cypressInlet({U,decor,r,blocks,bands,lamp,emit,mount,material,animation
    const radius=7150+layer*1640;
    function pt(i,v){
      const a=i*.0033,k=layer*1237;
-     const high=28+layer*69+164*noise(i*.006,10+k)+101*noise(i*.019,k+2)+21*noise(i*.088,k)+6*noise(i*.49,k);
+     const spurs=pow(noise(i*.018,k+13),2)*noise(i*.006,7+k);
+     const high=29+layer*61+147*noise(i*.006,10+k)+111*noise(i*.019,k+2)
+        +31*noise(i*.088,k)+13*noise(i*.49,k)+(126+39*layer)*spurs;
      return [(radius-650+v*650)*sin(a),mix(-15,high,v),(radius-650+v*650)*cos(a)];
    }
    for(let j=-540;j<540;j++){
@@ -285,16 +292,22 @@ function cypressInlet({U,decor,r,blocks,bands,lamp,emit,mount,material,animation
  }
  mount(hazeHills,material(worldVert,`
   varying vec3 wp,hue;
+  uniform float deepNight;
   void main(){
     float d=length(cameraPosition-wp);
     float top=smoothstep(.0,1.,wp.y/470.);
     float bankTexture=fnoise(wp.xy*vec2(.004,.018)+wp.z*.003);
     vec3 base=hue*(.78+.39*bankTexture);
-    vec3 day=mix(grade(base,d,wp.y),base, .22*(1.-haze));
-    float cityGlow=exp(-4.2*max(0.,wp.y)/420.);
-    vec3 c=mix(vec3(.062,.069,.103),vec3(.176,.156,.193),smoothstep(5250.,12400.,d));
-    c+=vec3(.244,.147,.051)*(.51+.68*bankTexture)*cityGlow;
-    c+=vec3(.147,.079,.033)*smoothstep(6910.,10212.,d)*(.9-.7*top);
+    vec3 day=mix(grade(base,d,wp.y),base, .39*(1.-haze));
+    float cityGlow=exp(-max(0.,wp.y)*.0083);
+    float far=smoothstep(5670.,12410.,d);
+    float folds=fnoise(vec2(wp.x*.009+wp.y*.007,wp.y*.0022+wp.z*.005));
+    float mist=clamp(.81*far+.14*folds+.12*bankTexture+.18*haze,0.,1.);
+    vec3 c=mix(vec3(.034,.062,.119),vec3(.218,.255,.405),mist);
+    c*=.78+.28*bankTexture+.16*folds;
+    c+=vec3(.38,.157,.043)*(.35+.89*bankTexture)*cityGlow;
+    c+=vec3(.138,.063,.052)*far*(1.-.82*top);
+    c*=mix(vec3(1.),vec3(.5,.58,.67),deepNight);
     gl_FragColor=vec4(mix(day,c,smoothstep(.06,.65,night)),1.);
   }`));
  const coast=x=>2104+85*sin(.004*x)+68*noise(.016*x,11)+43*noise(.027*x,3);
@@ -334,9 +347,28 @@ function cypressInlet({U,decor,r,blocks,bands,lamp,emit,mount,material,animation
      c+=mix(vec3(1.,.565,.162),vec3(1.,.946,.754),smoothstep(.63,.92,fill))*light*(.19+.41*pow(fill,2.)+road*.29);
      c+=vec3(.988,.724,.383)*(.27+.82*fill)*road*occupied;
      c*=vec3(1.,.989,.965)*(1.-.29*dist)*exp(-haze*.00057*d);
-     c+=vec3(.097,.066,.036)*dist;
+     c+=vec3(.07,.067,.088)*dist;
+     c*=mix(vec3(.92,.946,1.14),vec3(1.,.95,.94),road);
      c=mix(c,vec3(.129,.119,.133),smoothstep(3920.,5060.,wp.z)*.98);
-     vec3 day=grade(hue*(.54+.42*fill+.38*road),d,wp.y);
+     // At midday the same street layout reads as dark boulevards,
+     // groups of roof planes and trees. Filter at the pixel footprint
+     // instead of retaining the very small night-light grid.
+     vec3 day=vec3(0.);
+     if(night<.67){
+       vec2 parcels=blocks*vec2(.055,.075);
+       float lot=N(floor(parcels)+.5);
+       float footprint=length(fwidth(parcels));
+       float treeCover=fnoise(p*.037)*.41+.59*breaks;
+       float shape=1.-smoothstep(.23,.38+min(.31,footprint*.32),length(fract(parcels)-.5));
+       float settled=smoothstep(.283,.693,treeCover);
+       float densityDay=mix(shape,.38,smoothstep(.37,1.16,footprint))*settled;
+       vec3 leaves=mix(vec3(.069,.164,.143),vec3(.279,.359,.19),mask)*(.62+.69*fill);
+       vec3 rooftops=mix(vec3(.226,.229,.199),vec3(.855,.785,.68),lot);
+       vec3 suburban=mix(leaves,rooftops,densityDay);
+       suburban=mix(suburban,vec3(.427,.418,.383),.47*road);
+       day=grade(suburban,d,wp.y);
+       day=mix(day,vec3(.599,.707,.852),.13*dist);
+     }
      gl_FragColor=vec4(mix(day,c,smoothstep(.07,.67,night)),1.);
    }`);
  mount(street,district);
@@ -410,7 +442,9 @@ function cypressInlet({U,decor,r,blocks,bands,lamp,emit,mount,material,animation
    float d=length(wp-cameraPosition);
    float canopy=fnoise(wp.xz*.17+wp.y*.23);
    vec3 day=grade(hue*(.43+canopy),d,wp.y);
-   vec3 dim=hue*vec3(.135,.126,.144)*(.35+.83*canopy)+vec3(.007,.009,.022)+.09*haze;
+   float edge=smoothstep(1420.,2250.,d)*(.68+.32*canopy);
+   vec3 dim=hue*vec3(.141,.163,.184)*(.44+.93*canopy)+vec3(.008,.017,.035)+.09*haze;
+   dim+=vec3(.014,.031,.044)*edge;
    gl_FragColor=vec4(mix(day,dim,smoothstep(.033,.644,night)),1.);
   }`));
  // An oblique 473 m main span. Two portal frames, deck beams, twin

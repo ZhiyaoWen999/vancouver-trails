@@ -130,30 +130,50 @@ async function upgradeBrandywine(ctx){
    float lichen=fnoise(shifted.xz*.84+wp.y*.53+1.6*detail);
    float crack=smoothstep(.23,.43,.47*detail+.25*tone+.28*pits);
    float sun=max(0.,dot(n,normalize(vec3(.56,.78,-.45))));
-   float heightShade=smoothstep(17.,74.,h+wp.x*.13+9.*weather);
-   float wet=1.-smoothstep(4.,36.,h+10.*pits);
+   // Leaf shadows break up the exposed rim. Water darkens the joints
+   // and the downwind face of the amphitheatre, not the entire base.
+   float drips=fnoise(vec2(q.x*.38,wp.y*.071)+.51*weather);
+   float breakUp=fnoise(wp.xz*.065+vec2(wp.y*.029,-wp.y*.037));
+   float heightShade=smoothstep(8.,78.,h+wp.x*.19+17.*(breakUp-.38)+8.*weather);
+   float wet=1.-smoothstep(1.,39.,h+19.*(pits-.5)+21.*(breakUp-.5));
    float ledge=smoothstep(-.21,.71,n.y);
-   float pale=smoothstep(54.,76.,h+8.*weather-6.*bed);
+   float pale=smoothstep(40.,77.,h+13.*weather-7.*bed+13.*(drips-.5));
    vec3 ash=mix(vec3(.249,.259,.292),vec3(.573,.559,.526),.31*tone+.44*pale+.45*detail);
    ash*=.29+.54*tone+.72*detail+.47*bed+.21*pits;
    ash*=.68+.32*crack;
    ash*=hue.r*1.91;
-   float moss=smoothstep(.51,.74,.41*lichen+.22*weather+.29*ledge+.14*pits-.21*detail);
-   vec3 foliage=mix(vec3(.078,.119,.048),vec3(.398,.444,.216),lichen*bed+tone*.42);
+   float seep=smoothstep(.39,.73,.61*drips+.22*bed+.17*lichen);
+   float crevice=1.-smoothstep(.03,.39,n.y);
+   float fracture=1.-smoothstep(.012,.063,abs(drips+.27*tone-.622));
+   ash*=1.-(.24*seep+.29*fracture)*crevice;
+   ash+=vec3(.084,.053,.023)*pale*(.26+bed);
+   float moss=smoothstep(.43,.653,.33*lichen+.16*weather+.212*ledge+.18*drips+.265*breakUp-.16*detail);
+   moss*=smoothstep(3.,27.,h+8.*weather);
+   vec3 foliage=mix(vec3(.047,.113,.062),vec3(.315,.435,.161),lichen*bed+tone*.47);
+   foliage*=.68+.66*lichen+.31*seep;
    vec3 c=mix(ash,foliage,moss*.9);
    if(hue.g>hue.r)c=hue*(.48+1.14*lichen+.37*detail);
    float ao=.52+.48*smoothstep(-.56,.44,n.y+.22*weather);
-   c*=mix(vec3(.34,.418,.528),vec3(1.07,1.045,.986),heightShade)*ao;
-   c+=vec3(.91,.841,.752)*ash*sun*heightShade*.338*(1.-haze);
-   c=mix(c,c*vec3(.34,.43,.5),wet);
-   c+=vec3(.036,.057,.067)*(1.-heightShade);
+   c*=mix(vec3(.53,.594,.673),vec3(1.122,1.08,.967),heightShade)*ao;
+   float clear=smoothstep(.27,.62,.71*breakUp+.29*weather);
+   float keyLight=heightShade*(.34+.66*clear)*(1.-haze);
+   c*=.78+.22*clear;
+   c+=vec3(.97,.862,.719)*ash*sun*keyLight*.483*(1.-.78*moss);
+   c*=mix(vec3(1.),vec3(.59,.62,.68),wet);
+   c+=vec3(.054,.058,.061)*(1.-heightShade);
+   // The fan of damp talus is paler than the vertical basalt above.
+   float scree=ledge*(1.-smoothstep(3.,18.,h+4.*weather));
+   c=mix(c,c*vec3(1.32,1.21,1.03)+vec3(.153,.12,.098)*(.67+detail),scree*.87);
+   float rockDamp=1.-smoothstep(.27,1.72,h+.4*weather);
+   c*=1.-rockDamp*.36;
+   c+=vec3(.027,.044,.042)*seep*(wet+rain*.7)*smoothstep(.54,.91,lichen);
    gl_FragColor=vec4(grade(c,d,wp.y),1.);
   }`);
  rock.bake(decor,rockMat);
  // Greenery grows in pockets on the shelves rather than in a uniform rim.
  function bush([x,y,z],size){
    const col=shade(rnd()<.44?0x477129:0x2b4c1c,rand(.65,1.26));
-   for(let k=0;k<33;k++){
+   for(let k=0;k<23;k++){
     const a=k*2.4,w=size*rand(.16,.45),r=size*rnd(),dx=cos(a),dz=sin(a),
       X=x+r*dx,Z=z+r*dz,Y0=y+size*(rnd()-.32);
     const t=shade(col,rand(.52,1.17));
@@ -177,19 +197,34 @@ async function upgradeBrandywine(ctx){
    const p=rim(rand(93,123),rand(.019,.58));
    if(Math.hypot(p[0]-lx,p[2]-lz)>16)ctx.firTree(p[0],p[1]-.19,p[2],rand(1.06,3.8),'rim')
  }
- for(let i=0;i<1510;i++){
-   const s=rand(left,right),h=[39.1,53.4,61.02,69.86,69.86,38.95][i%6]+rand(-.55,.42);
-   if(abs(s)<9&&h>57||val(s*.15,h*.32)<-.11)continue;
-   const p=wallPoint(s,h,-.75);
-   if(Math.hypot(p[0]-lx,p[2]-lz)>28)bush(p,rand(.32,1.35));
-   if(i%19===0&&abs(s)>14)pine(p,rand(3,8));
+ // Colonies of ferns and shrubs trail down the wet joints below a
+ // bench. Keep the central channel and the fresh rock faces exposed.
+ for(let i=0;i<406;i++){
+   const s=rand(left,right),h=[38.8,53.3,61.02,69.9,69.7,29.8,50.2][i%7]+rand(-1.65,1.15);
+   if(abs(s)<9&&h>57||val(s*.074,h*.133)<-.19)continue;
+   const p=wallPoint(s,h,-.61);
+   if(Math.hypot(p[0]-lx,p[2]-lz)<17)continue;
+   const size=rand(.73,2.05),droop=rand(.32,4.38);
+   for(let j=0;j<8;j++){
+     const t=j/8,offset=rand(-1,1)*size;
+     const q=wallPoint(s+offset,h+rand(-.52,.48)-t*t*droop,-.52);
+     bush(q,size*rand(.54,1.11)*(1.-.57*t));
+   }
+   if(i%9===0&&abs(s)>14&&h>36)pine(p,rand(2.1,7.5));
+ }
+ // Saplings lean over the lip from the near wall. Leave the opening
+ // through the two railings unobstructed for both cameras.
+ for(const [s,h,w] of [[121,69,8],[118,69,13],[113,68,19],[109,69,11],[106,70,16],[-125,69,19],[-120,69,24],[-116,68,18],[-104,64,12]]){
+   const [x,y,z]=wallPoint(s,h,-.32);
+   ctx.firTree(x,y-1.3,z,w,'rimEdge');
  }
  const plantMat=shader(`
    void main(){
      float cover=smoothstep(20.,72.,wp.y-pool);
+     float cluster=fnoise(wp.xz*.188+wp.y*.135);
      float leaf=N(wp.xz*6.1+wp.y*3.67),tuft=fnoise(wp.xz*2.2+wp.y*.74);
      if(leaf*.47+tuft*.53<.29)discard;
-     vec3 c=hue*(.22+.37*cover+.68*leaf+.47*tuft)*vec3(1.04,1.,.84);
+     vec3 c=hue*(.19+.34*cover+.64*leaf+.41*tuft)*vec3(.98,1.,.92)*(.69+.73*cluster);
      c+=vec3(.04,.077,.101)*(1.-cover);
      c=mix(c,vec3(.9,.945,.969),ice*.5*cover);
      gl_FragColor=vec4(grade(c,length(cameraPosition-wp),wp.y),1.);
@@ -198,11 +233,13 @@ async function upgradeBrandywine(ctx){
  // Uneven banks with a hollow under the jet, then an outlet toward the lookout.
  const foot=polar(0,43,0);
  function bank(s,t){
-   const a=A+s/r0,reach=mix(16,32,ease(13,43,abs(s)))+3.5*sin(.12*s);
+   const reach=mix(16,32,ease(13,43,abs(s)))+3.5*sin(.12*s);
    const r=mix(reach,62,t);
    const lobe=ease(12,43,abs(s));
-   const h=-5.1+(6.3+16*lobe+3*sin(.17*s))*t**1.36+2.7*val(s*.27,r*.15)+1.5*val(s*.86,r*.61);
-   return polar(s,r,h);
+   const h=-4.45+(6.9+18*lobe+2.6*sin(.17*s))*t**1.29+2.18*val(s*.27,r*.15)+1.37*val(s*.86,r*.61);
+   // The plunge pool is scoured below the jet. Keep this hollow in
+   // the same mesh used to calculate shoreline foam and refraction.
+   return polar(s,r,h-4.7*(1-ease(6,14,Math.hypot(r-43,s*.85))));
  }
  let last;
  for(let i=0;i<=268;i++){
@@ -215,9 +252,15 @@ async function upgradeBrandywine(ctx){
  }
  for(let i=0;i<2100;i++){
    const s=rand(left,right),t=rnd()*.74,p=bank(s,t);
-   if(Math.hypot(p[0]-foot[0],p[2]-foot[2])<11||p[1]<Y-1.1)continue;
-   const w=.24+rnd()**4*2.56;
-   block(rubble,p,w,w*.83,w*1.24,shade(0x857d6f,rand(.58,1.17)),rand(0,TAU));
+   if(Math.hypot(p[0]-foot[0],p[2]-foot[2])<14||p[1]<Y-1.1)continue;
+   const w=.24+rnd()**3.2*2.12;
+   const tint=shade(0x857d6f,rand(.58,1.17)),angle=rand(0,TAU);
+   if(w>1.02)rubble.addGeometry(scans[[1,3,5,7,9,13,17][i%7]],p[0],p[1]-.14,p[2],angle,w*1.64,w*1.21,w*1.83,tint);
+   else block(rubble,p,w,w*.83,w*1.24,tint,angle);
+ }
+ for(const [s,t,h] of [[-118,.61,28],[-110,.69,39],[-102,.55,36],[-99,.68,27],[-94,.53,23],[-91,.72,29]]){
+   const [x,y,z]=bank(s,t);
+   ctx.firTree(x,y-.9,z,h,'rimEdge');
  }
  rubble.bake(decor,rockMat);
  const wetShader=`
@@ -272,7 +315,7 @@ async function upgradeBrandywine(ctx){
      float boil=mix(fnoise(flowA*.88+3.2*swell),fnoise(flowB*.88+3.2*swell),blend);
      float lace=mix(N(flowA*vec2(3.7,2.1)+4.1*boil),N(flowB*vec2(3.7,2.1)+4.1*boil),blend);
      float wave=d*2.85-t*5.4+8.*swell+3.6*boil+1.3*sin(q.x*.72+q.y*.32-t);
-     float crest=pow(.5+.5*cos(wave),5.);
+     float crest=pow(.5+.5*cos(wave),5.)*(.45+.66*boil);
      float ripple=N(wp.xz*vec2(1.9,6.4)+vec2(.51,-1.42)*t);
      float jetCloud=1.-smoothstep(3.,14.,d+6.*(.5-swell)+5.*(.5-boil));
      float plume=exp(-.046*abs(q.y)-.009*pow(abs(q.x+4.*sin(.21*q.y)+5.*swell-2.5),2.))*smoothstep(0.,10.,q.y);
@@ -311,10 +354,13 @@ async function upgradeBrandywine(ctx){
  // At the lip the creek runs forward. After separation the drop follows
  // y = 1/2 g t², with slightly different initial speeds across the crest.
  const jet=(u,q,layer)=>{
-   const spread=1+q*q*.25+q*q*q*.47;
-   const s=u*6.5*spread+.21*sin(u*27+q*8)*q+.26*q*q*sin(21*u);
+   // The core stays coherent under gravity. Thin veils peel off the
+   // sides and shear downwind with a wider cone of entrained air.
+   const release=q*q*(.42+.58*q);
+   const spread=1-.09*q+(.51+.61*layer)*release;
+   const s=u*6.5*spread+.28*sin(u*27+q*8)*q+.52*release*sin(21*u)+release*(.67+.69*layer);
    const drop=70*q*q;
-   const throwOut=10*q+(.77*sin(13*u)+.35*cos(31*u))*q+layer*q*1.31;
+   const throwOut=10*q+(.86*sin(13*u)+.53*cos(31*u))*q+layer*q*(.93+1.23*q);
    return polar(s,53-throwOut-.22-layer*.13,70.11-drop+.13*sin(u*7+q*6));
  };
  const feed=new Batch();
@@ -340,16 +386,27 @@ async function upgradeBrandywine(ctx){
       float b=fnoise(flow*vec2(3.7,3.2)+vec2(a*.9,1.));
       float split=fnoise(vec2(x*17.+q*.37,4.26+phase*.19));
       float stripe=fnoise(vec2(x*56.+a*1.2,flight*1.8));
-      float wide=abs(x)+.19*(a-.5)+.44*(b-.5)*q;
-      float edge=1.-smoothstep(.74-.18*q,1.,wide);
-      float foam=smoothstep(.27,.73,.30*a+.26*b+.24*stripe+.20*split+.08*q);
-      float alpha=edge*(.72+.25*foam)*mix(.99,.57,q)*(.57+.43*smoothstep(.27,.64,split));
-      if(layer>.5)alpha*=smoothstep(.38,.69,.41*split+.59*a)*.84;
-      if(layer>1.5)alpha*=.58;
-      float density=smoothstep(.1,.82,split*.6+.26*stripe+.23*b);
-      vec3 c=mix(vec3(.146,.318,.41),vec3(.96,1.,1.),.12+.53*density+.37*foam);
-      c*=.88+.12*q+.15*stripe;
-      c+=.067*smoothstep(.82,1.,q);
+      float churn=fnoise(vec2(x*8.3+2.18*a,flight*5.5+split*3.4));
+      float breakaway=smoothstep(.22,.97,q);
+      float bubbles=.37*b+.26*churn+.23*a+.14*stripe;
+      float wind=.178*(a-.5)+breakaway*(.672*(b-.5)+.45*(churn-.5));
+      float wide=abs(x)+wind;
+      float edge=1.-smoothstep(.91-.37*breakaway,1.,wide);
+      float foam=smoothstep(.26,.70,bubbles+.075*q);
+      float density=smoothstep(.14,.83,split*.47+.33*stripe+.2*b);
+      float alpha=edge*(.83+.139*foam)*mix(1.,.719,breakaway);
+      float rope=smoothstep(.26,.73,.698*split+.302*bubbles);
+      if(layer>.5){
+        alpha*=smoothstep(.28,.72,.64*bubbles+.36*split)*(.54+.26*breakaway);
+        if(layer>1.5)alpha*=breakaway*.84;
+      }
+      // The opaque core is white in full sun. Light through the
+      // lip and the outer fringes picks up glacial blue and cliff shade.
+      float aerated=.33+.21*rope+.17*density+.29*foam+.051*breakaway;
+      vec3 c=mix(vec3(.234,.425,.494),vec3(1.125,1.143,1.124),aerated);
+      c*=.823+.113*stripe+.135*churn+.082*breakaway;
+      c+=.121*(1.-smoothstep(.0,.079,q))*foam;
+      c*=1.-.092*haze-.081*lightMix;
       gl_FragColor=vec4(grade(c,length(wp-cameraPosition),wp.y),alpha);
     }`,{transparent:true,depthWrite:false}));
    m.renderOrder=11+layer;
@@ -370,9 +427,9 @@ async function upgradeBrandywine(ctx){
      float q=fract(uv.y+phase/3.78);
      vec2 side=vec2(-outflow.y,outflow.x);
      float seed=fract(uv.y*84.7);
-     vec2 p=hit+10.*(q-1.)*outflow+uv.x*side*(6.4+4.1*q*q)+outflow*q*(seed-.3)*5.;
+     vec2 p=hit+10.*(q-1.)*outflow+uv.x*side*(6.4+8.8*q*q*q)+outflow*q*(seed-.3)*7.;
      vec3 w=vec3(p.x,${(Y+70).toFixed(3)}-70.*q*q,p.y);
-     alpha=smoothstep(.09,.65,q)*(.08+.27*seed);
+     alpha=smoothstep(.09,.65,q)*(.068+.213*seed);
      gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);gl_PointSize=1.+seed*1.12;
     }`,
   fragmentShader:`uniform float night;varying float alpha;
@@ -380,8 +437,8 @@ async function upgradeBrandywine(ctx){
  mistPts.renderOrder=15;decor.add(mistPts);
  const vapor=new Batch();
  for(let i=0;i<68;i++){
-   let a=rand(0,TAU),r=rand(1,14);
-   const p=[foot[0]+r*cos(a),Y+rand(1,11.8),foot[2]+r*sin(a)-4],color=[rnd(),rand(.28,1),rnd()];
+   let a=rand(0,TAU),r=rand(1,19);
+   const p=[foot[0]+r*cos(a)+2.7,Y+rand(1.,23.7)*(1.-.019*r),foot[2]+r*sin(a)-4],color=[rnd(),rand(.28,1),rnd()];
    const j=vapor.point(p,color,-1,-1);vapor.point(p,color,1,-1);vapor.point(p,color,1,1);vapor.point(p,color,-1,1);
    vapor.ix.push(j,j+1,j+2,j,j+2,j+3);
  }
@@ -389,7 +446,7 @@ async function upgradeBrandywine(ctx){
   void main(){
     float n=fnoise(2.9*coord+vec2(phase*-.22,-phase*.42)+hue.x*32.);
     float a=1.-smoothstep(.04,.97,length(coord)+.71*(n-.49));
-    gl_FragColor=vec4(grade(vec3(.74,.865,.918),100.,wp.y),a*(.046+.092*hue.z));
+    gl_FragColor=vec4(grade(vec3(.746,.813,.857)+.111*hue.y,100.,wp.y),a*(.062+.123*hue.z));
   }`,{transparent:true,depthWrite:false,vertexShader:`
    attribute vec3 tint;uniform float phase;
    varying vec3 wp,hue;varying vec2 coord;
@@ -397,7 +454,7 @@ async function upgradeBrandywine(ctx){
     coord=uv;wp=position;hue=tint;
     vec4 p=modelViewMatrix*vec4(position,1.);
     p.xy+=vec2(1.8*sin(phase*.69+tint.x*22.),1.8*cos(phase*.43+tint.z*20.));
-    p.xy+=uv*vec2(13.,11.)*tint.y;gl_Position=projectionMatrix*p;
+    p.xy+=uv*vec2(15.,13.)*tint.y;gl_Position=projectionMatrix*p;
    }`}));
  cloud.renderOrder=17;cloud.frustumCulled=false;
  return {view};

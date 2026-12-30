@@ -384,3 +384,94 @@ function lynnWire({spanStart,spanEnd,pos,decor,U,T,Batch}){
       gl_FragColor=vec4(grade(c,d,wp.y),1.);
     }`}));
 }
+
+// Shoreline deposits near the two trail ends. All positions are relative
+// to the existing paths. Stay clear of the full Joffre boardwalk, including
+// the approach to the first plank.
+async function alpineShore({id,U,decor,ground,waterY,pos,L,roadDistance,firTree,heather,logs:wood}){
+  const joffre=id==='joffre',scans=await scannedRocks(),stones=new Batch();
+  const [cx,,cz]=pos(L),a=joffre?2.98:1.65,cs=cos(a),sn=sin(a);
+  const r=habitatRandom(joffre?180933:180941);
+  const pt=(u,s)=>[cx+u*cs+s*sn,cz+u*sn-s*cs];
+  const board=(x,z)=>{
+    if(!joffre)return false;
+    const u=(x-2.5)*.9582+(z+141.5)*.286;
+    return abs(u)<1.52&&z> -148&&z< -122;
+  };
+  const palette=[0x625c58,0x757677,0x8d8980,0x806f66,0x575a59,0x969188];
+  const pick=list=>list[Math.floor(r(0,list.length))];
+  function stone(x,z,w){
+    const y=ground(x,z);
+    if(y<waterY-.26*w||roadDistance(x,z)<w*.68+.97||board(x,z))return;
+    const h=w*r(.34,.77),tone=shade(pick(palette),r(.84,1.23));
+    stones.addGeometry(scans[pick([1,3,5,7,9,13,17])],x,y+h*.12,z,r(0,TAU),w,h,w*r(.47,1.02),tone);
+  }
+  function spit(u,s,scale){
+    const [x,z]=pt(u,s);
+    stone(x,z,scale);
+    for(let j=0;j<19;j++){
+      const rad=scale*r(.34,1.33),b=j*2.4;
+      stone(x+rad*sin(b),z+rad*cos(b)*.57,scale*(.057+r(0,1)**3*.43));
+    }
+  }
+  const bars=joffre?[[-4.91,5.83,1.19],[-5.89,4.97,1.49],[-3.8,6,1.36],[-5.26,8.24,1.92],
+    [3.47,5.44,1.04],[4.72,5.6,1.63],[6.18,6.6,1.34],[6.36,9.1,1.96],[-7.8,13,1.58],[4.7,15,1.83]]:
+    [[-3.78,4.09,.98],[-4.65,4.57,1.56],[-6.14,6.39,2.36],[-5.8,7.21,1.4],
+      [4.48,5.66,1.92],[5.67,5.72,1.62],[4.4,7.24,1.12],[6,8.4,1.38],[11.9,4.3,2.2],[2.4,12.9,.88]];
+  for(const args of bars)spit(...args);
+  // A wet line of dark gravel with gaps left by wave action.
+  for(let j=0;j<87;j++){
+    const u=r(-16,16),s=r(3,22),[x,z]=pt(u,s);
+    const h=ground(x,z)-waterY;
+    if(h<-.15||h>.88||abs(u)<1.7)continue;
+    const k=noise(.31*x,.39*z);
+    if(k>.35)spit(u,s,r(.19,.7)*(.59+k));
+  }
+  // Bleached wood, with taper, exposed roots and short broken branches.
+  // Both ends touch the beach, rather than following a flat water plane.
+  function snag(u,s,angle,len,radius){
+    const [x,z]=pt(u,s),[xe,ze]=pt(u+cos(angle)*len,s+sin(angle)*len);
+    const a=[x,ground(x,z)+radius*.67,z],b=[xe,ground(xe,ze)+radius*.37,ze];
+    const mx=(t,c=0,h=0)=>[mix(x,xe,t)-(ze-z)*c/len,mix(a[1],b[1],t)+h,mix(z,ze,t)+(xe-x)*c/len];
+    let p=a;
+    for(let j=0;j<6;j++){
+      const t=(j+1)/6,end=mx(t,sin(3.14*t)*.095,radius*.47*sin(4*t));
+      wood.rod(p,end,radius*(1.-.086*j),0xb99d78,radius*(.914-.086*j),7,j===0||j===5);
+      p=end;
+    }
+    for(let j=0;j<12;j++){
+      const t=r(.03,.88),dir=j%2?-1:1,limb=r(.12,.58),end=mx(t+.037,dir*limb,r(.06,.53));
+      wood.rod(mx(t,.03,.06),end,radius*r(.21,.49),0x9a8264,.022,4);
+      if(j%3===0)wood.rod(end,mx(t+.11,dir*(limb+.18),.36),.025,0x907455,.007,4);
+    }
+    for(let j=0;j<15;j++){
+      const across=r(-.62,.62),top=mx(-r(.025,.14),across,r(.05,.87));
+      wood.rod(a,top,radius*r(.23,.54),0x85694b,.026,4);
+      wood.rod(top,[top[0]+across*.45,top[1]+r(-.28,.23),top[2]+r(-.25,.22)],.026,0x69553d,.005,3);
+    }
+  }
+  if(joffre){
+    snag(-4.66,8.28,2.36,4.8,.19);
+    snag(8.75,12.2,2.86,4.28,.146);
+  }else{
+    snag(-4.83,6.17,2.07,4.6,.21);
+    snag(3.29,9.34,.22,4.6,.155);
+  }
+  // Low sedge and firs frame the view without hiding the glacier.
+  for(const [u,s,h] of (joffre?[[-6.2,4.87,7.9],[-5.9,5.89,3.8],[6.7,4.8,8.3],[7.7,7.4,5.2],[11.8,10.5,2.6]]:
+      [[-6.9,5.93,8.3],[-7.34,7.08,6.37],[-8.9,9.7,4.7],[5.7,3.84,6.1],[7.4,5.4,2.94]])){
+    const [x,z]=pt(u,s);
+    if(ground(x,z)>waterY+.35)firTree(x,ground(x,z)-.14,z,h,'rimEdge');
+  }
+  for(let i=0;i<50;i++){
+    const side=i%2?-1:1,u=r(3.1,12)*side,s=r(3.1,13.8);
+    const col=pick([0x56652e,0x627130,0x87943d,0x6d7334,0x35552b]);
+    for(let j=0;j<19;j++){
+      const [x,z]=pt(u+r(-1.13,1.13),s+r(-.71,.71)),y=ground(x,z);
+      if(y<waterY-.045||y>waterY+1.57||roadDistance(x,z)<1.4||board(x,z))continue;
+      const h=r(.19,.54)*(.71+.62*noise(x*.37,z*.48));
+      heather.push([x,y-.051,z,h,shade(col,r(.75,1.26)),0]);
+    }
+  }
+  stones.bake(decor,boulderSurface(U,true,false,true));
+}

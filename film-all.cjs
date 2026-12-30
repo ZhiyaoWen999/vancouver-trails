@@ -88,19 +88,19 @@ async function direct(key,elapsed,width){
        cam(-1.24+.354*t,6.152-2.606*t,-.425,-.75,4.134-.199*t,.93+.038*t,shop)
      }else if(t<3.6){
        const dt=t-1.8;
-       cam(-.426+.068*dt,-1.68-.687*dt,.386,-9.42,2.881,1+.03*dt,shop)
+       cam(-.426+.068*dt,-1.347-.464*dt,-1.55,-4.6,2.696,.941+.052*dt,shop)
      }else if(t<4.95){
        const dt=t-3.6;
-       cam(-.463-.073*dt,-2.53-.274*dt,-1.87,-3.51,2.812,1.418+.077*dt,shop)
+       cam(-.463-.073*dt,-3.69-.274*dt,-1.87,-4.724,2.812,1.418+.077*dt,shop)
      }else if(t<6.75){
        const dt=t-4.95;
-       cam(.355+.093*dt,-5.291+.044*dt,1.82,-5.235,2.729,1.31+.061*dt,shop)
+       cam(.355+.093*dt,-7.256+.044*dt,1.93,-7.20,2.729,1.31+.061*dt,shop)
      }else if(t<8.15){
        const dt=t-6.75;
-       cam(.801+.068*dt,-5.612+.047*dt,1.508,-5.624,2.791,1.93+.137*dt,shop)
+       cam(.801+.068*dt,-7.577+.047*dt,1.618,-7.589,2.791,1.93+.137*dt,shop)
      }else if(t<9.35){
        const dt=t-8.15;
-       cam(.116+.112*dt,-6.798-.328*dt,1.821,-7.11,2.855,1.267+.041*dt,shop)
+       cam(.116+.112*dt,-9.378-.328*dt,1.838,-9.69,2.855,1.267+.041*dt,shop)
      }else if(t<14.15){
        const {dog}=viewer.area.shop,spot=viewer.area.village.dog;
        st.free=[spot.x,viewer.area.village.level(spot.x,spot.z),spot.z];

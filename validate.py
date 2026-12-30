@@ -75,9 +75,17 @@ for p in places[1:]:
         assert (zz>p['water']).all() and 36<zz[0]-zz[-1]<40
         assert np.allclose([p['E'],p['N']],terrain.proj(p['lon'],p['lat']),rtol=0,atol=.02)
     if key=='grouse':
-        t=np.linspace(0,1,400)
-        q,_=terrain.raster(key,-19-108*t,-5-109*t)
-        clearance=1106-60*t+5*np.sin(np.pi*t)-2*np.sin(2*np.pi*t)-5.4-q
-        print('Grouse cabin centreline, minimum clearance in the model',round(float(clearance.min()),2))
+        # Check the cabin footprint along the actual rope, allowing for
+        # its overhang, hanger length, slight roll and pitch (skyride.js).
+        t=np.linspace(0,1,401)[:,None]
+        side,along=np.meshgrid(np.linspace(-2.2,2.2,7),np.linspace(-3,3,9))
+        side=side.flatten()[None,:]
+        along=along.flatten()[None,:]
+        length=np.hypot(108,109)
+        x=-19-108*t+(109*side-108*along)/length
+        north=-5-109*t-(108*side+109*along)/length
+        q,_=terrain.raster(key,x,north)
+        clearance=1106-60*t+5*np.sin(np.pi*t)-2*np.sin(2*np.pi*t)-6.67-q
+        print('Grouse cabin footprint, minimum clearance in the model',round(float(clearance.min()),2))
         assert clearance.min()>0
 print('PASS')

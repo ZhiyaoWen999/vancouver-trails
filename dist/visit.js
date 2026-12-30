@@ -400,11 +400,13 @@ async function visit(d,U,gl){
  if(moraine)addGrid(-352,352,-96,512,2,false);
  else if(village)addGrid(-204,310,-281,216,1,false);
  else addGrid(-range,range,-range,range,step,false);
+ let farRelief=null;
  if(coarse){
    if(has('panorama')){
      addGrid(-4224,4224,-6400,6400,32,true);
      const hz=await loadPanoramaHorizon();
      const hs=hz.sz,hst=hz.step,hh=(hs-1)/2,baseI=landscape.vertices.length/3;
+     farRelief={...hz,baseI};
      const sampleH=(px,pz)=>{
        const fx=clamp(px/hst+hh,0,hs-1.001),fz=clamp(pz/hst+hh,0,hs-1.001);
        const ix=Math.floor(fx),iz=Math.floor(fz),dx=fx-ix,dz=fz-iz,z=hz.z;
@@ -438,6 +440,7 @@ async function visit(d,U,gl){
      addGrid(-midR,midR,-midR,midR,32,true);
      if(hz){
        const hs=hz.sz,hst=hz.step,hh=(hs-1)/2,baseI=landscape.vertices.length/3;
+       farRelief={...hz,baseI};
        for(let j=0;j<hs;j++)for(let i=0;i<hs;i++){
          const px=(i-hh)*hst,pz=(j-hh)*hst;
          const inner=abs(px)<midR+190&&abs(pz)<midR+190;
@@ -459,6 +462,7 @@ async function visit(d,U,gl){
    }else if(glacialLake){
      addGrid(-2700,2700,-3870,3870,30,true);
      const {size,step,quant}=lakePeaks,k=(size-1)/2;
+     farRelief={baseI:landscape.vertices.length/3,sz:size,z:ridgeGrid,offset:0,step,quant};
      for(let j=0;j<size;j++)for(let i=0;i<size;i++){
        const x=(i-k)*step,z=(j-k)*step;
        const h=ridgeGrid[j*size+i]/quant;
@@ -472,10 +476,14 @@ async function visit(d,U,gl){
  const mountain=!rawBase&&mountainSites.includes(id);
  const geom=landscape.bake(scene,mountain?rangeMaterial(U,id):mat(U,'EARTH',true));
  geom.geometry.computeVertexNormals();
- if(mountain)mountainLighting(geom.geometry,d,at);
+ if(mountain)mountainLighting(geom.geometry,d,at,farRelief);
  const groundMat=geom.material;
  const skybox=sky(U,!glacialLake&&!one('golden','cove','whiterock','steveston','lynn','cypress','panorama','porteau','brandywine','chief','wedge'));skybox.frustumCulled=false;skybox.renderOrder=-100;scene.add(skybox);
- if(has('bay'))U.bayGlow=uniform(Array.from({length:6},()=>new T.Vector4()));
+ const beachSeats=[];
+ if(has('bay')){
+   U.bayGlow=uniform(Array.from({length:6},()=>new T.Vector4()));
+   U.bayLamps=uniform([[28.36,-36.07],[22.18,-25.64],[17.65,-21.16],[24.33,-42.77]].map(([x,z])=>v(x,surfaceAt(x,z)+.197,z)));
+ }
  const lakeWater=createSiteWater(U,waterY,{d,ground});lakeWater.renderOrder=10;scene.add(lakeWater);
  if(has('lynn'))lakeWater.visible=false;
  const trailColor=has('golden')?0x927959:has('panorama')?0x958a78:has('cypress')?0xada899:has('bay')?0xbfb299:has('cove')?0xab9070:0xc09e72;
@@ -542,7 +550,7 @@ async function visit(d,U,gl){
   if(has('lynn')&&(y<110||roadDistance(x,z)<6.1))return false;
   if(has('cove')&&(roadDistance(x,z)<5.4||(z> -34&&abs(x)<18)||(z>12&&abs(x)<38)))return false;
   if(has('light')&&(y<9||z> -47&&x<14||z> -21))return false;
-  if(has('grouse')&&(Math.abs(x+z+14)<15&&z>0||Math.hypot(x,z)<31))return false;
+  if(has('grouse')&&(skyrideCorridor(x,z)||Math.hypot(x,z)<31))return false;
   if(has('cypress')&&z>Math.max(-10,x*.6+10)&&x>-94&&x<97)return false;
   if(glacier&&y<waterY+2.35)return false;
   if(has('joffre')&&z< -100&&x<45&&x> -90)return false;
@@ -631,6 +639,12 @@ async function visit(d,U,gl){
    for(let j=0;j<7;j++){
      let x=-83+j*10,z=-29;
      const c=pick([0xde663c,0xe2a633,0xdae0d3,0x31856d]);
+     if(j===2||j===3){
+       // Detailed produce stands at the entrance are built with the gable.
+       // Consume the old scatter samples to keep the ferry and trees fixed.
+       for(let k=0;k<30;k++){R(-2,2);R(-.51,.5);R(0,1)}
+       continue;
+     }
      hold(x,4.8,z,5,1.5,1.5,0x875439);
      for(let k=-1;k<=1;k+=2)capsule(logs,x+k*2.24,4,z,.08,3.1,0x755138);
      for(let k=0;k<12;k++)hold(x-2.7+k*.49,7.1,z,.5,.21,3.6,k%2?c:0xf7e7be);
@@ -640,7 +654,9 @@ async function visit(d,U,gl){
      const x=j*19,z=-175+4*sin(j*4),i=j+5;
      const h=R(8,15);
      if(j===-2||j===3)continue;
-     hut(x,z,15+2*cos(j*3),22+4*sin(j*2),h,
+     // Alternate the remaining gables with terraced podiums built
+     // in the opposite-bank detail pass, preserving the surveyed towers.
+     if(![-4,-1,0,2,5].includes(j))hut(x,z,15+2*cos(j*3),22+4*sin(j*2),h,
        [0x405651,0x754237,0x5e656b][i%3],[0xc6b399,0x935443,0xdcd4be,0x889394][i%4],1.47);
      for(const side of [-1,1]){
        hold(x+side*5,waterY,-160,1.1,2.7,1.1,0x433c32);
@@ -740,7 +756,7 @@ async function visit(d,U,gl){
  }
  if(has('bay')){
    skyline(315,-131,228,1.59,4);skyline(195,400,255,.86,1);
-   await upgradeBay({decor,U,ground,waterY,solids,stone,logs,animations,setMoving,R,pick,T,mat,Batch,firTree,getSeed,setSeed});
+   await upgradeBay({decor,U,beachSeats,ground:surfaceAt,waterY,solids,stone,logs,animations,setMoving,R,pick,T,mat,Batch,firTree,getSeed,setSeed});
    if(typeof upgradeUrbanBay==='function')await upgradeUrbanBay({decor,U,ground,pos,L,waterY,solids,animations,T,mat,Batch,getSeed:()=>seed,setSeed:v=>{seed=v}});
  }
  if(has('cove')){
@@ -752,7 +768,7 @@ async function visit(d,U,gl){
    const groveSeed=seed;
    for(let i=0;i<108;i++){
      const x=R(-154,-39),z=R(-8,122),gap=abs(x+z+14);
-     if(gap>16&&roadDistance(x,z)>6)firTree(x,ground(x,z)-.82,z,R(5,17));
+     if(!skyrideCorridor(x,z)&&gap>16&&roadDistance(x,z)>6)firTree(x,ground(x,z)-.82,z,R(5,17));
      else if(gap>7&&roadDistance(x,z)>6)rock(stone,x,ground(x,z)-.22,z,1.2,.86,1,0x797771,true);
    }
    seed=groveSeed;
@@ -796,15 +812,17 @@ async function visit(d,U,gl){
      firTree(x,1.19,z,grove(5,15)+2.7*sin(x*.13)+1.6*cos(z*.24),false)
    }
  }
- if(rocky)await mountainLayer({U,id,decor,ground:surfaceAt,pos,L,waterY,roadDistance});
- const habitat=plantHabitat({d,decor,U,ground,at,top,village,roadDistance,treeOK,pos,width,waterY,L,has,one,forest,glacier,town,alpine,outlierTrees});
+ const heather=rocky?await mountainLayer({U,id,decor,ground:surfaceAt,pos,L,waterY,roadDistance}):[];
+ if(glacialLake)await alpineShore({id,U,decor,ground:surfaceAt,waterY,pos,L,roadDistance,firTree,heather,logs});
+ const habitat=plantHabitat({d,decor,heather,U,ground,at,top,village,roadDistance,treeOK,pos,width,waterY,L,has,one,forest,glacier,town,alpine,outlierTrees});
  if(one("cypress","bay","market"))await harbourCity({id,decor,U,animations});
  const releaseDetails=siteDetails({towers,lodges,sailboats,d,decor,U,ground,roadDistance,pos,width,waterY,L,has,one,forest,glacier,town,alpine,solids,logs,animations,moving,beacon,hold,capsule});
  const portraits=one('whiterock','steveston','bay')?await loadHarbourPortraits([0,1,2,3]):null;
- if(has('bay'))marketVisitors({decor,U,animations,portraits,beach:ground});
+ if(has('bay'))marketVisitors({decor,U,animations,portraits,beach:surfaceAt,beachSeats});
  const pier=has('whiterock')?buildWhiteRock({decor,U,portraits,boards,logs,animations,waterY}):null;
  const wharf=pier||(has('steveston')?buildSteveston({decor,U,portraits,animations,waterY,village,gl}):null);
  if(!wharf&&!has('golden'))enrichSite({d,decor,U,pos,basePath,width,head,L,ground,waterY,spanStart,spanEnd,camp,roadDistance});
+ const wild=camp?.max===4?campWildlife({id,ground:rocky?surfaceAt:ground,U,decor,waterY,animations,pos,logs,solids,stone,scans:has('wedge')?await scannedRocks():null}):null;
  boards.bake(decor,mat(U,'PLANKS',true));
  solids.bake(decor,mat(U,'PLACE',true));stone.bake(decor,mat(U,'STONE',true));logs.bake(decor,mat(U,'BARK',true));
  leaves.bake(decor,mat(U,'LEAVES',true));fronds.bake(decor,mat(U,'FOLIAGE',true));trail.bake(decor,mat(U,texName,true));
@@ -906,6 +924,7 @@ async function visit(d,U,gl){
   return a
  }
  function camera(st,aspect=1){
+  if(st.watch&&wild)return wild.view(st,aspect);
   if(st.canoe&&has('golden')){
    const b=st.canoe,t=st.t,portrait=1-ease(.43,.91,aspect);
    if(b.chase){
@@ -951,7 +970,16 @@ async function visit(d,U,gl){
   if(st.special){
    if(has('lynn')){eye.set(...pos(L*.5,-1.03,1.93));look(-20,96,-22);pitch+=.068+.086*sin(t*.4)}
    if(has('cove')){eye.copy(moving.position).add(v(0,1.06,0));yaw=-moving.rotation.y;pitch=-.25}
-   if(has('grouse')){eye.copy(moving.position).add(v(7.5,1.3,10));look(moving.position.x,moving.position.y-2.0,moving.position.z)}
+   if(has('grouse')){
+     // Follow one side of the lines. A slow change of elevation reveals
+     // the floor emblem on the steeper part of the ride.
+     const p=moving.position;
+     const a=mix(1.19,.793-.524*sin(.308*t+.63),ease(.04,.265,1-cos(t*.27)));
+     const radius=13.65+1.65*(1-ease(.48,.93,aspect));
+     eye.copy(p).add(v(radius*cos(a),-1.45-7.53*(.5-.5*cos(t*.353)),radius*sin(a)));
+     eye.y=max(eye.y,ground(eye.x,eye.z)+1.87);
+     look(p.x,p.y-3.56,p.z)
+   }
    if(has('cypress')){eye.set(...pos(L*.76,-1.4,3));look(-28,167,2240)}
    if(has('light')){eye.set(...pos(L,0,1.73));look(-3,28,0)}
    if(has('bay')){eye.set(...pos(L*.71,0,1.68));look(...moving.position.toArray())}
@@ -980,6 +1008,15 @@ async function visit(d,U,gl){
     const fit=fov/(zoom*degrees);
     const {pull,sniff,turn}=wharf.shop.dog.camera;
     lens*=max(fov/(st.zoom*99),fit*(1-.094*pull+.188*sniff-.185*turn))
+  }
+  if(village&&st.free&&st.shopEntry&&!st.special){
+    // Look left as we step through the doorway. Walking down the central
+    // aisle still follows the door axis, including on a narrow phone.
+    const portrait=1-ease(.464,1.445,aspect);
+    const opening=1-ease(.036,1.529,Math.hypot(x-village.door.x,z-village.door.z));
+    yaw-=(.212+.467*portrait)*opening;
+    pitch-=.137*portrait*opening;
+    lens*=1-(.121+.047*portrait)*opening
   }
   if(village&&!st.free&&!st.special)lens*=1-(.112+.134*(1-ease(.46,.9,aspect)))*(1-ease(3,10,s));
   if(has('golden')&&!st.free&&aspect<.8){
@@ -1011,7 +1048,15 @@ async function visit(d,U,gl){
       else if(slideZ)X=x;
       else break
     }
-    let H=pier?pierHeight(Z):wharf?village.level(X,Z):boardHeight?.(X,Z)??(ground(X,Z)+.09);
+    if(camp?.landing&&!camp.landing.allows(x,z,X,Z))break;
+    let H=pier?pierHeight(Z):wharf?village.level(X,Z):camp?.landing?.height(X,Z)??boardHeight?.(X,Z)??(ground(X,Z)+.09);
+    if(has('market')){
+      const apron=marketApron(X,Z);
+      if(apron!=null){
+        if(Z> -25.79||abs(abs(X+58)-4.317)<2.213&&abs(Z+29.13)<.933)break;
+        H=apron+.037;
+      }
+    }
     if(has('lynn')||has('market')){
       let best=1e5,hh=H;
       for(let q=0;q<=L;q+=.5){
@@ -1024,7 +1069,24 @@ async function visit(d,U,gl){
     st.free=[X,H,Z]
    }
  }
- return {d,U,scene,at,height,pos,move,village,shop:wharf?.shop,animate(st){
+ // Use walkable decking for foot placement and the display mesh on bare
+ // rock. Elevations used by the survey and first person stay unchanged.
+ function footHeight(x,z,st){
+   if(village)return village.level(x,z)+.029;
+   if(pier)return pierHeight(z);
+   if(board){
+     if(has('market'))return marketApron(x,z)??4.13;
+     const [a,b]=plan(st.s),h=head(st.s,2);
+     return height(st.s+(x-a)*sin(h)-(z-b)*cos(h))
+   }
+   const deck=camp?.landing?.height(x,z)??boardHeight?.(x,z);
+   if(deck!=null)return deck;
+   const level=(rocky?surfaceAt:ground)(x,z);
+   if(st.free||has('golden'))return level+.017;
+   const [a,b]=plan(st.s),h=head(st.s,2);
+   return max(level+.043,height(clamp(st.s+(x-a)*sin(h)-(z-b)*cos(h),0,L)))
+ }
+ return {d,U,scene,at,height,pos,move,village,footHeight,wild,shop:wharf?.shop,animate(st){
    for(let f of animations)f(st.t,st);
    if(village){
      const inside=!!(st.free&&village.inside(st.free[0],st.free[2]));
