@@ -12,6 +12,12 @@ def load_js(name):
 places=load_js('places.js')
 survey=load_js('survey.js')
 assert len(places)==len(json.loads(Path('places.json').read_text(encoding='utf8')))==20
+# Sharing crawlers and the first frame see the HTML before the app sets the counter.
+page=Path('dist/index.html').read_text(encoding='utf8')
+assert f'id="idx">01 / {len(places)}<' in page
+for field in ['name="description"', 'property="og:description"', 'property="og:image:alt"']:
+    line=next(line for line in page.splitlines() if field in line)
+    assert f" {len(places)} " in line, (field, len(places))
 assert sum(not p.get('coarse') for p in places)==11
 assert sum(bool(p.get('top')) for p in places)==8
 r=survey['road']
