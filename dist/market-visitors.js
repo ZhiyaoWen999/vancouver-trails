@@ -30,7 +30,7 @@ function marketHair(m,role,id){
    }
  }
 }
-function marketVisitors({decor,U,animations,portraits,beach=null,ice=null,cafe=null,street=null}){
+function marketVisitors({decor,U,animations,portraits,beach=null,ice=null,cafe=null,street=null,ensemble=null}){
  // Keep the middle of the float open and the gaps between boats clear.
  // x, z, heading, height factor, face, hair / hat, coat, action, accessories
  const people=beach?[
@@ -106,7 +106,8 @@ function marketVisitors({decor,U,animations,portraits,beach=null,ice=null,cafe=n
    cover.renderOrder=5;parent.add(cover);
    return {cover,body}
  }
- if(street){
+ if(ensemble)people.splice(0,people.length,...ensemble.profiles);
+ else if(street){
    people.splice(0,people.length,
      [78.26,-124.74,2.976,.974,1,8,0x963f35,'look','tote'],
      [77.278,-124.636,-2.938,1.037,2,9,0x344750,'phone',''],
@@ -264,7 +265,10 @@ function marketVisitors({decor,U,animations,portraits,beach=null,ice=null,cafe=n
      const wave=(time+.37*id)%6.55;
      const q=ease(.26,1.39,wave)*(1-ease(3.35,4.67,wave));
      let stride=0,gait=0,bob=0;
-     if(walk){
+     if(walk&&ensemble){
+       gait=TAU*(t*ensemble.speed(id)/1.15+id*.073);
+       stride=.951;bob=.016*(cos(2*gait)-1)
+     }else if(walk){
        const a=(t*.208+id*1.124)%TAU,radius=4.74;
        const X=x+.39*sin(a),Z=z+radius*(1-cos(a));
        node.position.set(X,street?street(X,Z)+.037:1.552,Z);
@@ -318,6 +322,10 @@ function marketVisitors({decor,U,animations,portraits,beach=null,ice=null,cafe=n
        if(s===1&&act==='cone')bend(m.set(prop),add(wrist,[-.026,.047,.089]),[-.082-.23*q,.0,.068*look],zero)
      }
    }
-   frame(0);animations.push(frame)
+   frame(0);
+   if(ensemble)ensemble.register(id,node,head,shadow.cover,frame,{
+     joints:m.joints,torso,pelvis,limbs,prop,profile,jeans,complexion,coat,bag,pack,slim,style
+   });
+   else animations.push(frame)
  }
 }

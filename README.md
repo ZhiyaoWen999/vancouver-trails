@@ -1,21 +1,40 @@
 # Vancouver Trails
 
-**[Play in your browser](https://zhiyaowen999.github.io/vancouver-trails/)** · [GPT Site](https://vancouver-trails-bc.wenzhiyao11.chatgpt.site/) · [Watch the 96-second tour](https://zhiyaowen999.github.io/vancouver-trails/Vancouver-Trails.mp4) · [Play offline](#play-offline) · [中文指南](NOTES.zh-CN.md)
+**[Play in your browser](https://zhiyaowen999.github.io/vancouver-trails/)** · [GPT Site](https://vancouver-trails-bc.wenzhiyao11.chatgpt.site/) · [Watch the 1:51 tour](https://zhiyaowen999.github.io/vancouver-trails/Vancouver-Trails.mp4) · [Play offline](#play-offline) · [中文指南](NOTES.zh-CN.md)
 
-Explore 19 places in and around Vancouver, British Columbia. Walk the Stanley Park Seawall, ride the ferry at Granville Island or paddle a canoe across Alouette Lake. Three.js renders the landscape from LiDAR and Copernicus elevation data.
+Explore 20 places in and around Vancouver, British Columbia. Walk under the theatre signs on Granville Street, follow the Stanley Park Seawall or paddle across Alouette Lake. Three.js renders the landscape from LiDAR and Copernicus elevation data.
+
+> **[Explore Downtown Vancouver](https://zhiyaowen999.github.io/vancouver-trails/#downtown)** on foot, [ride the trolley](https://zhiyaowen999.github.io/vancouver-trails/#downtown-ride) or [see Theatre Row in the rain](https://zhiyaowen999.github.io/vancouver-trails/#downtown-neon).
 
 > **[Step inside Nikaido](https://vancouver-trails-bc.wenzhiyao11.chatgpt.site/#nikaido)** to try a fountain pen and meet Billy, the shop’s brown dachshund.<br>
 > Already in Steveston? In **Walk** mode, press <kbd>E</kbd> anywhere or open **Shops** and choose **Enter Nikaido**.
 
-[![All 19 locations, from Lions Gate Bridge to Golden Ears](Vancouver-Trails.jpg)](#all-19-places)
+[![All 20 locations, from Lions Gate Bridge to Downtown Vancouver](Vancouver-Trails.jpg)](#all-20-places)
 
-[All 19 places](#all-19-places) · [Inside Nikaido](#inside-nikaido) · [Golden Ears canoe](#paddling-at-golden-ears) · [Controls](#controls) · [Build from source](#build-from-source) · [Terrain and credits](#terrain-and-credits)
+[All 20 places](#all-20-places) · [Downtown](#downtown-vancouver) · [Inside Nikaido](#inside-nikaido) · [Golden Ears canoe](#paddling-at-golden-ears) · [Controls](#controls) · [Build from source](#build-from-source) · [Terrain and credits](#terrain-and-credits)
 
 ## Getting Started
 
 Open **Places** (<kbd>M</kbd>) to pick a destination. In **Walk**, drag to look around and tap the play button to follow the trail. Drag the progress bar to skip ahead. The interface starts in English. Select **中文** at the top right to switch languages.
 
 When you find a place you like, copy the address to share it. [Steveston](https://zhiyaowen999.github.io/vancouver-trails/#steveston) starts on Moncton Street. [Nikaido](https://zhiyaowen999.github.io/vancouver-trails/#nikaido) opens inside the shop. Both are part of stop 17.
+
+### Downtown Vancouver
+
+<a href="https://zhiyaowen999.github.io/vancouver-trails/#downtown"><img src="docs/downtown-granville.jpg" alt="A Route 10 trolleybus near the Vancouver Block clock" width="32%"></a> <a href="https://zhiyaowen999.github.io/vancouver-trails/#downtown-robson"><img src="docs/downtown-robson.jpg" alt="Robson and Granville in daylight" width="32%"></a> <a href="https://zhiyaowen999.github.io/vancouver-trails/#downtown-neon"><img src="docs/downtown-orpheum.jpg" alt="The Orpheum lights reflected on Granville Street at night" width="32%"></a>
+
+Choose **20 · Downtown Vancouver** in **Places**. The 410 m walk starts near Vancouver City Centre station and follows Granville Street across Robson and Smithe to Theatre Row. In **Walk**, open **City guide** or press **G**. Each landmark opens at street level in **Free walk**. Drag the distance slider to return to the main route.
+
+| Stop | Look for |
+| --- | --- |
+| [Vancouver City Centre](https://zhiyaowen999.github.io/vancouver-trails/#downtown-station) | The Canada Line entrance, route diagram and bike racks at West Georgia. |
+| [Vancouver Block](https://zhiyaowen999.github.io/vancouver-trails/#downtown-clock) | The clock hands follow the time you set with the sun button. |
+| [Robson & Granville](https://zhiyaowen999.github.io/vancouver-trails/#downtown-robson) | Follow the overhead wires across the intersection. Watch the cross traffic change with the signals. |
+| [Vancouver Art Gallery](https://zhiyaowen999.github.io/vancouver-trails/#downtown-gallery) | Look up at the former courthouse, then turn right for the green roof of Hotel Vancouver. |
+| [Orpheum & Commodore](https://zhiyaowen999.github.io/vancouver-trails/#downtown-theatres) | Walk past the marquees or choose **Neon at night** for signs reflected on wet pavement. |
+| [Vogue Theatre](https://zhiyaowen999.github.io/vancouver-trails/#downtown-vogue) | The tall red sign south of Smithe. |
+
+**Ride the trolley** takes about a minute. Drag to look around from the front seat. **Esc** or **Back to trail** ends the ride early. Stay aboard to continue on foot at the end of the route. To compare the same view in sunshine and rain, choose **Neon at night**, reopen **City guide** and select **Back to daylight**.
 
 ### Inside Nikaido
 
@@ -51,7 +70,7 @@ Walk between the displays with the touch arrows or **W A S D**. On smaller scree
 | Follow a loop | **Space** | **Auto paddle**. Steer to take control |
 | Return to land | **C** or **Esc** | **Back to shore** |
 
-## All 19 places
+## All 20 places
 
 Each link opens the corresponding stop in the game. The numbers match the **Places** map.
 
@@ -76,6 +95,7 @@ Each link opens the corresponding stop in the game. The numbers match the **Plac
 | [17 · Steveston Fisherman’s Wharf](https://zhiyaowen999.github.io/vancouver-trails/#steveston) | [Enter Nikaido](https://zhiyaowen999.github.io/vancouver-trails/#nikaido), then walk down to the fishing boats. |
 | [18 · White Rock Pier](https://zhiyaowen999.github.io/vancouver-trails/#whiterock) | Choose **Lift crab trap** to see a Dungeness crab up close. |
 | [19 · Golden Ears](https://zhiyaowen999.github.io/vancouver-trails/#golden) | Camp at North Beach and paddle Alouette Lake at dawn. |
+| [20 · Downtown Vancouver](https://zhiyaowen999.github.io/vancouver-trails/#downtown) | Walk Granville Street, take the trolley and see the neon reflected in the rain. |
 
 ## Controls
 
@@ -85,6 +105,7 @@ Each link opens the corresponding stop in the game. The numbers match the **Plac
 | Look around and zoom | Drag to turn, pinch or scroll to zoom, double-click to centre |
 | Walk or pause | Play button or **Space**. Change pace with the speed selector |
 | Leave the guided route | **Free walk** or **F**, then **W A S D** or the touch arrows |
+| Explore Downtown | **City guide** or **G** to choose a stop or ride. **Esc** to leave the trolley |
 | Ride a Mobi bike | **Ride Mobi** or **B** at Lions Gate Bridge, English Bay or Granville Island |
 | See the elevation model | **Terrain** or **4**. Return with **Walk** or **2** |
 | Change time, season or weather | Select the sun button. Try rain for reflections on wet streets |
@@ -94,7 +115,7 @@ Each link opens the corresponding stop in the game. The numbers match the **Plac
 
 ### Play offline
 
-Open [index.html on GitHub](https://github.com/ZhiyaoWen999/vancouver-trails/blob/master/index.html), choose **Download raw file**, then open the saved file in a recent version of Chrome or Edge with WebGL 2 enabled. The game includes all 19 locations and their assets in that one file. No installation or network connection is required to play.
+Open [index.html on GitHub](https://github.com/ZhiyaoWen999/vancouver-trails/blob/master/index.html), choose **Download raw file**, then open the saved file in a recent version of Chrome or Edge with WebGL 2 enabled. The game includes all 20 locations and their assets in that one file. No installation or network connection is required to play.
 
 ## Build from source
 
@@ -105,10 +126,11 @@ node build.cjs index.html
 node check-experiences.cjs
 ```
 
-The first bundles the game. The second checks the shop layout, doorways, Billy’s movement, pier access and canoe controls. The source modules, compressed elevations, maps and vendored Three.js files are in [dist](dist).
+The first bundles the game. The second checks the shop layout, doorways, Billy’s movement, pier access, canoe controls, Downtown street grades and trolley timing. The source modules, compressed elevations, maps and vendored Three.js files are in [dist](dist).
 
 - Run `python validate.py` with NumPy and Pillow to check terrain data.
-- With Playwright and Chromium installed, run `node verify.cjs` to test the interface. Set `TRAIL_SMOKE=1` to exercise all locations on demand, including the Nikaido shortcut. Use `TRAIL_CHROME` to select an existing Chromium executable.
+- With Playwright and Chromium installed, run `node verify.cjs` to test the interface. Set `TRAIL_SMOKE=1` to exercise all locations on demand, including Nikaido, the Downtown guide and the trolley. Use `TRAIL_CHROME` to select an existing Chromium executable.
+- With Playwright, Sharp and FFmpeg installed, run `node film-all.cjs <work-directory>` for the full tour. Add `--downtown` to render just the final 15 seconds into the work directory. Downtown starts at **1:36** in the full tour.
 - See the [Chinese technical notes](NOTES.zh-CN.md) for the build process and data sources.
 
 ### Tech Stack
@@ -123,7 +145,7 @@ The first bundles the game. The second checks the shop layout, doorways, Billy�
 
 ## Terrain and credits
 
-The 19 scenes contain 2.332 km of separate, illustrative routes. Ten locations use LidarBC and nine use Copernicus GLO-30. Eight have an optional surface overlay in Terrain mode. Trails, buildings, plants, activity, lighting and water are approximations. Some textures and backdrops use generated imagery. Ambient sounds and footsteps are synthesized in the browser. This is a simulation for exploration. Use official trail information for real trips.
+The 20 scenes contain 2.742 km of separate, illustrative routes. Eleven locations use LidarBC and nine use Copernicus GLO-30. Nine have an optional surface overlay in Terrain mode. Trails, buildings, plants, activity, lighting and water are approximations. Some textures and backdrops use generated imagery. Ambient sounds and footsteps are synthesized in the browser. This is a simulation for exploration. Use official trail information for real trips.
 
 - [Source tile list](sources.txt) · [LidarBC](https://lidar.gov.bc.ca/) · [Copernicus DEM](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM)
 - [Three.js license](dist/vendor/LICENSE)
@@ -134,11 +156,19 @@ produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defenc
 
 Contains modified Copernicus Sentinel data (2024). Coast and mountain colour is derived from [Sentinel-2 L2A](https://registry.opendata.aws/sentinel-2-l2a-cogs/) imagery from 16 July, 4 September and 6 September. Seasonal lighting and snow are simulated. Six simplified rock scans, four terrain materials and the Kloofendal sky are from [Poly Haven](https://polyhaven.com/license) under CC0. Asset names and processing steps are in `bake_outcrops.py`, `bake_scenery.sh` and `bake_landcover.py`.
 
+### Downtown data and references
+
+The Downtown ground and surface grids cover 761 × 761 samples at 1 m spacing, from LidarBC tile `092g025_3_4_2` dated 26 August 2025. The streets use a smoothed grade fitted to the ground model. **Terrain** shows the survey grid, including gaps under buildings, and **Surface** adds elevated samples from the DSM.
+
+The [neighbourhood data](dist/downtown-map.js) includes 840 simplified building and building-part outlines. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). [The conversion script](bake_downtown.py) rotates the outlines into the Granville street grid and estimates roof elevations from the survey. Individual landmarks and storefronts were modelled separately. The route, vehicles, pedestrian movements and service timings are illustrative. The walk covers the Granville corridor and nearby streets. The station and theatres are exterior models.
+
+Photo references include [Vancouver City Centre station](https://commons.wikimedia.org/wiki/File:Vancouver_City_Centre_Entrance_2025.jpg), [Vancouver Block](https://en.wikipedia.org/wiki/Vancouver_Block), [the Orpheum](https://vancouvercivictheatres.com/venues/orpheum/), [Commodore Ballroom](https://www.commodoreballroom.com/), [Vogue Theatre](https://voguetheatre.com/), [the gallery](https://en.wikipedia.org/wiki/Vancouver_Art_Gallery) and [Hotel Vancouver](https://commons.wikimedia.org/wiki/File:Hotel_vanc_2007.jpg). The street signs, route board and exhibition poster are drawn in the game.
+
 ### Golden Ears Park
 
 The route descends about 38 m through the forest near the Gold Creek delta. [BC Parks photos](https://bcparks.ca/golden-ears-park/) and the [North Beach campground map](https://nrs.objectstore.gov.bc.ca/kuwyyf/golden_ears_campground_map_north_beach_f98db48604.pdf) informed the shoreline and camp. The trail, campsite and boats are illustrative. Check the park's current notices, maps and reservation rules before visiting.
 
-`bake_golden.py` crops the 2016 LidarBC ground grid and combines two LAZ surface tiles at 1 m resolution. Each cell records the highest observed surface point. Missing observations remain unfilled in the source grids. Farther ridges use Copernicus DEM. The packed terrain for the other 18 routes is independent of these crops.
+`bake_golden.py` crops the 2016 LidarBC ground grid and combines two LAZ surface tiles at 1 m resolution. Each cell records the highest observed surface point. Missing observations remain unfilled in the source grids. Farther ridges use Copernicus DEM. The other routes have their own terrain grids.
 
 ### City, coast and alpine scenes
 

@@ -312,7 +312,7 @@ function bough(c,width){
 function sky(uniforms,real){
  return new T.Mesh(new T.SphereGeometry(31000,48,24),new T.ShaderMaterial({uniforms,depthWrite:false,side:T.BackSide,
  vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}`,
- defines: {...(['panorama','chief','brandywine','wedge','porteau','cypress','joffre','lake','cove','golden'].includes(uniforms.siteId?.value)?{PACIFIC:1}:{}),...(uniforms.siteId?.value==='cypress'?{LOOKOUT:1}:{}),...(uniforms.siteId?.value==='bay'?{ENGLISH_BAY:1}:{}),...(real?{DETAIL:1}:{}),...(uniforms.coastSun?{NARROWS:1}:uniforms.siteId?{HIGHLANDS:1}:{})},fragmentShader:GLSL+`
+ defines: {...(['panorama','chief','brandywine','wedge','porteau','cypress','joffre','lake','cove','golden','downtown'].includes(uniforms.siteId?.value)?{PACIFIC:1}:{}),...(uniforms.siteId?.value==='downtown'?{DOWNTOWN:1}:{}),...(uniforms.siteId?.value==='cypress'?{LOOKOUT:1}:{}),...(uniforms.siteId?.value==='bay'?{ENGLISH_BAY:1}:{}),...(real?{DETAIL:1}:{}),...(uniforms.coastSun?{NARROWS:1}:uniforms.siteId?{HIGHLANDS:1}:{})},fragmentShader:GLSL+`
  uniform sampler2D horizon,cloudDeck;uniform float sunAlt;
  varying vec3 dir;
  uniform float phase;
@@ -358,9 +358,15 @@ function sky(uniforms,real){
     float rot=atan(-d.x,d.z)/6.2831853+.5;
     float el=asin(clamp(d.y,-1.,1.))*.63661977;
     vec2 texSky=vec2(rot+.58+phase*.000071,clamp(el,.007,.998));
-    vec2 dx=dFdx(texSky),dy=dFdy(texSky);
-    dx.x-=round(dx.x);dy.x-=round(dy.x);
-    vec3 veil=textureGrad(cloudDeck,texSky,dx,dy).rgb;
+    // Differentiate the direction, not a longitude with a ±π cut.
+    vec2 da=vec2(-d.z,d.x)/max(.0001,6.2831853*dot(d.xz,d.xz));
+    vec2 dx=vec2(dot(da,dFdx(d.xz)),dFdx(texSky.y));
+    vec2 dy=vec2(dot(da,dFdy(d.xz)),dFdy(texSky.y));
+    // Some ANGLE backends still apply anisotropy across the cut. Use
+    // the footprint of the continuous direction at that meridian.
+    vec2 side=vec2(textureSize(cloudDeck,0));
+    float mip=log2(max(1.,max(length(dx*side),length(dy*side))));
+    vec3 veil=(d.z<0.&&abs(d.x)<.023?textureLod(cloudDeck,texSky,mip):textureGrad(cloudDeck,texSky,dx,dy)).rgb;
     vec3 blue=veil*vec3(.88,1.043,1.124)+vec3(-.046,.013,.016);
     float vapour=smoothstep(-.006,.092,el);
     blue=mix(vec3(.756,.837,.917),blue,.12+.88*vapour);
@@ -401,6 +407,17 @@ function sky(uniforms,real){
     nocturne+=vec3(.29,.122,.048)*city+vec3(.011,.016,.039)*exp(-h*2.);
     float windows=N(vec2(floor(angleUV*2600.),floor(h*510.)));
     nocturne+=vec3(.94,.66,.35)*smoothstep(.81,.99,windows)*smoothstep(.004,.018,h)*(1.-smoothstep(.018,.045,h));
+  #endif
+  #ifdef DOWNTOWN
+    // City skyglow is strongest close to the roof line. Only a few
+    // of the brightest stars are visible above this street canyon.
+    float vapourGlow=smoothstep(.21,.72,bank+.43);
+    vec3 downtownSky=mix(vec3(.107,.173,.295),vec3(.015,.036,.093),smoothstep(.0,.83,h));
+    downtownSky+=vec3(.156,.091,.067)*(.31+.98*vapourGlow+.62*rain)*exp(-3.13*h);
+    downtownSky+=vec3(.076,.067,.079)*vapourGlow*(.44+.81*rain);
+    nocturne=mix(downtownSky,nocturne,.086*(1.-rain));
+    nocturne+=vec3(.428,.528,.686)*exp(-moon*19.)*(1.-haze);
+    col=mix(col,nocturne,smoothstep(.0,.95,night)*.44);
   #endif
   #ifdef LOOKOUT
     float horizonD=abs(d.y+.012);
@@ -1173,6 +1190,7 @@ export function makeViewer(canvas){
    cam.fov=(ratio<.8?69:60)/st.zoom/k;cam.aspect=ratio;cam.far=34000;cam.updateProjectionMatrix();cam.position.copy(p);
    cam.rotation.set(pitch,-a,0,'YXZ');cam.updateMatrixWorld();
    gl.setScissorTest(false);
+   if(g.streetPass)g.streetPass(gl,cam,st);
    if(g.lakeWater.visible){
      refl.copy(cam);refl.position.y=g.waterY*2-cam.position.y;refl.rotation.set(-pitch,-a,0,'YXZ');refl.updateMatrixWorld();
      clipWater(g.waterY);

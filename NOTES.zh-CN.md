@@ -1,4 +1,4 @@
-# Vancouver Trails · 温哥华与周边 19 景
+# Vancouver Trails · 温哥华与周边 20 景
 
 用支持 WebGL 2 和 DecompressionStream 的新版 Chrome 或 Edge 打开 `index.html`。所有运行资源均在文件内，无需网络或密钥。每次打开默认英文，点右上角的“中文”切换。
 
@@ -7,6 +7,26 @@
 - 从地图进入第 17 景史蒂夫斯顿渔人码头。沿商店街下浮桥，三艘渔船分别展示鲑鱼、虾和章鱼。春季展示斑点虾，其他季节展示花虾。人群、海豹和海鸥会随时间活动。
 - 在第 18 景白石栈桥选择“提起蟹笼”观看珍宝蟹。模型只作展示，出行前请查询当地的捕捞规定和开放情况。
 - 第 19 景金耳省立公园参考 [BC Parks](https://bcparks.ca/golden-ears-park/) 的照片和北滩营地图。由林下营地沿小径下降约 38 米到阿卢埃特湖。点“湖畔露营”后，可依次搭帐篷、点亮营灯、收好食物、去湖边看日出。退出时会恢复进入体验前的位置和时间。
+- [第 20 景温哥华市中心](https://zhiyaowen999.github.io/vancouver-trails/#downtown)沿 Granville Street 从市中心站走到剧院街。可以自由走到美术馆广场，或从 10 路无轨电车的前排看沿街招牌。
+
+## 温哥华市中心
+
+<a href="https://zhiyaowen999.github.io/vancouver-trails/#downtown"><img src="docs/downtown-granville.jpg" alt="格兰维尔街钟楼前的 10 路无轨电车" width="32%"></a> <a href="https://zhiyaowen999.github.io/vancouver-trails/#downtown-robson"><img src="docs/downtown-robson.jpg" alt="晴天的罗布森街与格兰维尔街交叉口" width="32%"></a> <a href="https://zhiyaowen999.github.io/vancouver-trails/#downtown-neon"><img src="docs/downtown-orpheum.jpg" alt="雨夜奥芬剧院灯牌映在街面上" width="32%"></a>
+
+在 **Places** 选择 **20 · Downtown Vancouver**，在 **Walk** 模式点黄色的 **City guide** 或按 **G**。选地标会进入自由走动模式，可用拖动和方向键环视，按 **W A S D** 或手机上的箭头移动。拖动底部里程条即可回到主路线。
+
+| 快捷入口 | 可查看的细节 |
+| --- | --- |
+| [Vancouver City Centre](https://zhiyaowen999.github.io/vancouver-trails/#downtown-station) | West Georgia 街角的玻璃站口、Canada Line 线路牌和自行车架 |
+| [Vancouver Block](https://zhiyaowen999.github.io/vancouver-trails/#downtown-clock) | 随场景时间走动的钟楼指针 |
+| [Robson & Granville](https://zhiyaowen999.github.io/vancouver-trails/#downtown-robson) | 架空接触线、信号灯、横向车流和街角露台 |
+| [Vancouver Art Gallery](https://zhiyaowen999.github.io/vancouver-trails/#downtown-gallery) | 旧法院的柱廊、广场与右侧的 Hotel Vancouver 绿铜屋顶 |
+| [Orpheum & Commodore](https://zhiyaowen999.github.io/vancouver-trails/#downtown-theatres) | 灯泡雨篷、竖式剧院招牌和街对面的 The Pearl |
+| [Vogue Theatre](https://zhiyaowen999.github.io/vancouver-trails/#downtown-vogue) | Smithe Street 以南的红色霓虹招牌 |
+| [霓虹雨夜](https://zhiyaowen999.github.io/vancouver-trails/#downtown-neon) | 雨夜路面的倒影。再打开导览点 **Back to daylight** 可切回同一机位的晴天 |
+| [乘坐 10 路电车](https://zhiyaowen999.github.io/vancouver-trails/#downtown-ride) | 约一分钟的前排乘车视角，可拖动环视。按 **Esc** 或点 **Back to trail** 可提前结束，到终点会自动回到人行道 |
+
+街区覆盖 Granville 走廊及部分相邻道路。车站与剧院展示外观，服务线路、行人和车流是模拟的。立面参考了[车站实景](https://commons.wikimedia.org/wiki/File:Vancouver_City_Centre_Entrance_2025.jpg)、[Hotel Vancouver](https://commons.wikimedia.org/wiki/File:Hotel_vanc_2007.jpg)、[Orpheum](https://vancouvercivictheatres.com/venues/orpheum/)、[Commodore](https://www.commodoreballroom.com/) 和 [Vogue](https://voguetheatre.com/) 的照片。招牌、线路图和展览海报在本地绘制。
 
 ## 史蒂夫斯顿商店街
 
@@ -43,7 +63,7 @@
 
 ## 建模与取景
 
-`Vancouver-Trails.jpg` 汇总了 19 个地点的游戏画面。原有 16 景保留了路线和高程网格。深湾近岸和远山分别使用测绘地形与区域高程，市区建筑使用地面和地表之差估计轮廓。材质、景观、植被和活动采用模型模拟。
+`Vancouver-Trails.jpg` 汇总了 20 个地点的游戏画面。原有 19 景的路线和高程网格保持不变。深湾近岸和远山分别使用测绘地形与区域高程，市区建筑使用地面和地表之差估计轮廓。材质、景观、植被和活动采用模型模拟。
 
 | 地点 | 在场景内可观察的变化 |
 | --- | --- |
@@ -78,11 +98,11 @@ dist/habitat.js 生成近景植物与远景树丛，dist/surfaces.js 在切换�
 - 空格播放或暂停，W、S 前后移动，A、D 侧移。右下角调整 1、2、5、10、30 倍行走速度。1 倍按平面距离每秒 1.4 米计算。
 - F 切换自由移动。拖动转向，滚轮或双指缩放，双击回正。触屏可使用画面中的方向键。按 R 回起点，P 保存照片。
 - 各地的黄色按钮打开自动演示。可在观看时拖动环视。再次点击返回原里程。太阳图标调整时刻、季节、降水和独立时钟流速。
-- 2 切换漫步，4 查看地形。拖动旋转地形，缩放跟随里程标记。8 个地点附有从 DSM 提取的地表采样点。Stanley Park 可在右上角点击 FPS，测试实测地形下的渲染性能。
+- 2 切换漫步，4 查看地形。拖动旋转地形，缩放跟随里程标记。9 个地点附有从 DSM 提取的地表采样点。Stanley Park 可在右上角点击 FPS，测试实测地形下的渲染性能。
 
 ## 范围
 
-19 段独立的示意路线合计 2,331.849 米。各场景使用米制地形，保持垂直比例。步道按选点估算平面长度。林恩峡谷吊桥和格兰维尔岛栈道使用单独的桥面模型。线路不代表官方步道和实时通行状况。仅供体验，请勿用于导航。
+20 段独立的示意路线合计 2,741.849 米。各场景使用米制地形，保持垂直比例。步道按选点估算平面长度。林恩峡谷吊桥和格兰维尔岛栈道使用单独的桥面模型。线路不代表官方步道和实时通行状况。仅供体验，请勿用于导航。
 
 | 地点 | 长度 m | 高程数据 | 体验 |
 | --- | ---: | --- | --- |
@@ -105,6 +125,7 @@ dist/habitat.js 生成近景植物与远景树丛，dist/surfaces.js 在切换�
 | Steveston Fisherman’s Wharf | 224.6 | LidarBC 2024 DEM | 文具店、商店街与渔市 |
 | White Rock Pier | 168.0 | LidarBC 2023 DEM 与 DSM | 提起蟹笼 |
 | Golden Ears | 286.1 | LidarBC 2016 DEM 与 DSM | 湖畔露营、划独木舟 |
+| Downtown Vancouver | 410.0 | LidarBC 2025 DEM 与 DSM | 街区漫步、乘电车、看霓虹雨夜 |
 
 LidarBC 地面模型网格 1 米，按 1 厘米步长存储高程。Copernicus GLO-30 是约 30 米地表模型，含植被或建筑影响，按 10 厘米步长存储。量化步长不代表实际精度。地形视图保留测绘起伏，水面和部分空缺区作了模拟。地标、桥梁、船只、活动、建筑、植物与灯光是程序模型，远景与材质部分使用生成图像。自由行走对坡度、水面与边界作简化限制，部分模型可穿过。相邻地点没有连成开放地图。天气和时刻为视觉模拟。
 
@@ -135,15 +156,17 @@ LidarBC 地面模型网格 1 米，按 1 厘米步长存储高程。Copernicus G
 ### 画面与声音复核
 
 - 在项目根目录生成 `index.html` 后，运行 `node verify.cjs` 测试交互。设置 `TRAIL_CHROME` 可指定 Chromium 路径。设置 `TRAIL_SMOKE=1` 可按需绘制每一景的漫步和地形画面，检查露营流程、地图和中英文切换。在使用 Mesa 软件渲染的 Linux 环境可另设 `TRAIL_SOFTWARE=1`。
-- `node check-field.cjs` 用 48 kHz 立体声离线音频上下文测试 19 景、雨雪、静音和动作触发。导出的试听文件为 16 kHz 单声道 16 位 PCM。
-- `node make-thumbs.cjs frames` 读取目录内按路线编号排列的 `01.jpg` 至 `19.jpg`，需要 sharp。更新缩略图后再次执行 `node build.cjs index.html`。
-- `node film-all.cjs <工作目录>` 用 Playwright 逐帧渲染，调用 sharp 与 FFmpeg 生成含 19 个章节的 96 秒视频。需要可用的中英文字体和 libx264。原有十景及十六景视频脚本保留作历史参考。
+- `node check-field.cjs` 用 48 kHz 立体声离线音频上下文测试 20 景、雨雪、静音和动作触发。导出的试听文件为 16 kHz 单声道 16 位 PCM。
+- `node make-thumbs.cjs frames` 读取目录内按路线编号排列的 `01.jpg` 至 `20.jpg`，需要 sharp。更新缩略图后再次执行 `node build.cjs index.html`。
+- `node film-all.cjs <工作目录>` 用 Playwright 逐帧渲染，调用 sharp 与 FFmpeg 生成含 20 个章节的 111 秒视频。市中心章节从 1 分 36 秒开始。在命令末尾加 `--downtown`，可在工作目录单独生成 15 秒的 `Downtown.mp4`。需要可用的中英文字体和 libx264。原有十景及十六景视频脚本保留作历史参考。
 
 ### 地形和资源重建
 
 游戏已经内置下列资源。仅在需要重新制作相应部分时运行这些脚本，使用 Python 3、NumPy、Pillow 和 GDAL 命令行工具。
 
 - `python bake_golden.py <缓存目录>` 从 LidarBC 地面栅格和两幅 LAZ 数据提取金耳省立公园的 1 米地面与最高地表点，再制作外围山体，需要 `laspy[lazrs]`。随后运行 `python terrain.py` 和 `python validate.py`。
+- 市中心使用 2025 年 8 月 26 日 LidarBC `092g025_3_4_2` 地面及地表图幅。`data/` 内保留 1 米网格裁片，`terrain.py` 输出 761 × 761 网格。地形视图保留建筑下面的空缺。漫步时路面按中心线周围的测绘高程平滑拟合。
+- `python bake_downtown.py core.osm` 使用 NumPy、Pillow、Shapely 2 和上述裁片重建 `dist/downtown-map.js`。使用[此范围的 OpenStreetMap XML](https://api.openstreetmap.org/api/0.6/map?bbox=-123.1281,49.2766,-123.1111,49.2867)，当前收录 840 个简化的建筑与建筑部件轮廓。高度优先参考地表与地面栅格，缺失时依据高度标签、层数或估计值。主街地标另行建模。地图数据 © [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，改编数据采用 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 许可。
 - `python bake_city.py <原始图幅目录>` 从温哥华市区 2025 年 DEM 与 DSM 中估算楼体轮廓，需要 SciPy。`bake_inlet.py` 与 `bake_lakes.py` 处理海湾和湖泊周围的地形。
 - `bake_landcover.py` 利用 2024 年的 Sentinel-2 L2A 真彩色图像估计地表颜色。`bake_outcrops.py` 用 fast-simplification 简化岩石扫描模型，`bash bake_scenery.sh` 用 ImageMagick 7 制作材质与天空贴图。数据来源及许可见 README.md。
 

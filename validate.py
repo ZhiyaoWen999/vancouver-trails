@@ -1,4 +1,4 @@
-"""Check source heights and the nineteen route samples offline. Uses NumPy + Pillow."""
+"""Check source heights and the twenty route samples offline. Uses NumPy + Pillow."""
 from pathlib import Path
 import base64, json, zlib
 import numpy as np
@@ -11,9 +11,9 @@ def load_js(name):
 
 places=load_js('places.js')
 survey=load_js('survey.js')
-assert len(places)==len(json.loads(Path('places.json').read_text(encoding='utf8')))==19
-assert sum(not p.get('coarse') for p in places)==10
-assert sum(bool(p.get('top')) for p in places)==7
+assert len(places)==len(json.loads(Path('places.json').read_text(encoding='utf8')))==20
+assert sum(not p.get('coarse') for p in places)==11
+assert sum(bool(p.get('top')) for p in places)==8
 r=survey['road']
 a=np.arange(len(r['side']))+r['start']
 s=np.array(r['station'])
@@ -60,6 +60,10 @@ for p in places[1:]:
         assert np.isfinite(zz[nn>0]).all(),key
     else:
         assert np.isfinite(zz).all(),key
+    if key=='downtown':
+        assert p['date']=='2025-08-26' and p['sz']==761 and p['quant']==100
+        assert np.allclose([p['E'],p['N']],terrain.proj(p['lon'],p['lat']),rtol=0,atol=.02)
+        assert np.isfinite(surface).all() and 5.8 < zz[0]-zz[-1] < 7.3
     if key=='golden':
         assert p['date']=='2016' and p['quant']==100
         assert (zz>p['water']).all() and 36<zz[0]-zz[-1]<40

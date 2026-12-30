@@ -60,7 +60,7 @@ def bake(output='dist/places.js'):
   else:
    # Include Moncton Street, First Avenue and No. 1 Road in the
    # Steveston crop. Its central 401 samples and cell spacing are unchanged.
-   half=312 if name=='steveston' else 200
+   half=380 if name=='downtown' else 312 if name=='steveston' else 200
    z=r['z'][425-half:426+half,425-half:426+half].copy()
    sx=sy=1;ux=uy=half
    fil=next(Path("data").glob(name+"_dem*"+("170713" if name in ('cypress','golden') else "20231124" if name=="whiterock" else "20240217" if name=="steveston" else "20250826")+".npz")).stem.split('_dem_')[1]+'.tif'

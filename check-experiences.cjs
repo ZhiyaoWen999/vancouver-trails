@@ -11,7 +11,7 @@ const lakes=read(['alouette'],'alouetteRings');
 const {wharf,cafe,tea}=map;
 const site=id=>places.find(p=>p.id===id);
 const steve=site('steveston'),park=site('golden');
-assert.equal(places.length,19);
+assert.equal(places.length,20);
 assert.equal(steve.sz,625);
 assert.equal(Object.keys(map.map.shops).length,18);
 assert.equal(map.stops.length,19);
@@ -137,14 +137,14 @@ console.log('Billy — smooth approach, pause and return to the mat.');
 
 const inflate=grid=>new Int16Array(Uint8Array.from(zlib.inflateSync(Buffer.from(grid,'base64'))).buffer);
 const groundData=inflate(park.dem),ring=lakes[0],ringData=inflate(ring.grid);
-function sample(u,v,data,n,scale,offset,missing=false){
+function sample(u,v,data,n,scale,offset,missing=false,fallback=park.water-2){
  const x=floor(u),z=floor(v);
  let y=0,w=0;
  for(let j=0;j<=1;j++)for(let i=0;i<=1;i++){
    const k=data[(z+j)*n+x+i],a=(i?u-x:1-u+x)*(j?v-z:1-v+z);
    if(!missing||k!==-32768){y+=k*a;w+=a}
  }
- return w>.025?offset+y/(w*scale):park.water-2
+ return w>.025?offset+y/(w*scale):fallback
 }
 function readDEM(x,z){return sample(x+park.ux,z+park.uy,groundData,park.sz,park.quant,park.offset,true)}
 function readRing(x,z){return sample((x+ring.extent)/ring.step,(z+ring.extent)/ring.step,ringData,ring.count,8,0)}
@@ -203,3 +203,55 @@ for(const a of [0,.72,1.38,2.87,-1.89,-.63]){
  assert.ok(['shore','limit','traffic'].includes(p.obstacle),'No boundary encountered at '+a)
 }
 console.log('Controls, contacts, reverse, dynamic obstacles and six boundary approaches passed.');
+
+// Downtown street grades are a display profile. Check them against the
+// unmodified 1 m returns, and test the trolley timetable without WebGL.
+{
+ const d=site('downtown'),dem=inflate(d.dem);
+ assert.equal(d.sz,761);assert.equal(d.res,'1 m');
+ const {layout,bus,blocks}=new Function('d','at',`
+  const {PI,sin,cos,abs,min,max}=Math;
+  const clamp=(p,a=0,b=1)=>min(b,max(a,p)),mix=(a,b,t)=>a+(b-a)*t;
+  const ease=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t)};
+  const lerpAt=(xs,t)=>{t=clamp(t,0,xs.length-1);let j=Math.floor(t);return mix(xs[j],xs[min(xs.length-1,j+1)],t-j)};
+  ${source('downtown-map')}
+  ${source('downtown')}
+  ${source('downtown-life')}
+  return {layout:downtownLayout(d,at),bus:cityBusPosition,blocks:downtownBlocks}
+ `)(d,(x,z)=>sample(x+d.ux,z+d.uy,dem,d.sz,d.quant,d.offset,true,NaN));
+ assert.ok(blocks.length>500);
+ assert.ok(blocks.some(([id])=>id===362303292));
+ assert.ok(blocks.every(([id,y,h,part,pts])=>Number.isFinite(y+h)&&h>0&&pts.length>=6&&!(pts.length%2)));
+ const {ground,world,along,dem:survey,allows}=layout;
+ const point=s=>ground(...along(s));
+ assert.ok(point(0)-point(d.len)>5.9);
+ for(let m=0;m<=d.len;m+=.25){
+   const [x,z]=along(m);
+   assert.ok(allows(x,z));
+   const raw=survey(x,z);
+   assert.ok(abs(ground(x,z)-raw)<.63,'Profile beyond surveyed street at '+m);
+   if(m>0)assert.ok(abs(point(m)-point(m-.25))<.18);
+   const [e,s]=world(x,z);
+   assert.ok(abs(e)<d.ux&&abs(s)<d.uy)
+ }
+ assert(!allows(-148,-87));assert(allows(-151,-146));
+ for(const direction of [0,1]){
+   const seen=new Set();
+   let prev=bus(56,direction);
+   for(let j=1;j<144*20;j++){
+     const t=56+j/20,q=bus(t,direction);
+     const delta=(q.z-prev.z)*q.sign;
+     assert.ok(delta>=-1e-7&&delta<.78,'Trolley jump '+delta);
+     if(q.doors>.01){
+       assert.ok(abs(delta)<1e-6);
+       seen.add(q.z)
+     }
+     for(const [z,phase] of [[-176.8,19],[0,20],[165.3,0],[329.8,18]]){
+       if((prev.z-z)*(q.z-z)<=0)assert.ok((t+88-phase)%36<15.6,'Signal conflict at '+z)
+     }
+     prev=q
+   }
+   assert.ok(seen.size>=2);
+ }
+ console.log('Downtown — 410 m of street grades, '+blocks.length+' footprints, both trolley directions, stops and signals.')
+}

@@ -8,7 +8,7 @@ const args=process.argv.slice(2);
 const work=args.find(x=>!x.startsWith('--'));
 if(!work)throw Error('Supply a work directory for frames, sound and intermediate clips.');
 const dir=path.resolve(work).replaceAll('\\','/')+'/',fps=20;
-const stills=args.includes('--stills'),resume=args.includes('--resume');
+const stills=args.includes('--stills'),resume=args.includes('--resume'),downtown=args.includes('--downtown');
 const executablePath=process.env.TRAIL_CHROME||undefined;
 const software=process.env.TRAIL_SOFTWARE==='1';
 const launch=software?{
@@ -27,12 +27,13 @@ const ff=(args)=>new Promise((done,fail)=>{
  p.once('exit',code=>code===0?done():fail(Error("encoder "+code)));
 });
 const sum=xs=>xs.reduce((a,b)=>a+b,0);
-const seconds=names.map((_,i)=>({4:3.5,6:4.5,14:5,16:24,17:7,18:13}[i]||3));
-const clips=names.map((name,i)=>{
+const seconds=names.map((_,i)=>({4:3.5,6:4.5,14:5,16:24,17:7,18:13,19:15}[i]||3));
+const allClips=names.map((name,i)=>{
  const key='tour'+pad(i)+(seconds[i]===3?'':seconds[i]);
  const root=dir+'frames/';
  return {key,root,i,name,frames:seconds[i]*fps,at:sum(seconds.slice(0,i)),clip:dir+'share/cut'+pad(i)+'.mp4',overlay:dir+'share/label'+pad(i)+'.png'}
 });
+const clips=downtown?allClips.filter(c=>c.i===19):allClips;
 fs.mkdirSync(dir+'share',{recursive:true});
 
 // Inject only into the in-memory capture copy. Its timeline runs in fixed steps,
@@ -146,6 +147,33 @@ async function direct(key,elapsed,width){
        if(b.chase){st.yaw=-.42-.33*(s-2);st.pitch=.062-.033*(s-2)}
      }
    }
+   if(i===19){
+     // Camera positions in the Granville frame. Play the real street
+     // clock for the traffic, pedestrians, doors and overhead wires.
+     const ground=viewer.area.layout.ground;
+     const street=(x,z,face,pitch,time,hr=14,weather=0,zoom=1)=>{
+       Object.assign(st,{free:[x,ground(x,z),z],s:Math.max(0,Math.min(length,z+164)),
+           face,pitch:pitch+.001,t:time,hr,weather,zoom})
+     };
+     if(t<2.5){
+       street(-10.97-.961*t,-166.27+.103*t,3.983+.048*t,.183-.021*t,11.1+t,14.27)
+     }else if(t<5.4){
+       const s=t-2.5;
+       street(-8.193+.229*s,-163.47+.721*s,2.748-.048*s,.344-.056*s,140.37+s,15.23,0,1.015)
+     }else if(t<7.55){
+       const s=t-5.4;
+       street(-5.2+.387*s,-10.373+.858*s,2.237+.069*s,.197-.029*s,24.54+s,16.94)
+     }else if(t<9.85){
+       const s=t-7.55;
+       street(-160.3+1.273*s,-157.87+1.253*s,2.967+.014*s,.191+.017*s,25.45+s,18.28,0,1.04+.012*s)
+     }else if(t<12.25){
+       const s=t-9.85;
+       Object.assign(st,{special:true,t:128.73+s,hr:20.52,weather:2,yaw:-.029-.068*s,pitch:.083+.016*s})
+     }else{
+       const s=t-12.25;
+       street(-4.344-.033*s,158.04-1.201*s,.399+.043*s,.211+.024*s,18.371+s,21.25,2)
+     }
+   }
    if(i===17){
      if(t<1.25){route(84+1.6*t,-.031+.101*t,.045,14.6);st.t=5+t}
      else if(t<3.5){cam(-1.23-.089*(t-1.25),-71.02,-2.12,-69.01,5.206,1.71);st.t=3.116+t-1.25}
@@ -157,7 +185,7 @@ async function direct(key,elapsed,width){
  if(canvas.width!==width)viewer.resize(width,Math.round(width*9/16),1);
  const faces=viewer.render(st),mem=viewer.gl.info.memory,gl=viewer.gl.getContext();
  const report=[key,elapsed,site,st.s,faces,mem.textures,mem.geometries,gl.getError(),viewer.gl.info.render.calls,{site,s:st.s,length,night:st.night,season:st.season,weather:st.weather,hr:st.hr,pace:st.bike?3.3:1,special:st.special,bike:st.bike,yaw:st.yaw,t:st.t,eventTime:st.eventTime,
-   free:st.free,indoors:villageUI.indoor(),canoe:st.canoe||undefined}];
+   free:st.free,indoors:villageUI.indoor(),canoe:st.canoe||undefined,trolley:viewer.area?.transit?.(st)}];
  return [canvas.toDataURL('image/jpeg',.963).split(',')[1],report];
 }
 async function capture(){
@@ -175,7 +203,7 @@ async function capture(){
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
   await page.route('http://localhost/',route=>route.fulfill({contentType:'text/html',body:html}));
-  await page.goto('http://localhost/',{timeout:120000});
+  await page.goto('http://localhost/'+(downtown?'#downtown':''),{timeout:120000});
   await page.waitForFunction(()=>Boolean(window.frameForFilm),null,{timeout:210000});
   const done=new Set();
   if(!stills){
@@ -189,7 +217,7 @@ async function capture(){
   for(const c of clips){
    const folder=root+c.key+'/';
    if(!stills)fs.mkdirSync(folder,{recursive:true});
-   const cover=[1.35,1.1,2,1.44,3,1.25,1.65,1.5,2,1.5,1.7,2.2,1.6,1.8,1.35,1.7,2.7,.9,7.5];
+   const cover=[1.35,1.1,2,1.44,3,1.25,1.65,1.5,2,1.5,1.7,2.2,1.6,1.8,1.35,1.7,2.7,.9,7.5,13.85];
    for(let k=0;k<(stills?1:c.frames);k++){
     const file=stills?root+pad(c.i+1)+'.jpg':folder+String(k).padStart(4,'0')+'.jpg';
     if(!stills&&done.has(c.key+'-'+k)&&fs.existsSync(file))continue;
@@ -212,7 +240,7 @@ async function encode(c,force=false){
  const tmp=c.clip+'.new.mp4';
  await ff(['-filter_complex_threads','2','-framerate','20','-threads','1','-i',folder+'/%04d.jpg','-i',c.overlay,
   '-filter_complex','[0:v]scale=1280:720:in_range=full:out_range=full,format=rgba[bg];[bg][1:v]overlay=format=rgb,scale=out_range=tv:out_color_matrix=bt709,format=yuv420p[v]',
-  '-map','[v]','-frames:v',String(c.frames),'-an','-c:v','libx264','-threads','2','-preset','medium','-crf',c.i===16?'19':'18','-maxrate',c.i===16?'8100k':'8900k','-bufsize','7600k','-g','60','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-movflags','+faststart',tmp]);
+  '-map','[v]','-frames:v',String(c.frames),'-an','-c:v','libx264','-threads','2','-preset','medium','-crf',c.i===16?'20':'19','-maxrate',c.i===16?'6900k':'7300k','-bufsize','5800k','-g','60','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-movflags','+faststart',tmp]);
  fs.renameSync(tmp,c.clip);
  return true;
 }
@@ -228,7 +256,7 @@ async function audio(selected){
  const states=selected.flatMap(c=>Array.from({length:c.frames},(_,i)=>{
   const s=data.get(c.key+'-'+i);
   if(!s||s.site!==c.i)throw Error('missing state '+c.key+' '+i);
-  return {...s,motion:!s.special&&!s.canoe&&([0,1,2,5,7,8,9,11,14,18].includes(c.i)||c.i===17&&i<25||c.i===16&&i<72)};
+  return {...s,motion:!s.special&&!s.canoe&&([0,1,2,5,7,8,9,11,14,18,19].includes(c.i)||c.i===17&&i<25||c.i===16&&i<72)};
  }));
  const b=await chromium.launch({executablePath,args:['--disable-gpu','--disable-dev-shm-usage']});
  try{
@@ -275,5 +303,5 @@ async function audio(selected){
   }).join(''));
   await ff(['-f','concat','-safe','0','-i',project+'join.txt','-f','s16le','-ar','48000','-ac','2','-i',project+'native.pcm','-i',project+'chapters.ff',
     '-map','0:v:0','-map','1:a:0','-map_metadata','2','-map_chapters','2','-c:v','copy','-af','volume=4dB,alimiter=limit=0.87:level=false:latency=1','-c:a','aac','-b:a','160k','-movflags','+faststart',
-    'Vancouver-Trails.mp4']);
+    downtown?dir+'Downtown.mp4':'Vancouver-Trails.mp4']);
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -127,7 +127,7 @@ const Life = (()=>{
        uniforms:{...U,poseMatrix:uniform(this.joints),wink:uniform(0),smile:uniform(0),complexion:uniform(options.map||null),
          features:uniform(options.features||null),
          occlusion:uniform(options.shade??1),waterline:uniform(options.level??-100),ivory:uniform(options.tint??1)},
-       defines:{BONE_COUNT:this.joints.length,...(options.cedar?{CEDAR:1}:{}),...(this.delta?{HAS_BLINK:1}:{}),...(options.map?{FACE_UV:1}:{}),
+       defines:{BONE_COUNT:this.joints.length,...(U.lightPlan?{GRANVILLE:1}:{}),...(options.cedar?{CEDAR:1}:{}),...(this.delta?{HAS_BLINK:1}:{}),...(options.map?{FACE_UV:1}:{}),
          ...(options.feathers?{PLUMAGE:1}:{}),...(options.shellfish?{PRAWN:1}:{}),...(options.pelt?{SEAL_FUR:1}:{}),...(options.crab?{CARAPACE:1}:{}),...(options.cloth?{WORKWEAR:1}:{})},
        vertexShader:vertex,fragmentShader:GLSL+fragment
      });
@@ -176,6 +176,9 @@ const Life = (()=>{
      gl_Position=projectionMatrix*viewMatrix*w;
    }`;
  const fragment=`
+   #ifdef GRANVILLE
+     uniform sampler2D lightPlan;
+   #endif
    varying vec3 worldP,worldN,localP;
    varying vec4 dye;
    varying vec2 uvLife;
@@ -359,7 +362,15 @@ const Life = (()=>{
        c+=vec3(.65,.73,.76)*smoothstep(.981,.995,dot(ref,normalize(vec3(-.62,.78,.39))));
      }
      c*=occlusion;
-     gl_FragColor=vec4(grade(c,d,worldP.y),1.);
+     vec3 result=grade(c,d,worldP.y);
+     #ifdef GRANVILLE
+       // Sidewalk and marquee spill follows the actor past each lamp.
+       vec2 st=(worldP.xz-vec2(-82.,0.))/vec2(440.,740.)+.5;
+       vec3 pool=texture2D(lightPlan,vec2(st.x,1.-st.y)).rgb;
+       float falloff=.52+.48*max(0.,dot(n,normalize(vec3(-.48*sign(worldP.x),.798,.24))));
+       result+=night*(albedo*(vec3(.117,.068,.043)+.92*pool*falloff)+.075*pool*edge)*occlusion;
+     #endif
+     gl_FragColor=vec4(result,1.);
    }`;
  return {Shape,add,sub,mul,cross,unit,lerp,spline,bend,span,X,Y,Z,zero,matte,wet,chitin,pelt,eye,canvas,metal,skin,knit,face,rubber,scale}
 })();

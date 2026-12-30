@@ -14,7 +14,7 @@ function siteSetup(U,d,waterY,knots,y){
  if(d.id==='golden')U.campLight=uniform(new T.Vector4());
  U.sunAlt=uniform(d.id==='cypress'||d.id==='lynn'?.10:.255);
 }
-function siteBake(gl,scene,U){
+function siteBake(gl,scene,U,limit=3072){
  const {x:w,y:h}=U.siteSize.value,C=U.siteMid.value;
  const cam=new T.OrthographicCamera(-w/2,w/2,h/2,-h/2,.1,300.1);
  cam.position.set(C.x,C.y+150.1,C.z);cam.up.set(0,0,-1);cam.lookAt(C);cam.updateMatrixWorld();
@@ -38,7 +38,7 @@ function siteBake(gl,scene,U){
  const last=gl.getRenderTarget(),auto=gl.autoClear;
  const targets=[];
  function raster(scale,full){
-    const X=min(3072,gl.capabilities.maxTextureSize,Math.ceil(w*scale)),Y=min(3072,gl.capabilities.maxTextureSize,Math.ceil(h*scale));
+    const X=min(limit,gl.capabilities.maxTextureSize,Math.ceil(w*scale)),Y=min(limit,gl.capabilities.maxTextureSize,Math.ceil(h*scale));
     const dt=new T.DepthTexture(X,Y,T.UnsignedIntType);
     const rt=new T.WebGLRenderTarget(X,Y,{depthTexture:dt,format:T.RedFormat,generateMipmaps:false});
     targets.push(rt);gl.setRenderTarget(rt);gl.autoClear=false;gl.clear();

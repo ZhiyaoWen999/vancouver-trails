@@ -14,6 +14,7 @@ try{
  const a=await renderSound(ac,total*24,24,(i,t)=>{
    let site=t<end?Math.floor(t/secs):3,dt=t%secs,active=t<end+6;
    scene.update({site,s:dt*20,length:100,yaw:Math.sin(.5*t),special:dt>=2.5&&t<end,season:t>=end+3?3:1,weather:t>=end+3?3:t>=end?2:0,
+    trolley:site===19?{speed:dt<3?6:0,door:dt>3.4?1:0,near:.73,pan:Math.sin(t)}:null,
     hr:14,night:0,motion:dt<2.5||t>end,active,pace:1,volume:1,eventTime:dt-2.5},t);
    if((i+1)%120===0||[(end+2)*24,(end+5)*24].includes(i))log.push(scene.stats)
  });

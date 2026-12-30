@@ -3,6 +3,8 @@ import {createSoundscape} from './soundscape.js';
 import {makeViewer,places,clamp,surveyAt} from './scene.js';
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const icons={
+trolley:'<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 14h16M12 5v9M7 20v2m10-2v2M8 5l3-4m5 4 3-4"/><circle cx="8" cy="17" r=".7"/><circle cx="16" cy="17" r=".7"/>',
+moon:'<path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12ZM17 2v7m-3-3h6"/>',
 view:'<path d="M2 12C6 4 18 4 22 12 18 20 6 20 2 12Z"/><circle cx="12" cy="12" r="3"/>',
 canoe:'<path d="M2 10c5 2 15 2 20 0-1.1 3-3.2 5.5-6 6H8c-2.8-.5-5-3-6-6ZM3 20q2-1.6 4.5 0t4.5 0q2-1.6 4.5 0t4.5 0M7 3l8 8M5.6 4.4 8.4 1.6"/>',
 paddle:'<path d="m3.5 20.5 2.4-6L10 12l2 2-2.5 4.1-6 2.4ZM11 13l8.5-8.5m-1.7-1.7 3.4 3.4M12 20h9"/>',
@@ -101,7 +103,7 @@ function soundTick(motion=0){
  const active=soundOn&&!document.hidden&&!testing&&started;
  const modal=panel.open;
  field.update({
-   ...st,site,length,indoors:villageUI.indoor(),drawer:!!viewer?.area?.shop?.drawer.open,volume:volume*(st.mode==='map'?.27:modal?.55:loading?.31:1),active,
+   ...st,site,length,trolley:viewer?.area?.transit?.(st),indoors:villageUI.indoor(),drawer:!!viewer?.area?.shop?.drawer.open,volume:volume*(st.mode==='map'?.27:modal?.55:loading?.31:1),active,
    motion:modal||st.mode==='map'||loading?0:motion,pace:rate,
    inland:st.free&&!site?viewer.coastDistance(st.free):0
  },audioCtx.currentTime)
@@ -173,6 +175,7 @@ const englishPlaces={
  chief:['First Peak granite summit','Look over Howe Sound','Squamish'],
  wedge:['Glacier alpine camp','Alpine camp','Garibaldi North'],
  whiterock:['Semiahmoo Bay','Lift crab trap','White Rock'],
+ downtown:['Granville Street · Theatre Row','City guide','Vancouver'],
  golden:['North Beach · Alouette Lake','Lakeside camp','Maple Ridge'],
  steveston:['Village & fish market','Harbour view','Richmond'],
  wreck:['Cheakamus forest boxcars','Explore the boxcars','Whistler']
@@ -415,11 +418,18 @@ function steerCanoe(dt){
  canoeInstruments()
 }
 function leaveExtra(){
+ if(st.cityStop){
+   st.cityStop=null;
+   if(here().id==='downtown'&&!loading)sharePlace('downtown')
+ }
  villageUI.closeTour();
  if(st.canoe)land();
  if(st.special){
   if(st.prior){Object.assign(st,st.prior);st.prior=null}
   st.special=false;st.eventTime=0
+ }
+ if(st.free&&here().id==='downtown'){
+   st.yaw=0;st.pitch=.041;st.zoom=1
  }
  st.free=null;
 }
@@ -432,6 +442,7 @@ function syncActions(){
  bikeBtn.setAttribute('aria-pressed',String(!!st.bike));
  bikeBtn.querySelector('span').textContent=st.bike?tr('下车步行','Walk'):tr('骑 Mobi','Ride Mobi');
  bikeBtn.title=(st.bike?tr('下车步行','Walk'):tr('骑 Mobi','Ride Mobi'))+' · B';
+ experience.querySelector('i').innerHTML=icon(d.id==='downtown'?(st.special?'turn':'compass'):'peak');
  experience.querySelector('span').textContent=st.special?(campNext()||back):placeAction(d);
  experience.setAttribute('aria-label',experience.querySelector('span').textContent);
  roam.setAttribute('aria-pressed',String(!!st.free));
@@ -473,7 +484,7 @@ function picker(saved){
  const langBtn=document.createElement('button');langBtn.id='atlasLanguage';langBtn.textContent=tr('EN','中文');
  langBtn.setAttribute('aria-label',tr('切换到英文','Switch to Chinese'));
  $('#close').before(langBtn);
- const pinName=i=>places[i].id==='steveston'?tr('渔人码头','Steveston'):name(i);
+ const pinName=i=>places[i].id==='downtown'?tr('市中心','Downtown'):places[i].id==='steveston'?tr('渔人码头','Steveston'):name(i);
  const pin=i=>'<button type="button" data-pin="'+i+'" aria-label="'+tr('前往','Travel to ')+name(i)+'" aria-current="'+(i===site?'location':'false')+'"><b>'+id(i)+'</b><span>'+pinName(i)+'</span></button>';
  const row=(d,i)=>'<button type="button" class="choice" data-go="'+i+'" aria-current="'+(i===site?'location':'false')+'"><span class="spot"><img src="'+thumbs[i]+'" alt=""><b>'+id(i)+'</b></span><span class="desc"><strong>'+name(i)+'</strong><em>'+Math.round(d.len)+' m · '+placeAction(d)+'</em></span><span class="apart">'+dist(i)+'</span></button>';
  show('<div class="atlasShell"><div id="mapCard" aria-label="'+tr('区域地形与地点','Regional relief and locations')+'"><canvas id="travelMap"></canvas><div id="pins">'+places.map((p,i)=>pin(i)).join('')+'</div><nav id="extent">'+[tr('全境','All'),tr('温哥华','Vancouver'),tr('湖区','Lakes')].map((name,i)=>'<button data-extent="'+i+'">'+name+'</button>').join('')+'</nav><div id="mapZoom">'+btn('plus','+',tr('放大','Zoom in'))+btn('minus','−',tr('缩小','Zoom out'))+btn('where','◎',tr('回到当前地点','Center on your location'))+'</div><div id="northRose" aria-hidden="true">N<svg viewBox="0 0 22 24"><path d="M11 0 21 23 11 18 1 23Z" fill="#153e3a"/><path d="M11 0V18L1 23Z" fill="#f1a754"/></svg></div><div id="mapFoot"><span id="mapScale"></span><span>Copernicus DEM · GLO-30</span></div></div><article id="directory"><div class="mapHeading"><b>'+tr('温哥华与周边','Vancouver & beyond')+'</b><small>'+hints+'</small></div><div class="choices">'+places.map(row).join('')+'</div></article></div>');
@@ -541,11 +552,11 @@ function picker(saved){
   // Keep the dense Vancouver cluster in fixed rows. Reserve its labels
   // and the actual toolbar bounds before placing the outlying destinations.
   // Hovering should highlight a pin without moving a target under the pointer.
-  const left=[4,5,0,6,16],right=[3,1,2,7,17];
+  const left=[4,5,0,6,7,16],right=[3,1,2,19,17];
   const stack=k<Math.max(w/32,12),center=proj(-123.105,49.33);
   const numbered=h<394||w<330;
   const gap=numbered?31:compact?32:38;
-  const first=clamp(center[1]-gap*2.12,52,h-gap*5-30);
+  const first=clamp(center[1]-gap*2.45,52,h-gap*6-24);
   const shift=Math.min(w*.29,Math.max(w*.11,10.7*k+6));
   const rect=node.getBoundingClientRect();
   const occupied=['#extent','#northRose','#mapZoom','#mapFoot'].map(selector=>{
@@ -663,8 +674,68 @@ function sharePlace(id){
  if(!started||!/^https?:$/.test(location.protocol)||location.hash.slice(1)===id)return;
  try{history.replaceState(history.state,'',location.href.split('#')[0]+(id?'#'+id:''))}catch{}
 }
-function followAddress(){
+// Direct links and the touch menu share the same street-level viewpoints.
+// Position is local to the street grid. The distance control stays on Granville.
+const cityStops=[
+ ['station','Vancouver City Centre','温哥华市中心站','West Georgia St','西乔治亚街',-10.691,-166.37,3.973,.194],
+ ['clock','Vancouver Block','温哥华钟楼','Clock tower','钟楼',-7.704,-38.12,.352,.411],
+ ['robson','Robson & Granville','罗布森街口','Pacific Centre','太平洋中心',-7.82,-11.352,2.542,.176],
+ ['gallery','Vancouver Art Gallery','温哥华美术馆','North plaza','北广场',-152,-157.218,3.136,.226],
+ ['theatres','Orpheum & Commodore','奥芬剧院和舞厅','Theatre Row','剧院街',-4.669,158.204,.443,.246],
+ ['vogue','Vogue Theatre','Vogue 剧院','South of Smithe','史密斯街以南',-7.848,199.418,2.296,.262]
+];
+const cityRoute=id=>id==='neon'||id==='ride'||cityStops.some(stop=>stop[0]===id);
+function goCity(id){
+ if(here().id!=='downtown'||!cityRoute(id))return;
+ setWalking(false);releaseControls();panel.close();
+ if(st.mode!=='b')setMode('b');
+ leaveExtra();
+ if(id==='ride'){
+   st.prior={s:st.s,t:st.t,side:st.side,yaw:st.yaw,pitch:st.pitch,zoom:st.zoom,hr:st.hr,clockSpeed:st.clockSpeed,weather:st.weather};
+   Object.assign(st,pose(),{special:true,t:83,eventTime:0,clockSpeed:0});
+   tell(tr('10 路电车 · 拖动环视，点「返回步道」下车','Route 10 · Drag to look around, Back to trail to exit'))
+ }else{
+   const [,en,cn,,,x,z,face,pitch]=cityStops.find(([key])=>key===(id==='neon'?'theatres':id));
+   Object.assign(st,pose(),{s:clamp(z+164,0,length),free:[x,viewer.area.layout.ground(x,z),z],face,pitch:pitch+.001});
+   if(id==='neon')Object.assign(st,{hr:21.25,weather:2,clockSpeed:0});
+   tell(tr(cn+' · 自由走',en+' · Free walk'))
+ }
+ st.cityStop=id;timeStep(0);updateMapUI();progress();weather();
+ sharePlace('downtown-'+id)
+}
+function cityGuide(){
+ const go=(id,img,heading,sub)=>`<button data-city="${id}" type="button"><i>${icon(img)}</i><span>${heading}<small>${sub}</small></span></button>`;
+ const showDaylight=st.night>.65&&st.weather===2;
+ const nightTrip=showDaylight?
+   go('day','sun',tr('切回白天','Back to daylight'),tr('晴天的剧院街','Theatre Row in sun')):
+   go('neon','moon',tr('霓虹雨夜','Neon at night'),tr('雨中的剧院街','Theatre Row in rain'));
+ const row=([id,en,cn,detail,subtitle],i)=>`<button data-city="${id}" type="button"><i>${i+1}</i><span>${tr(cn,en)}</span><small>${tr(subtitle,detail)}</small></button>`;
+ show(`<div class="cityGuide"><h2>${tr('市中心导览','Downtown guide')}</h2>
+   <div class="cityTrips">${go('ride','trolley',tr('乘坐 10 路电车','Ride the trolley'),tr('前排视角 · 约一分钟','Front seat · 1 min'))}
+   ${nightTrip}</div>
+   <div class="cityWalks">${cityStops.map(row).join('')}</div>
+   <small>${tr('选一处地标就能自由走动。用太阳按钮调回白天，拖动里程条返回主路线。','Choose a stop to explore on foot. Use the sun button for daylight or the distance slider to rejoin the walk.')}</small>
+   <small class="cityCredit">© <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · LidarBC 2025</small>
+ </div>`);
+ for(const b of all('[data-city]'))b.onclick=()=>{
+   if(b.dataset.city==='day'){
+     goCity('theatres');
+     Object.assign(st,{hr:14,weather:0,clockSpeed:0});
+     timeStep(0);weather()
+   }else goCity(b.dataset.city)
+ }
+}
+
+
+async function followAddress(){
  const name=location.hash.slice(1),shop=name==='nikaido';
+ const stop=name.startsWith('downtown-')?name.slice(9):'';
+ if(cityRoute(stop)){
+   if(loading||testing)return;
+   if(here().id!=='downtown')await travel(places.findIndex(p=>p.id==='downtown'));
+   goCity(stop);viewer.render(st);return
+ }
+ if(here().id==='downtown'&&name==='downtown'&&st.cityStop){$('#reset').click();return}
  const next=name?places.findIndex(p=>p.id===(shop?'steveston':name)):0;
  if(next<0||loading||testing)return;
  if(next!==site)return travel(next,shop);
@@ -721,6 +792,7 @@ roam.onclick=()=>{
 };
 experience.onclick=()=>{
  setWalking(false);
+ if(here().id==='downtown'&&!st.special){cityGuide();return}
  if(st.special&&campNext()){campStep();updateMapUI();progress();return}
  if(st.special){leaveExtra();updateMapUI();progress();return}
  leaveExtra();st.prior={s:st.s,t:st.t,side:st.side,yaw:st.yaw,pitch:st.pitch,zoom:st.zoom,hr:st.hr,clockSpeed:st.clockSpeed,weather:st.weather};
@@ -755,8 +827,9 @@ all('[data-dir]').forEach(b=>{
 });
 function moreInfo(){
  const d=here(),label=placeLabel(d),part=placePart(d),action=placeAction(d);
- const route=tr(part+'，约 '+Math.round(length)+' 米。点击「'+action+'」进入自动演示，可拖动环视，再次点击返回步道。',part+' · '+Math.round(length)+' m. Select “'+action+'” for a guided view. Drag to look around, then select “Back to trail” to return.');
+ const route=d.id==='downtown'?tr('从市中心站沿格兰维尔街走 410 米到剧院区。在「街区导览」里选地标、切换霓虹雨夜或搭乘 10 路电车。','Walk 410 m along Granville Street from City Centre to Theatre Row. Choose City guide to visit a landmark, see the neon in the rain or take a simulated trolley ride.')+'<br>© <a href="https://www.openstreetmap.org/copyright" rel="noopener" target="_blank">OpenStreetMap contributors</a> · ODbL 1.0':tr(part+'，约 '+Math.round(length)+' 米。点击「'+action+'」进入自动演示，可拖动环视，再次点击返回步道。',part+' · '+Math.round(length)+' m. Select “'+action+'” for a guided view. Drag to look around, then select “Back to trail” to return.');
  const keys=[
+  ...(d.id==='downtown'?[[tr('街区导览','City guide'),'G'],[tr('结束乘车','Exit trolley'),'Esc']]:[]),
   ...(d.id==='steveston'?[
    [tr('商铺地图','Village directory'),'G'],
    [tr('进出文具店','Enter / exit Nikaido'),'E'],
@@ -812,8 +885,11 @@ function refreshPlayLabel(){
 function heightUI(){
  if(villageUI.height())return;
  if(st.canoe){canoeInstruments();return}
+ if(st.special&&here().id==='downtown'){
+   $('#high').textContent=tr('10 路电车','Route 10');$('#inland').textContent='Granville';return
+ }
  if(st.special){$('#high').textContent=placeAction(here());$('#inland').textContent=tr('模拟体验','Simulation');return}
- if(site){const d=here(),H=st.free?st.free[1]:viewer.area?.height(st.s);$('#high').textContent=(d.coarse?tr('地表约 ','Surface ≈ '):st.free?tr('地面约 ','Ground ≈ '):d.id==="lynn"||d.id==="market"||d.id==="steveston"||d.id==="whiterock"?tr('模拟路面 ','Deck ≈ '):tr('步道约 ','Trail ≈ '))+(Number.isFinite(H)?H.toFixed(d.coarse?0:1):'—')+' m';$('#inland').textContent=tr('源网格 '+d.res,placeResolution(d)+' grid');return}
+ if(site){const d=here(),H=st.free?st.free[1]:viewer.area?.height(st.s);$('#high').textContent=(d.coarse?tr('地表约 ','Surface ≈ '):st.free?tr('地面约 ','Ground ≈ '):d.id==="downtown"?tr('路面约 ','Street ≈ '):d.id==="lynn"||d.id==="market"||d.id==="steveston"||d.id==="whiterock"?tr('模拟路面 ','Deck ≈ '):tr('步道约 ','Trail ≈ '))+(Number.isFinite(H)?H.toFixed(d.coarse?0:1):'—')+' m';$('#inland').textContent=tr('源网格 '+d.res,placeResolution(d)+' grid');return}
  if(st.free){$('#high').textContent=tr('地面约 ','Ground ≈ ')+(st.free[1]+3).toFixed(1)+' m';$('#inland').textContent=tr('源网格 1 m','1 m grid');return}
 
  const {z,h30}=surveyAt(st.s);
@@ -941,6 +1017,10 @@ document.addEventListener('keydown',e=>{
  if(panel.open&&e.code==='KeyM'&&panel.classList.contains('dest')&&!e.repeat){panel.close();return}
  if(panel.open||!started||loading)return;
  if(e.target===volumeField||(e.target===path&&e.key.startsWith('Arrow')))return;
+ if(here().id==='downtown'&&st.mode==='b'&&e.code==='KeyG'){
+   e.preventDefault();if(!e.repeat){setWalking(false);cityGuide()}return
+ }
+ if(st.special&&here().id==='downtown'&&e.code==='Escape'){e.preventDefault();experience.click();return}
  if(villageUI.action(e)){e.preventDefault();return}
  if(!e.repeat&&e.code==='KeyC'&&!launchBtn.hidden){board();return}
  if(st.canoe){
@@ -984,7 +1064,17 @@ function advanceSimulation(dt){
   motion=st.free?Number(prev!==st.free):Number(oldS!==st.s||oldSide!==st.side);
   movetime+=dt;st.pace=(motion?Math.sin(movetime*(st.bike?6.8:9.3))*(st.bike?.019:.011):0);
  }
- st.t+=dt;st.eventTime+=dt;timeStep(dt);weather();
+ st.t+=dt;st.eventTime+=dt;
+ if(here().id==='downtown'&&st.special){
+   const trolley=viewer.area.transit(st);
+   st.s=clamp(trolley.z+164,0,length);
+   if(st.s>=length){
+     st.prior=null;leaveExtra();st.yaw=0;st.pitch=.041;st.zoom=1;updateMapUI();
+     tell(tr('到达剧院街 · 已回到人行道','Theatre Row · Back on the sidewalk'))
+   }
+   progress()
+ }
+ timeStep(dt);weather();
  return motion
 }
 function tick(ts){

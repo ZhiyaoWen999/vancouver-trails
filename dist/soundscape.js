@@ -139,10 +139,11 @@ export function createSoundscape(ctx,destination){
   [.88,.18,0,.26,.12,0,-.15], [.32,.91,0,.3,.82,0,.28],
   [.5,.08,.19,.86,0,.46,.38],
   [.6,.04,.13,.95,0,.55,.19],
-  [.41,.97,0,.58,.21,0,.48]
+  [.41,.97,0,.58,.21,0,.48],
+  [.274,.078,0,0,0,1.124,-.37]
  ];
  let at=-1,prevAction=false,inside=false,drawer=false,last=-1,nextStep=0,nextCall=0,nextDrop=0,nextLick=0,
-  nextClick=0,nextBoom=0,blade=-1,lastPaddle=-1,lastContact=null,lastVolume=-1,wasMoving=false,kind='paving',steps=0,strokes=0;
+  nextClick=0,nextBoom=0,blade=-1,lastPaddle=-1,lastContact=null,lastVolume=-1,trolleyOpen=false,wasMoving=false,kind='paving',steps=0,strokes=0;
  function update(s,t=ctx.currentTime){
    const loc=s.site||0,action=!!s.special,u=cl((s.s||0)/(s.length||1)),yaw=s.yaw||0,
      active=s.active!==false,vol=active?cl(s.volume??.7):0,night=s.night||0,windy=s.weather===2,
@@ -234,6 +235,18 @@ export function createSoundscape(ctx,destination){
    if(loc===3){engineLevel=action?.61:.13*u;pitch=1.42+.033*cos(2.41*t);motorType=1.16}
    if(loc===6){engineLevel=(action?.65:.36)*(.51+pass);pitch=1.64-.19*Math.tanh((fly-10)*.62);motorPan=action?p:.81*sin(.162*(fly-10)-yaw);motorType=1.31}
    if(loc===7){engineLevel=action?1:.23;pitch=1.16+.029*sin(1.6*t);motorType=.63}
+   if(loc===19&&s.trolley){
+     const {speed,near,pan,door}=s.trolley;
+     const v=cl(speed/9),open=door>.24;
+     engineLevel=near*(.19+.56*v);
+     pitch=.67+.88*v;motorType=1.29;motorPan=.81*pan;
+     if(open!==trolleyOpen&&!newScene&&near>.16){
+       // Air pressure followed by the mechanical stop of a folding door.
+       burst(t,.387,1383,.77,near*.021,pan,.059,679,.061);
+       burst(t+.469,.116,186,1.83,near*.025,pan,.016,81)
+     }
+     trolleyOpen=open
+   }else trolleyOpen=false;
    motor(.022*engineLevel,motorPan,t,.26,pitch);
    gear(.0112*engineLevel*motorType*(1+.137*sin(t*7.1)),motorPan,t,.16,.84*pitch);
    engine(.0087*engineLevel*motorType,motorPan,t,.17,pitch);
@@ -251,6 +264,7 @@ export function createSoundscape(ctx,destination){
      }else{
        kind=inside?'wood':cold?'snow':loc===16&&((s.free&&s.free[2]<-18)||(!s.free&&u<.604))?'paving':loc===1||loc===7||loc===16||loc===17?'wood':loc===6&&(s.free||u>.89)?'sand':loc===0||loc===6||loc===4?'paving':
          (loc===2&&u>.42)||loc===5||((loc===8||loc===9)&&u>.81)?'rock':'dirt';
+       if(loc===19&&!cold)kind='paving';
        if(loc===0&&s.inland>4.6&&!cold)kind='dirt';
        step(t+.003,kind,raining&&!inside);steps++;
        nextStep=t+.524/max(.9,min(1.73,(s.pace||1)**.23))+range(-.019,.021)

@@ -18,7 +18,9 @@ const engine = [
  read('geo-panorama.js').replaceAll('_cached','_cached_geoPano'),
  read('geo-new.js').replaceAll('_cache','_cache_geoNew'),
  ...layers.map(name => read(name+'.js')),
- read('scene.js').replace("import survey from './survey.js';",()=>read('survey.js').replace('export default ','const survey='))
+ read('scene.js').replace("import survey from './survey.js';",()=>read('survey.js').replace('export default ','const survey=')),
+ // StreetBatch and the downtown shader library extend the scene primitives.
+ ...['downtown-map','downtown-materials','downtown-blocks','downtown-granville','downtown-theatres','downtown-square','downtown-street','downtown-life','downtown'].map(name=>read(name+'.js'))
 ].join('\n');
 const thumbs = fs.existsSync('thumbs.json') ? fs.readFileSync('thumbs.json','utf8') : '[]';
 const assets = {

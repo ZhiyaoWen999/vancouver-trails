@@ -572,3 +572,39 @@ html[lang=en] #sceneTitle{font-family:Georgia,"Times New Roman",serif;letter-spa
  .dogPhoto #info #writeInk,.dogPhoto #info #lookCloser,.dogPhoto #info #enterShop{padding:0 6px;font-size:11px}
  .dogPhoto #info #shot{padding:0;width:33px;min-width:33px}
 }
+
+/* Downtown's side trips sit beside the usual time and walking controls. */
+.cityGuide h2{font-family:Georgia,serif;letter-spacing:-.025em;font-size:30px}
+.cityGuide button{border-radius:0;white-space:normal;text-align:left;display:flex;justify-content:flex-start;gap:10px;line-height:1.25}
+.cityGuide small{font-size:13px;line-height:1.44}
+.cityGuide button small{margin:0;line-height:1.28;font-size:12px;font-weight:400}
+.cityTrips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cityTrips button{align-items:center;padding:14px 12px;min-height:78px;border-radius:13px;background:#154e45;color:#fffbeb;font-size:15px;font-weight:680}
+.cityTrips button+button{background:#202c42}
+.cityTrips button:hover,.cityTrips button:focus-visible{background:#236759}
+.cityTrips button+button:hover,.cityTrips button+button:focus-visible{background:#334766}
+.cityTrips svg{width:24px;height:24px;color:#ffd580}
+.cityTrips button small{color:#dce7e2;margin-top:4px}
+.cityTrips i{flex-shrink:0}
+.cityWalks{margin-top:12px}
+.cityWalks button{position:relative;align-items:center;min-height:44px;width:100%;border-radius:7px;color:#1b423b;font-size:14px;font-weight:620;padding:6px 5px}
+.cityWalks button small{margin-left:auto;text-align:right;color:#566962}
+.cityWalks button:hover,.cityWalks button:focus-visible{background:#e1eae0}
+.cityWalks button:before{position:absolute;left:16px;content:"";width:2px;background:#98b7a1;top:0;bottom:0}
+.cityWalks button:first-child:before{top:50%}
+.cityWalks button:last-child:before{bottom:50%}
+.cityWalks i{position:relative;font-weight:700;line-height:24px;font-style:normal;font-size:12px;border-radius:50%;width:24px;height:24px;background:#d9e8dd;flex-shrink:0;text-align:center;display:grid;place-items:center;color:#13493e}
+.cityGuide .cityCredit,.cityGuide .cityCredit a{font-size:11px;color:#5e726d}
+@media(max-width:480px){
+ .cityTrips button{align-items:flex-start;flex-direction:column;padding:11px;gap:4px;font-size:14px}
+ .cityWalks button{font-size:13px;gap:8px}
+ .cityWalks button small{font-size:11px;max-width:86px;text-wrap:balance}
+ .cityTrips{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cityGuide h2{font-size:clamp(23px,7vw,29px)}
+}
+@media(max-width:378px){
+ #panel:has(.cityGuide){padding:16px}
+ .cityTrips button{padding:9px}
+ .cityWalks button small{max-width:65px}
+ .cityGuide .cityCredit{margin-top:8px}
+}
