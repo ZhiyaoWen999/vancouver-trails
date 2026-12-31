@@ -26,7 +26,7 @@ async function visitPacific({d,gl,U,at,bare,top,scene,decor,animations}){
  U.density.value=region==='vancouver'?.00023:.000198;
  U.sunAlt.value=.167;
  for(const key of ['haze','night','rain','lightMix','phase'])U[key].value=0;
- const horizon=sky(U,false);horizon.frustumCulled=false;horizon.renderOrder=-100;scene.add(horizon);
+ scene.add(sky(U,false));
  keep(U.cover.value);keep(U.rangeAtlas.value);if(U.chart)keep(U.chart.value);
  const saved=seed;seed=285316+pacificStops.indexOf(port?'coal':d.id)*351;
  let lakeWater,disposeSun;

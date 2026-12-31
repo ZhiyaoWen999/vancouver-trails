@@ -170,8 +170,21 @@ Each link opens the corresponding stop in the game. The numbers match the **Plac
 | See the elevation model | **Terrain** or **4**. Return with **Walk** or **2** |
 | Change time, season or weather | Select the sun button. Try rain for reflections on wet streets |
 | Adjust sound | Select the speaker or press **V**, then drag the volume slider |
+| Adjust graphics or test frame rate | Select **FPS** or open **? → Graphics & performance**. **Start test** measures the current location without moving your player. |
 | Save a picture | Camera button or **P**. The game renders a fresh frame with a 2560 px long edge when the device allows, then restores the original viewport. |
 | Return to the start | Reset button or **R** |
+
+### Graphics and performance
+
+**Auto** starts at full detail and steps down only when the frame rate stays low. The browser remembers your choice when local storage is available. Saved photos always use full detail.
+
+| Mode | What changes |
+| --- | --- |
+| **Detail** | Keeps the original render resolution, multisampling and detailed reflections. |
+| **Balanced** | Keeps the original render resolution and uses lighter edge smoothing and reflections. |
+| **Smooth** | Caps the live 3D view at about 2.4 megapixels. Try this when flying or driving on a slower device. |
+
+For a fair comparison, keep the same view and window size. Higher FPS means smoother motion. A lower P95 frame interval means fewer long waits between frames. The test at Lions Gate Bridge follows the seawall. At other stops it uses your current viewpoint.
 
 ### Play offline
 
@@ -183,6 +196,7 @@ From the repository root, run these commands with Node.js. These commands use th
 
 ```sh
 node build.cjs index.html
+node check-display.cjs
 node check-experiences.cjs
 node check-atlas.cjs
 node check-flight.cjs
@@ -194,6 +208,7 @@ The build bundles the game. The experience tests check the shop layout, doorways
 - Run `python validate.py` with NumPy and Pillow to check terrain data.
 - With Playwright and Chromium installed, run `node verify.cjs` to test the interface. Set `TRAIL_SMOKE=1` to exercise all locations on demand, including both walking cameras, the wildlife journal, Nikaido, the Downtown guide and the trolley. Use `TRAIL_CHROME` to select an existing Chromium executable.
 - Use `node check-pacific.cjs index.html` with Playwright to exercise the new controls and transfers in an offline browser. Set `TRAIL_LINKS=1` for direct entries from the gallery, `TRAIL_ISLAND=1` for both flight directions, `TRAIL_SHIP=1` for the observation lounge or `TRAIL_ROAD=1` for the long drive. Add a directory after the HTML filename to save screenshots. For Mesa on Linux use `TRAIL_SOFTWARE=1`.
+- Set `TRAIL_GRAPHICS=balanced` or `TRAIL_GRAPHICS=smooth` when running `check-pacific.cjs` to test a saved graphics preference on trips.
 - With Playwright, Sharp and FFmpeg installed, run `node film-all.cjs <work-directory> --pacific` for stops 21–28 at 24 fps. Add `--encode-only --web --resume` on a second pass to make a smaller file under `web/` from the saved game frames. Use `--all` for all 28 stops in the work directory, `--downtown` for Downtown alone or omit the flag for the original 20 stops. Use separate working folders for different builds.
 - See the [Chinese technical notes](NOTES.zh-CN.md) for the build process and data sources.
 

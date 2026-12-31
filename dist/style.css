@@ -63,6 +63,28 @@ dialog h2{font-size:26px;line-height:1.2;margin:7px 0 15px}dialog p{line-height:
 dialog small{font-size:13px;color:#52655f;line-height:1.65;display:block;margin:14px 0 0}
 table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums;margin:18px 0}td,th{text-align:right;padding:10px 3px;border-bottom:1px solid #d9ddd5}td:first-child,th:first-child{text-align:left;color:#445c56}th{font-weight:640}
 .dialogAction{width:100%;margin-top:20px;border-radius:26px;background:#154b42;color:white;min-height:46px;font-size:15px}
+#graphicsShortcut{color:#14574b;gap:8px;font-size:14px;font-weight:650;min-height:40px;margin:-5px 0 2px}
+#graphicsShortcut svg{width:18px;height:18px}
+.graphics h2{margin:8px 0 20px;letter-spacing:-.65px}
+.graphicsModes{display:flex;gap:3px;background:#e1e8df;border-radius:30px;padding:4px}
+.graphicsModes button{flex:1;min-height:40px;border-radius:26px;font-size:15px;font-weight:600;color:#274a40}
+.graphicsModes button:hover{background:#d7e1d5}
+.graphicsModes button[aria-pressed=true]{color:#fff;background:#174f43;box-shadow:0 2px 5px #0c362b20}
+.graphics p{font-size:15px;margin:15px 0 6px;line-height:1.5}
+.graphics small{margin:5px 0 0;color:#49665e}
+.graphics table{margin:17px 0 14px}
+.graphics th:last-child{color:#1a654f}
+.graphics td:last-child{font-weight:600}
+.graphics .dialogAction{margin-top:15px}
+@media(max-width:420px){
+ .graphicsModes{display:grid;grid-template-columns:1fr 1fr;border-radius:19px}
+ .graphicsModes button{border-radius:16px}
+}
+@media(max-width:390px){
+ dialog:has(.graphics){padding:18px 19px 21px}
+ .graphics h2{font-size:22px;margin:5px 0 16px}
+ .graphicsModes button{font-size:14px}
+}
 [hidden]{display:none!important}
 @media (hover:hover){.tools button:hover,.quick button:hover,.modes button[aria-pressed=false]:hover,#speed:hover,#rates button[aria-pressed=false]:hover{background-color:#35575a}#play:hover{background:#ffe2a3}#close:hover{background:#d7ded6}.dialogAction:hover{background:#226558}}
 @media(max-width:880px){.brand div{font-size:21px}.brand span{font-size:10px;letter-spacing:4px;margin-top:4px}.brand svg{width:40px}.brand{gap:7px}.modes button{min-width:76px;padding:0 11px;font-size:14px;gap:5px}.tools{gap:6px}.circle{width:39px;height:39px}.metric{min-width:84px;height:39px;padding:0 12px}.metric i{display:none}.hints{gap:18px}}

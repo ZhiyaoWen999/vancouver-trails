@@ -378,7 +378,7 @@ function cityMaterials(spec){
    busBounds:uniform(new T.Vector4(0,2000,0,2000))
  });
  const material=fragmentShader=>keep(new T.ShaderMaterial({
-    uniforms:U,side:T.DoubleSide,vertexShader:streetVert,fragmentShader
+    userData:{localBounds:true},uniforms:U,side:T.DoubleSide,vertexShader:streetVert,fragmentShader
  }));
  const walls=material(streetSurfaces);
  // Split geometry by block, so the camera can cull whole side streets.
@@ -430,7 +430,7 @@ function cityReflection({scene,U,street,keep,road,nil}){
    depthBuffer:true,stencilBuffer:false,generateMipmaps:false
  }));
  const point=v(),look=v(),normal=v(),tmp=v();
- return (gl,cam,st)=>{
+ return (gl,cam,st,clip)=>{
    // Restrict the extra pass to wet pavement, and hide the receiving
    // ground to avoid sampling from the active framebuffer.
    const wet=st.night>.04||U.rain.value;
@@ -448,6 +448,7 @@ function cityReflection({scene,U,street,keep,road,nil}){
    cam.getWorldDirection(look);look.reflect(normal).add(camera.position);
    camera.up.copy(tmp.set(0,1,0).applyQuaternion(cam.quaternion)).reflect(normal).negate();
    camera.lookAt(look);camera.updateMatrixWorld();
+   clip(cam,camera);
    U.toMirror.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
    const prev=gl.getRenderTarget();
    road.visible=false;U.puddles.value=nil;U.wetSize.value.set(0,0);
@@ -457,5 +458,6 @@ function cityReflection({scene,U,street,keep,road,nil}){
      gl.setRenderTarget(prev);road.visible=true;
    }
    U.puddles.value=target.texture;U.wetSize.value.set(target.width,target.height)
+   return true
  }
 }

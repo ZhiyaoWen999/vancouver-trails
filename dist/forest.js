@@ -189,7 +189,7 @@ export function stanleyForest(world,U,{T,Batch,GLSL,worldVert,tex,survey,outer,s
     const vertexShader=kind==='SPRAY'?worldVert.replace('void main()', 'uniform float timeWind; void main()')
       .replace('hue=tint;', 'wp.xz+=vec2(.023,.014)*uv.y*uv.y*sin(1.61*timeWind+wp.x*.64+wp.z*.49+wp.y*.32); hue=tint;'):worldVert;
     return new T.ShaderMaterial({
-      side:T.DoubleSide,alphaToCoverage:kind==='SPRAY',uniforms:{...U,forestAtlas:{value:atlas}},defines:{[kind]:1},vertexShader,
+      userData:{localBounds:true},side:T.DoubleSide,alphaToCoverage:kind==='SPRAY',uniforms:{...U,forestAtlas:{value:atlas}},defines:{[kind]:1},vertexShader,
       fragmentShader:GLSL+`
         varying vec3 wp,hue;
         varying vec2 coord;

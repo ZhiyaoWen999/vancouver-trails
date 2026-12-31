@@ -22,7 +22,9 @@ let html=fs.readFileSync(process.argv[2]||'index.html','utf8');
 if(smoke){
  const marker='requestAnimationFrame(tick);\n\n}';
  if(!html.includes(marker))throw Error('Cannot find the animation loop');
- html=html.replace('viewer.resize(w,h,px)','viewer.resize(512,288,1)').replace(marker,`
+ const resize=/viewer\.resize\(w,h,px(?:,graphics\.level)?\)/;
+ if(!resize.test(html))throw Error('Cannot find live canvas sizing for smoke test');
+ html=html.replace(resize,'viewer.resize(512,288,1,graphics.level)').replace(marker,`
   window.simulateForTest=seconds=>{
     const samples=Math.ceil(seconds*30);
     for(let k=0;k<samples;k++)advanceSimulation(seconds/samples);
@@ -147,6 +149,21 @@ await modal('travel');assert.equal(await p.locator('.choice img').count(),28);aw
     assert.deepEqual(errors,[]);
    }
    assert.equal(await p.textContent('#idx'),String(i+1).padStart(2,'0')+' / 28');
+   // Each location must expose the same settings and keep the current
+   // camera when the sample count and reflection buffer change.
+   await click('#perf');
+   assert.equal(await p.locator('#panel[open] [data-graphics]').count(),4);
+   const selected=()=>p.getAttribute('[data-graphics][aria-pressed=true]','data-graphics');
+   assert.equal(await selected(),'auto');
+   if(walks[i][0]==='cove'){
+     const before=await frame(i);
+     for(const setting of ['balanced','smooth','detail','auto']){
+       await click('[data-graphics="'+setting+'"]');
+       assert.equal(await selected(),setting);
+       assert.deepEqual(await frame(i),before)
+     }
+   }
+   await click('#close');
    const meters=Number(await p.getAttribute('#path','max'));
    assert.equal(meters,metres[i],walks[i][0]+' walking distance');
    distance+=meters;
@@ -280,6 +297,9 @@ await modal('travel');assert.equal(await p.locator('.choice img').count(),28);aw
        assert(bytes.length>70000&&bytes.readUInt16BE(0)===0xffd8);
      }
      await press('Escape');
+     // Native dialog dismissal can finish after keyboard.press resolves.
+     // The next Escape belongs to the wildlife camera, not the journal.
+     await p.waitForFunction(()=>!document.querySelector('#panel').open,null,{timeout:30000});
      if(i===18){
        await press('e');await step(.48);await frame(i);
        assert.equal((await step(0)).shot,'alert');
@@ -289,6 +309,7 @@ await modal('travel');assert.equal(await p.locator('.choice img').count(),28);aw
        assert((await step(0)).hiker);await press('x')
      }
      await press('Escape');
+     await p.waitForFunction(hash=>!window.simulateForTest(0).kind&&location.hash===hash,placeHash,{timeout:30000});
      assert.equal(new URL(p.url()).hash,placeHash);
      assert.deepEqual(await frame(i),start);
    }

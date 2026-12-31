@@ -158,12 +158,11 @@ function enrichSite({d,decor,U,pos,basePath,width,head,L,ground,waterY,spanStart
 // East is +X, north is -Z. The vertical coordinate in this module is the source height.
 const unpack=async b64=>{
  if(!b64)return null;
- const a=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+ const a=trailBytes(b64);
  const stream=new Blob([a]).stream().pipeThrough(new DecompressionStream("deflate"));
  return new Int16Array(await new Response(stream).arrayBuffer())
 };
-async function visit(d,U,gl){
- const [bare,top]=await Promise.all([unpack(d.dem),unpack(d.top)]);
+async function visit(d,U,gl,bare,top){
  const {sz,sx,sy,ux,uy,len:L,coarse,id}=d;
  const has=k=>id===k,one=(...k)=>k.includes(id);
  const village=has('steveston')?stevestonLayout():null;
@@ -479,7 +478,7 @@ async function visit(d,U,gl){
  geom.geometry.computeVertexNormals();
  if(mountain)mountainLighting(geom.geometry,d,at,farRelief);
  const groundMat=geom.material;
- const skybox=sky(U,!glacialLake&&!one('golden','cove','whiterock','steveston','lynn','cypress','panorama','porteau','brandywine','chief','wedge'));skybox.frustumCulled=false;skybox.renderOrder=-100;scene.add(skybox);
+ scene.add(sky(U,!glacialLake&&!one('golden','cove','whiterock','steveston','lynn','cypress','panorama','porteau','brandywine','chief','wedge')));
  const beachSeats=[];
  if(has('bay')){
    U.bayGlow=uniform(Array.from({length:6},()=>new T.Vector4()));

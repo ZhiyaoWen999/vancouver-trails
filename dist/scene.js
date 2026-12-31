@@ -317,7 +317,7 @@ function bough(c,width){
  limb(width*.5,width-5,width*.93,-PI*.5,3)
 }
 function sky(uniforms,real){
- return new T.Mesh(new T.SphereGeometry(31000,48,24),new T.ShaderMaterial({uniforms,depthWrite:false,side:T.BackSide,
+ const dome=new T.Mesh(new T.SphereGeometry(31000,48,24),new T.ShaderMaterial({uniforms,depthWrite:false,side:T.BackSide,
  vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}`,
  defines: {...(['panorama','chief','brandywine','wedge','porteau','cypress','joffre','lake','cove','golden','downtown','steveston','whiterock','lynn',...pacificStops].includes(uniforms.siteId?.value)?{PACIFIC:1}:{}),...(uniforms.siteId?.value==='downtown'?{DOWNTOWN:1}:{}),...(['panorama','chief','wedge','joffre','lake','porteau'].includes(uniforms.siteId?.value)?{PEAK_SKY:1}:{}),...(['lynn','cove','whiterock','steveston'].includes(uniforms.siteId?.value)?{COASTAL_SKY:1}:{}),...(uniforms.siteId?.value==='cypress'?{LOOKOUT:1}:{}),...(uniforms.siteId?.value==='bay'?{ENGLISH_BAY:1}:{}),...(uniforms.siteId?.value==='whiterock'?{PIER:1}:{}),...(real?{DETAIL:1}:{}),...(uniforms.coastSun?{NARROWS:1}:uniforms.siteId?{HIGHLANDS:1}:{})},fragmentShader:GLSL+`
  uniform sampler2D horizon,cloudDeck;uniform float sunAlt;
@@ -498,7 +498,10 @@ function sky(uniforms,real){
     nocturne=nightSky;
   #endif
   gl_FragColor=vec4(mix(col,nocturne,night),1.0);
- }`}))
+ }`}));
+ // Shade clouds and stars only in the parts of the sky that remain visible
+ // behind opaque terrain, buildings and water. Transparent effects follow.
+ dome.frustumCulled=false;dome.renderOrder=1000;return dome
 }
 function ocean(uniforms,y,real){
 const m=new T.Mesh(new T.PlaneGeometry(6400,6400),new T.ShaderMaterial({uniforms,defines:real?{DETAIL:1}:{},side:T.DoubleSide,
@@ -546,7 +549,7 @@ m.rotation.x=-PI*.5;m.position.y=y;return m
 }
 export const length=160, sea=-1.8;
 // LidarBC ground (DEM) and surface (DSM), transformed into metres in the local frame.
-const samples = new Int16Array(Uint8Array.from(atob(survey.grid),c=>c.charCodeAt(0)).buffer);
+const samples = new Int16Array(trailBytes(survey.grid).buffer);
 const {x0,s0,nx,ns,road:line}=survey;
 const lerpAt=(xs,t)=>{t=clamp(t,0,xs.length-1);let j=Math.floor(t);return mix(xs[j],xs[min(xs.length-1,j+1)],t-j)};
 const H0=3, outer=t=>lerpAt(line.side,t-line.start), deck=t=>lerpAt(line.z,t-line.start)-H0, track=s=>lerpAt(line.station,s);
@@ -1046,7 +1049,7 @@ export function makeViewer(canvas){
  const postScene=new T.Scene(), postCam=new T.Camera();
  const postMat=fragmentShader=>new T.ShaderMaterial({
    depthTest:false,depthWrite:false,toneMapped:false,blending:T.NoBlending,
-   uniforms:{src:{value:null},px:{value:new T.Vector2()},first:{value:false},
+   uniforms:{src:{value:null},px:{value:new T.Vector2()},first:{value:false},edgeAA:{value:false},
      nearGlow:{value:bloom[2].texture},wideGlow:{value:bloom[4].texture},grade:{value:0}},
    vertexShader:`varying vec2 v;
      void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -1076,6 +1079,26 @@ export function makeViewer(canvas){
  const finish=postMat(`
    uniform sampler2D nearGlow,wideGlow;
    uniform float grade;
+   uniform bool edgeAA;
+   // Reuse the sharpening taps to find high contrast edges. Filter along
+   // diagonals rather than across the outlines of trees and railings.
+   float trailLuma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
+   vec3 smoothEdge(vec3 c,vec3 sharp,vec3 e,vec3 w,vec3 n,vec3 s){
+     vec4 l=vec4(trailLuma(e),trailLuma(w),trailLuma(n),trailLuma(s));
+     float high=max(max(l.x,l.y),max(l.z,l.w));
+     float low=min(min(l.x,l.y),min(l.z,l.w));
+     float delta=high-low;
+     if(delta<max(.05,.15*high))return sharp;
+     vec2 along=vec2(l.w-l.z,l.x-l.y);
+     float span=max(abs(along.x),abs(along.y));
+     if(span<.04)return sharp;
+     vec2 dir=along/(span+.006);
+     float corner=min(abs(dir.x),abs(dir.y));
+     vec3 pair=.5*(tap(dir*.55)+tap(-dir*.55));
+     vec3 soft=mix(c,pair,.32+.46*corner);
+     float thin=smoothstep(.51,.84,abs(trailLuma(c)-dot(l,vec4(.25)))/delta);
+     return mix(sharp,soft,(1.-.82*thin)*smoothstep(.05,.19,delta));
+   }
    #ifdef SUBJECT_PORTRAIT
      uniform sampler2D portraitDepth;
      uniform vec3 lens;  // near, far, distance to subject
@@ -1119,12 +1142,14 @@ export function makeViewer(canvas){
    }
    void main(){
      vec3 c=tap(vec2(0.));
-     vec3 avg=.25*(tap(vec2(1,0))+tap(vec2(-1,0))
-                  +tap(vec2(0,1))+tap(vec2(0,-1)));
+     vec3 e=tap(vec2(1,0)),w=tap(vec2(-1,0)),n=tap(vec2(0,1)),s=tap(vec2(0,-1));
+     vec3 avg=.25*(e+w+n+s);
      #ifdef SUBJECT_PORTRAIT
-       c=background(c+.41*clamp(c-avg,vec3(-.071),vec3(.071)));
+       vec3 sharp=c+.41*clamp(c-avg,vec3(-.071),vec3(.071));
+       c=background(edgeAA?smoothEdge(c,sharp,e,w,n,s):sharp);
      #else
-       c+=.25*clamp(c-avg,vec3(-.10),vec3(.10));
+       vec3 sharp=c+.25*clamp(c-avg,vec3(-.10),vec3(.10));
+       c=edgeAA?smoothEdge(c,sharp,e,w,n,s):sharp;
      #endif
      vec3 x=clamp(c/.85,0.,1.);
      c+=.065*x*(1.-x)*(2.*x-1.);
@@ -1137,7 +1162,7 @@ export function makeViewer(canvas){
      if(grade>0.)c=mix(c,naturalGrade(c),grade);
      gl_FragColor=vec4(max(c,0.),1.);
    }`);
- // Keep regular scenery on its original, single-tap final pass.
+ // Only portraits need a readable depth texture for the background blur.
  const portraitFinish=new T.ShaderMaterial({
    vertexShader:finish.vertexShader,fragmentShader:finish.fragmentShader,
    depthWrite:false,depthTest:false,blending:T.NoBlending,toneMapped:false,
@@ -1155,6 +1180,7 @@ export function makeViewer(canvas){
    hdrRT.setSize(pw,ph);
    const subject=st?.watch?.lens&&current?.wild?.actors[st.watch.i];
    const portrait=subject||st?.dogView&&current?.shop?.dog;
+   hdrRT.resolveDepthBuffer=!!portrait;
    if(portrait){
      // Reuse the HDR colour buffer. Request a readable depth layer only
      // through the wildlife lens or when visiting Billy.
@@ -1192,14 +1218,17 @@ export function makeViewer(canvas){
  }
  let ratio=1,ww=0,hh=0;
  const bank={};
- const resize=(w,h,px=1)=>{
+ const resize=(w,h,px=1,level=0)=>{
    ww=Math.round(w*px);hh=Math.round(h*px);ratio=w/h;
-   gl.setSize(ww,hh,false);
-   const mirrorScale=Math.min(.88,Math.sqrt(2400000/(ww*hh)));
+   if(canvas.width!==ww||canvas.height!==hh)gl.setSize(ww,hh,false);
+   const samples=level===0?msaa:0;
+   if(hdrRT.samples!==samples){hdrRT.dispose();hdrRT.samples=samples}
+   finish.uniforms.edgeAA.value=level!==0;
+   const mirrorScale=Math.min([.88,.72,.55][level],Math.sqrt([2400000,1750000,860000][level]/(ww*hh)));
    target.setSize(Math.max(1,Math.round(ww*mirrorScale)),Math.max(1,Math.round(hh*mirrorScale)));
  };
  let terrainScene,landcover,pacificColors,pacificReliefMaps,passage;
- const create=async(urls={})=>{
+ const create=async(urls={},startAtBridge=true)=>{
    pacificColors=urls.pacific||{};pacificReliefMaps=urls.relief||{};passage=urls.chart;
    landcover=urls.landcover||{};
    const outside=await Promise.all([loadImage(urls.bg||'./bg.webp'),loadImage(urls.tiles||'./tiles.webp'),
@@ -1209,9 +1238,21 @@ export function makeViewer(canvas){
    const U={night:uniform(0),ice:uniform(0),autumn:uniform(0),bloom:uniform(0),arctic:uniform(0),rain:uniform(0),haze:uniform(0),timeWind:uniform(0),solarDir:uniform(new T.Vector2(.8,-.6)),phase:uniform(0),lightMix:uniform(0),mist:uniform(v(.674,.802,.845)),density:uniform(.000795),
     grain:uniform(makeGrain()),branch:uniform(tex(512,bough)),
     mirrorTex:uniform(target.texture),horizon:uniform(outside[0]||null),sheet:uniform(outside[1]||null),cloudDeck:uniform(outside[2]),rangeAtlas:uniform(outside[3])};
-   const world=new T.Scene();
    U.coastSun=uniform(null);U.coastLocal=uniform(null);U.mineral=uniform(mineralMap());
-   const skybox=sky(U,true);skybox.renderOrder=-101;skybox.frustumCulled=false;world.add(skybox);
+   // A link can start in any of the 28 places. Only shared materials and
+   // survey textures belong on the critical path for every destination.
+   bank.b={U};
+   if(startAtBridge)await buildBridge();
+   return bank.b
+ };
+ async function prepareBike(){
+   if(!bikeOverlay&&typeof createBikeOverlay==='function'&&typeof loadUrbanModels==='function'){
+     bikeOverlay=createBikeOverlay(T,bank.b.U,mat,await loadUrbanModels(T))
+   }
+ }
+ async function buildBridge(){
+   const {U}=bank.b,world=new T.Scene();
+   world.add(sky(U,true));
    const water=tidalWater(U,sea);water.renderOrder=12;world.add(water);
    seed=1971;coast(world,U);
    const bridge=new Batch(),grove=new Batch();lionsGate(bridge,grove);
@@ -1221,12 +1262,11 @@ export function makeViewer(canvas){
    upgradeStanley({world,U,fleet:afloat.fleet,sea,survey,mat,Batch,T,mktModels});
    const urbanModels=typeof loadUrbanModels==='function'?await loadUrbanModels(T):null;
    if(typeof upgradeUrbanStanley==='function')upgradeUrbanStanley({world,U,sea,survey,mat,Batch,T,urbanModels,routePoint,track});
-   if(typeof createBikeOverlay==='function')bikeOverlay=createBikeOverlay(T,U,mat,urbanModels);
+   await prepareBike();
    const animate=t=>{afloat.animate(t);cars(t)};
    let faces=0;world.traverse(o=>{if(o.isMesh)faces+=o.geometry.index.count/3});
-   const entry={world,U,animate,water,faces,lightMaps};
-   bank.b=entry;return entry
- };
+   Object.assign(bank.b,{world,animate,water,faces,lightMaps,clip:trailVisibility(world)})
+ }
  let current,hiker,pendingHiker;
  const prepareHiker=()=>pendingHiker??=makeTrailHiker(bank.b.U).then(actor=>{hiker=actor}).catch(error=>{
    pendingHiker=null;throw error
@@ -1262,11 +1302,25 @@ export function makeViewer(canvas){
      hdrRT.depthTexture=null;
      portraitFinish.uniforms.portraitDepth.value=null
    }
-   if(!i){current?.dispose();current=null;return}
+   if(!i){
+     if(!bank.b.world)await buildBridge();
+     current?.dispose();current=null;return
+   }
    const B=bank.b.U,U={};for(const [key,o] of Object.entries(B))if(!/^(coast|tide|mineral)/.test(key))U[key]=uniform(o.value);
    U.density.value=places[i].id==='golden'?.000131:places[i].id==='cove'?.000144:places[i].id==='cypress'?.000126:['panorama','chief','wedge','brandywine'].includes(places[i].id)?.00018:places[i].coarse?.00042:.00082;
    U.mineral=B.mineral;
-   const id=places[i].id;
+   // Texture decoding, decompression of both survey layers and loading the
+   // bicycle are independent. Finish all of them before the first shadow pass.
+   const d=places[i],cycle=['market','bay','kits','science'].includes(d.id);
+   const [bare,top]=await Promise.all([
+     unpack(d.dem),unpack(d.top),prepareMaps(d.id,U),cycle&&prepareBike()
+   ]);
+   const entry=await visit(d,U,gl,bare,top);
+   await entry.initSurvey?.();
+   entry.clip=trailVisibility(entry.scene);
+   current?.dispose();current=entry;
+ }
+ async function prepareMaps(id,U){
    // Only the currently visited mountain needs a decoded colour survey.
    if(mountainSites.includes(id)||id==='cove'||id==='golden'){
      const tile=id==='lake'?'panorama':id;
@@ -1275,21 +1329,20 @@ export function makeViewer(canvas){
    }
    if(isPacific(id)){
      const area=pacificRegion(id);
-     const [colour,normal]=await Promise.all([
+     const chart=bcHarbour(id)||id==='victoria'?passage||'./strait-flight.webp':
+       id==='highway'?pacificColors.roadtrip||'./roadtrip.webp':null;
+     const [colour,normal,route]=await Promise.all([
        loadImage(pacificColors[area]||'./pacific-'+area+'.webp'),
-       loadImage(pacificReliefMaps[area]||'./relief-'+area+'.webp')]);
+       loadImage(pacificReliefMaps[area]||'./relief-'+area+'.webp'),
+       chart&&loadImage(chart)]);
      U.cover=uniform(colour);U.rangeAtlas=uniform(normal);
      colour.anisotropy=8;normal.anisotropy=4;
-     if(bcHarbour(id)||id==='victoria')U.chart=uniform(await loadImage(passage||'./strait-flight.webp'));
-     if(id==='highway')U.chart=uniform(await loadImage(pacificColors.roadtrip||'./roadtrip.webp'));
+     if(route)U.chart=uniform(route);
    }
-   const entry=await visit(places[i],U,gl);
-   await entry.initSurvey?.();
-   current?.dispose();current=entry;
  }
  function renderNext(st){
    let g=current;
-   if(st.mode==='map'){g.renderMap(gl,st,ratio);return}
+   if(st.mode==='map'){g.clip();g.renderMap(gl,st,ratio);return}
    climate(g.U,st,g.d.id);g.animate(st);
    const [p,a,pitch,k]=followWalker(st,g.camera(st,ratio),g);
    // At a high lookout, sub-metre depth precision matters more at the
@@ -1302,12 +1355,13 @@ export function makeViewer(canvas){
    cam.rotation.set(pitch,-a,roll,'YXZ');cam.updateMatrixWorld();
    gl.setScissorTest(false);
    g.wild?.project(cam,st);
-   if(g.streetPass)g.streetPass(gl,cam,st);
+   const streetClipped=g.streetPass?.(gl,cam,st,g.clip);
    if(g.lakeWater.visible){
      refl.copy(cam);refl.position.y=g.waterY*2-cam.position.y;refl.rotation.set(-pitch,-a,-roll,'YXZ');refl.updateMatrixWorld();
      clipWater(g.waterY);
+     g.clip(cam,refl);
      g.lakeWater.visible=false;gl.setRenderTarget(target);gl.render(g.scene,refl);gl.setRenderTarget(null);g.lakeWater.visible=true
-   }
+   }else if(!streetClipped)g.clip(cam);
    renderPost(g.scene,cam,st)
  }
  function movePlayer(st,f,r){
@@ -1360,6 +1414,7 @@ export function makeViewer(canvas){
   const {world,water,U,animate}=bank.b;
   climate(U,state);
   animate(state.t);
+  bank.b.clip(cam,refl);
   gl.setScissorTest(false);
   water.visible=false;gl.setRenderTarget(target);gl.render(world,refl);
   gl.setRenderTarget(null);water.visible=true;

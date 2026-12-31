@@ -58,5 +58,5 @@ async function downtownModel(spec){
  spec.animations.push((_,st)=>spec.U.lightTime.value=st.hr);
  await cityFootTraffic(spec);
  const reflect=cityReflection(spec);
- spec.render=(gl,cam,st)=>{spec.crowd(cam,st.t);reflect(gl,cam,st)}
+ spec.render=(gl,cam,st,clip)=>{spec.crowd(cam,st.t);return reflect(gl,cam,st,clip)}
 }

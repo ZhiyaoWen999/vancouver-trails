@@ -248,7 +248,7 @@ function shopStudio({decor,U,maps,village,gl}){
    }`;
  function material(type,sheet){
    const pane=type==='PANE';
-   return new T.ShaderMaterial({uniforms:{...U,shopKey:key,shopFill:fill,printSheet:{value:sheet||null},floorMap:{value:shadeMap}},
+   return new T.ShaderMaterial({userData:{localBounds:true},uniforms:{...U,shopKey:key,shopFill:fill,printSheet:{value:sheet||null},floorMap:{value:shadeMap}},
      defines:{[type]:1},vertexShader,fragmentShader,side:T.DoubleSide,transparent:pane,depthWrite:!pane,
      forceSinglePass:true})
  }

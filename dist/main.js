@@ -59,15 +59,16 @@ let viewer,walking=false,rate=1,testing=false,stopTest=false,started=false,last=
 const keys=new Set(),pointers=new Map(),tasks={};
 const raf=()=>new Promise(ok=>requestAnimationFrame(ok));
 function tell(s){clearTimeout(toastTimer);toast.textContent=s;toast.hidden=false;toastTimer=setTimeout(()=>toast.hidden=true,2250)}
-function size(){
- // Supersample low-DPI screens. Bound the HDR and multisample allocations
- // separately on low-memory devices, including when rotating a phone.
+const graphics=trailDisplay();
+let lastTerrain='',liveFps=0;
+function resizeView(){
  const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight);
- const small=navigator.deviceMemory<=4;
- const budget=small?2600000:4200000;
- const px=Math.min(2.5,Math.max(small?1.1:1.35,devicePixelRatio),Math.sqrt(budget/(w*h)),
-   viewer.gl.capabilities.maxTextureSize/Math.max(w,h));
- viewer.resize(w,h,px)
+ const px=trailScale(w,h,graphics.level,devicePixelRatio,navigator.deviceMemory<=4,viewer.gl.capabilities.maxTextureSize);
+ viewer.resize(w,h,px,graphics.level)
+}
+function size(){
+ resizeView();
+ graphics.reset();lastTerrain='';report=null
 }
 let length=160,site=0,loading=false;
 const here=()=>places[site];
@@ -517,7 +518,7 @@ function syncActions(){
  roam.querySelector('span').textContent=st.free?back:tr('自由走','Free walk');
  $('#steer').hidden=!st.free||m;
  $('#part').textContent=placePart(d);$('#area').textContent=placeArea(d);
- $('#perf').title=site?tr('帧率与当前地点资料','Frame rate and location details'):tr('性能测试','Performance test');
+ $('#perf').title=tr('画质与性能','Graphics & performance');
  $('#perf').setAttribute('aria-label',$('#perf').title);
  $('#tops').hidden=!(m&&(!site||d.top));
  $('#sceneTitle').textContent=placeLabel(d);
@@ -834,7 +835,7 @@ async function followAddress(){
  const link=tripAddress(name);
  if(link){
    if(loading||testing)return;
-   if(here().id!==link.key)await travel(places.findIndex(p=>p.id===link.key));
+   if(here().id!==link.key)await travel(places.findIndex(p=>p.id===link.key),false,{deferView:true});
    if(here().id===link.key){
      if(link.ride)trips.start(link.ride,link.action);
      else trips.walkTo(link);
@@ -848,7 +849,7 @@ async function followAddress(){
  const wild=/^(golden|porteau|wedge)-wildlife$/.exec(name);
  if(wild){
    if(loading||testing)return;
-   if(here().id!==wild[1])await travel(places.findIndex(p=>p.id===wild[1]));
+   if(here().id!==wild[1])await travel(places.findIndex(p=>p.id===wild[1]),false,{deferView:true});
    if(here().id!==wild[1])return;
    if(st.mode!=='b')setMode('b');
    if(st.canoe)land();
@@ -858,7 +859,7 @@ async function followAddress(){
  const stop=name.startsWith('downtown-')?name.slice(9):'';
  if(cityRoute(stop)){
    if(loading||testing)return;
-   if(here().id!=='downtown')await travel(places.findIndex(p=>p.id==='downtown'));
+   if(here().id!=='downtown')await travel(places.findIndex(p=>p.id==='downtown'),false,{deferView:true});
    goCity(stop);viewer.render(st);return
  }
  if(here().id==='downtown'&&name==='downtown'&&st.cityStop){$('#reset').click();return}
@@ -872,7 +873,9 @@ async function followAddress(){
 }
 window.addEventListener('hashchange',()=>{if(started)followAddress()});
 let tripClimate;
-async function travel(i,shop=false){
+// A direct activity sets up its own camera immediately after travel. Don't
+// draw a full walking frame (including its reflections) underneath it.
+async function travel(i,shop=false,{deferView=false}={}){
  if(loading||testing)return;
  loading=true;setWalking(false);keys.clear();panel.close();rateList(false);
  const p=places[i];$('#loading span').textContent='Traveling to '+englishName(p)+'…';$('#loading').hidden=false;
@@ -884,12 +887,12 @@ async function travel(i,shop=false){
     tripClimate??={hr:st.hr,season:st.season,weather:st.weather,clockSpeed:st.clockSpeed};
     Object.assign(st,{hr:({science:19.57,kits:17.6,queen:15.1,whistler:15.1})[p.id]||14,season:p.season,weather:0,clockSpeed:0})
   }else if(tripClimate){Object.assign(st,tripClimate);tripClimate=null}
-  site=i;length=p.len;st.bike=false;
+  site=i;length=p.len;st.bike=false;report=null;
   Object.assign(st,pose(),terrainPose(),{t:0,eventTime:0,mode:'b'});
   path.step='any';path.max=String(length);$('.readout small').textContent=' / '+Math.round(length)+' m';
   setMode('b');
   if(shop)villageUI.toggle();
-  progress();weather();viewer.render(st);
+  progress();weather();if(!deferView)viewer.render(st);
   sharePlace(shop?'nikaido':i?p.id:'')
   last=moment=performance.now();frames=0;
  }catch(e){console.error(e);tell(tr('地点加载失败，请检查浏览器是否支持 WebGL 2 和流式解压','Loading failed. Check WebGL 2 and decompression support.'))}
@@ -1017,7 +1020,7 @@ function setMode(m){
  if(m!==st.mode&&(st.free||st.special||st.canoe)){leaveExtra();progress()}
 
  st.mode=m;updateMapUI();all('[data-mode]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.mode===m)));
- moment=performance.now();frames=0;$('#fps').textContent='–'
+ moment=performance.now();frames=0;liveFps=0;lastTerrain='';graphics.reset();$('#fps').textContent='–'
 }
 function setWalking(on){
  if(on&&(st.free||st.special||st.canoe)){leaveExtra();updateMapUI();progress()} walking=on;if(on&&st.s>=length){st.s=0;progress()}
@@ -1103,8 +1106,11 @@ function photograph(){
  const [w,h]=viewer.size;
  if(!w||!h)return;
  const limit=navigator.deviceMemory<=4?2600000:4200000;
- const factor=Math.max(1,Math.min(2560/Math.max(w,h),Math.sqrt(limit/(w*h)),
-   viewer.gl.capabilities.maxTextureSize/Math.max(w,h)));
+ const full=trailScale(innerWidth,innerHeight,0,devicePixelRatio,navigator.deviceMemory<=4,viewer.gl.capabilities.maxTextureSize);
+ const baseW=graphics.level?Math.round(innerWidth*full):w,baseH=graphics.level?Math.round(innerHeight*full):h;
+ const factor=Math.max(1,Math.min(2560/Math.max(baseW,baseH),Math.sqrt(limit/(baseW*baseH)),
+   viewer.gl.capabilities.maxTextureSize/Math.max(baseW,baseH)));
+ const resizePhoto=factor>1||graphics.level!==0;
  const angle=['window','mat','portrait'][st.dogAngle]||'window';
  const view=st.ride?.id||st.watch?.kind||(st.mode==='map'?'terrain':st.canoe?'canoe':'walk');
  const file=portrait?'Billy-Nikaido-'+angle+'.png':
@@ -1112,7 +1118,7 @@ function photograph(){
     Math.round(st.canoe?.distance??st.s)+'m')+'.jpg';
  const failed=()=>tell(tr('无法保存照片','Could not save the photo'));
  try{
-   if(factor>1)viewer.resize(w,h,factor);
+   if(resizePhoto)viewer.resize(baseW,baseH,factor);
    viewer.render(st);
    let snap=canvas;
    if(!portrait&&st.weather>=2&&st.mode!=='map'){
@@ -1139,7 +1145,8 @@ function photograph(){
  }finally{
    // toBlob snapshots the pixels synchronously. Restore both the renderer
    // and its reflection buffer before the next input or animation tick.
-   if(factor>1){viewer.resize(w,h);viewer.render(st)}
+   if(resizePhoto){resizeView();viewer.render(st)}
+   graphics.reset()
  }
 }
 $('#shot').onclick=()=>{if(started&&!testing&&!loading)photograph()};
@@ -1259,9 +1266,23 @@ function tick(ts){
  const dt=clamp((ts-last)*.001,0,.15);last=ts;
  if(started&&!loading&&!testing&&!panel.open&&!document.hidden){
   const motion=advanceSimulation(dt);
-  viewer.render(st);observer.tick();frames++;if(soundOn)soundTick(motion);
-  if(ts-moment>=710){$('#fps').textContent=Math.round(frames*1000/(ts-moment));frames=0;moment=ts}
- }else if(soundOn&&!document.hidden)soundTick();
+  // The relief view has no clock or wind. Keep the existing canvas while
+  // the view, route position and selected survey layer remain unchanged.
+  const terrain=st.mode==='map'?[site,st.s,st.orbit,st.tilt,st.scale,st.tops].join('/'):'';
+  if(!terrain&&graphics.step(ts,site))size();
+  if(!terrain||terrain!==lastTerrain){
+    viewer.render(st);observer.tick();frames++;lastTerrain=terrain
+  }
+  if(soundOn)soundTick(motion);
+  if(ts-moment>=710){
+    liveFps=frames*1000/(ts-moment);
+    $('#fps').textContent=!frames?'–':liveFps<1?'<1':Math.round(liveFps);
+    frames=0;moment=ts
+  }
+ }else{
+  graphics.reset();
+  if(soundOn&&!document.hidden)soundTick()
+ }
  requestAnimationFrame(tick)
 }
 function show(html){
@@ -1269,45 +1290,90 @@ function show(html){
 }
 panel.onclick=e=>{if(e.target===panel){const r=panel.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)panel.close()}};
 panel.onclose=()=>{last=moment=performance.now();frames=0};$('#close').onclick=()=>panel.close();
-$('#tips').onclick=moreInfo;
+$('#tips').onclick=()=>{
+ moreInfo();
+ const link=document.createElement('button');
+ link.id='graphicsShortcut';link.type='button';
+ link.innerHTML=icon('chart')+tr('画质与性能','Graphics &amp; performance');
+ link.onclick=stats;
+ body.querySelector('h2').after(link)
+};
 function stats(){
- const b=viewer.bank.b,test=report;
- const rows=[
-  [tr('场景三角面','Triangles'),b.faces.toLocaleString('en-US')],
-  [tr('高程数据','Elevation'),tr('1 米网格','1 m grid')],
-  [tr('平均帧率','Average frame rate'),test?test.fps+' FPS':tr('待测','Pending')],
-  [tr('帧间隔 P95','Frame interval P95'),test?test.p95+' ms':tr('待测','Pending')]
+ if(!started||loading||testing)return;
+ const title=tr('画质与性能','Graphics &amp; performance');
+ const modes=[
+   ['auto',tr('自动','Auto'),tr('先用高画质。帧率持续偏低时，先调节抗锯齿和倒影，再按需降低实时分辨率。','Starts at full detail. If frames stay slow, adjusts edge smoothing and reflections before reducing resolution.')],
+   ['detail',tr('高画质','Detail'),tr('使用原有的高分辨率和精细倒影，适合慢慢看风景。','Keeps the original resolution and detailed reflections at every stop.')],
+   ['balanced',tr('均衡','Balanced'),tr('保留原分辨率，使用更轻量的抗锯齿和倒影。','Keeps the original resolution with lighter edge smoothing and reflections.')],
+   ['smooth',tr('流畅','Smooth'),tr('降低实时渲染和倒影的分辨率，适合飞行、骑行或驾驶。','Renders fewer pixels in the live view and its reflections for smoother movement.')]
  ];
- const intro=tr('沿狮门大桥海堤完整走过 160 米，测量本机帧率。测试结束会回到当前位置。','Measure frame rate over the 160 m seawall at Lions Gate Bridge. You’ll return to your current position when the test ends.');
- const note=tr('预热后采集 180 帧。帧率受设备、浏览器刷新上限和窗口大小影响。三角面按场景内的几何体统计，不重复计算水面反射。','The test samples 180 frames after warm-up. Hardware, refresh rate and window size affect the results. Reflections do not add to the geometry count.');
- show('<h2>'+tr('地形渲染性能','Rendering performance')+'</h2><p>'+intro+'</p><table><thead><tr><th>'+tr('测量项目','Metric')+'</th><th>'+placeLabel(here())+' · LidarBC</th></tr></thead><tbody>'+rows.map(([a,v])=>'<tr><td>'+a+'</td><td>'+v+'</td></tr>').join('')+'</tbody></table><small>'+(test?tr('测试分辨率 ','Test resolution ')+test.size:tr('当前分辨率 ','Current resolution ')+viewer.size.join(' × '))+tr('。','. ')+note+'</small><button id="launch" class="dialogAction">'+(test?tr('重新测试','Run again'):tr('开始性能测试','Start test'))+'</button>');
+ const choices=modes.map(([value,name])=>'<button data-graphics="'+value+'" aria-pressed="'+(graphics.mode===value)+'">'+name+'</button>').join('');
+ const summary=modes.find(([value])=>graphics.mode===value)[2];
+ const fps=liveFps?((liveFps<1?'&lt;1':Math.round(liveFps))+' FPS'):'–';
+ const stamp=report?report.fps+' FPS':fps;
+ const rows=[
+   [tr('实时分辨率','Render size'),viewer.size.join(' × ')],
+   [report?tr('上次测试平均帧率','Last test average'):tr('最近帧率','Recent frame rate'),stamp],
+   ...(report?[[tr('帧间隔 P95','Frame interval P95'),report.p95+' ms']]:[])
+ ];
+ const intro=site?tr('在当前位置测试三维画面，保留游玩进度。','Test the 3D view at this spot without moving your player.'):
+   tr('沿狮门大桥海堤测试，结束后回到当前位置。','Test the Lions Gate Bridge seawall, then return to this spot.');
+ const count=report?' · '+report.count+tr(' 帧',' frames'):'';
+ show('<section class="graphics"><h2>'+title+'</h2><div role="group" aria-label="'+title+'" class="graphicsModes">'+choices+'</div>'+
+   '<p>'+summary+'</p><small>'+tr('拍照始终使用高画质。','Saved photos always use full detail.')+'</small>'+
+   '<table><thead><tr><th>'+placeLabel(here())+'</th><th>'+tr(['高画质','均衡','流畅'],['Detail','Balanced','Smooth'])[graphics.level]+'</th></tr></thead><tbody>'+
+   rows.map(([a,v])=>'<tr><td>'+a+'</td><td>'+v+'</td></tr>').join('')+'</tbody></table>'+
+   '<small>'+intro+count+'</small><button id="launch" class="dialogAction">'+
+   (report?tr('重新测试','Run again'):tr('开始性能测试','Start test'))+'</button></section>');
+ for(const btn of all('[data-graphics]'))btn.onclick=()=>{
+   const mode=btn.dataset.graphics;
+   if(mode===graphics.mode)return;
+   graphics.choose(mode);size();viewer.render(st);
+   liveFps=0;stats();body.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+ };
  $('#launch').onclick=measure
 }
-$('#perf').onclick=()=>site?moreInfo():stats();$('#cancel').onclick=()=>stopTest=true;
+$('#perf').onclick=stats;$('#cancel').onclick=()=>stopTest=true;
 async function measure(){
- if(testing)return;
- const run=$('#running'),out={size:viewer.size.join(' × ')},runText=$('#running span');
+ if(testing||loading||!started)return;
+ const run=$('#running'),runText=$('#running span');
  stopTest=false;testing=true;panel.close();run.hidden=false;rateList(false);
  for(const el of all('header,footer,#info,#game'))el.inert=true;
  const old=st.mode;$('#ground').hidden=$('#legend').hidden=true;$('#precip').hidden=true;
  try{
-   const sample={...pose(),mode:'b',t:0,sun:0};let start=0,times=[],prev;
-    runText.textContent=tr('正在测试海堤漫步帧率','Testing seawall frame rate');
-    for(let j=-18;j<=180;j++){
-     const stamp=await raf();if(stopTest)break;
-     if(j===0)start=stamp;if(j>0)times.push(stamp-prev);prev=stamp;
-     sample.s=Math.max(0,j)*length/180;sample.t=10+sample.s/7;sample.yaw=.18*Math.sin(.04*sample.s);
+   // Render the same position without advancing the live controls, clock or
+   // vehicle. Keep the established 160 m camera test for Lions Gate Bridge.
+   const sample=site?structuredClone(st):{...pose(),t:0,sun:0};
+   sample.mode='b';
+   runText.textContent=tr('正在测量帧率','Measuring frame rate');
+   const warm=performance.now(),times=[];
+   let start,prev;
+   for(let j=0;j<18&&!stopTest;j++){
+     await raf();if(stopTest)break;
+     if(!site)sample.t=10;
      viewer.render(sample);
-     if(j%15===0){path.value=sample.s;path.style.setProperty('--done',sample.s/length*100+'%');$('#meters').textContent=Math.round(sample.s)}
-    }
-   if(!stopTest){
-    times.sort((a,b)=>a-b);
-    report={...out,fps:+(180000/(prev-start)).toFixed(1),p95:+times[Math.ceil(times.length*.95)-1].toFixed(1)};
+     if(performance.now()-warm>1000)break
+   }
+   for(let j=0;j<=180&&!stopTest;j++){
+     const stamp=await raf();if(stopTest)break;
+     if(!j)start=stamp;else times.push(stamp-prev);
+     prev=stamp;
+     if(j===180||(j>=3&&stamp-start>=6000))break;
+     if(site)sample.t=st.t+j/60;
+     else{
+       sample.s=j*length/180;sample.t=10+sample.s/7;sample.yaw=.18*Math.sin(.04*sample.s);
+       if(j%15===0){path.value=sample.s;path.style.setProperty('--done',sample.s/length*100+'%');$('#meters').textContent=Math.round(sample.s)}
+     }
+     viewer.render(sample)
+   }
+   if(!stopTest&&times.length&&prev>start){
+     times.sort((a,b)=>a-b);
+     report={count:times.length,fps:+(times.length*1000/(prev-start)).toFixed(1),p95:+times[Math.ceil(times.length*.95)-1].toFixed(1)}
    }
  }finally{
-  for(const el of all('header,footer,#info,#game'))el.inert=false;
-  run.hidden=true;$('#precip').hidden=false;testing=false;setMode(old);progress();last=performance.now();viewer.render(st);
-  if(!stopTest)stats();else tell(tr('已停止测试','Test stopped'))
+   for(const el of all('header,footer,#info,#game'))el.inert=false;
+   run.hidden=true;$('#precip').hidden=false;testing=false;setMode(old);progress();last=performance.now();viewer.render(st);
+   if(!stopTest)stats();else tell(tr('已停止测试','Test stopped'))
  }
 }
 function failed(message){$('#loading span').textContent=message}
@@ -1315,9 +1381,14 @@ async function start(){
  try{
   viewer=makeViewer(canvas);size();window.addEventListener('resize',()=>{if(testing)stopTest=true;size()});
  }catch(e){console.error(e);failed('WebGL 2 is unavailable. Open in Chrome or Edge with hardware acceleration enabled.');return}
- await viewer.create(localAssets);
+ const first=location.hash.slice(1).split('-')[0];
+ await viewer.create(localAssets,!first||first==='stanley');
  await followAddress();
- if(!site){setMode('b');viewer.render(st)}
+ if(!site){
+   // Unknown or unavailable destinations still fall back to the seawall.
+   if(!viewer.bank.b.world)await viewer.switchTo(0);
+   setMode('b');viewer.render(st)
+ }
  await raf();
  performance.mark('frameReady');
  $('#loading').hidden=true;last=moment=performance.now();started=true;

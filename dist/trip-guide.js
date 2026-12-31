@@ -135,7 +135,7 @@ function tripDesk(){
    const snapshot=flightHold;if(!snapshot||loading)return;
    panel.close();keys.clear();setWalking(false);
    const {origin,ride,prior,clock}=snapshot;
-   if(loc()!==origin&&!swap(origin))await travel(places.findIndex(p=>p.id===origin));
+   if(loc()!==origin&&!swap(origin))await travel(places.findIndex(p=>p.id===origin),false,{deferView:true});
    if(loc()!==origin||flightHold!==snapshot)return;
    start('flight');
    // The player may have left the aircraft at 96×. Give them a chance to
@@ -186,7 +186,7 @@ function tripDesk(){
    if(!viewer.area?.neighbour?.(id))return false;
    const before=walking;
    if(!remain){leaveExtra();Object.assign(st,pose());st.bike=false}
-   site=i;length=here().len;st.s=clamp(at,0,length);
+   site=i;length=here().len;st.s=clamp(at,0,length);report=null;
    path.max=String(length);$('.readout small').textContent=' / '+Math.round(length)+' m';
    progress();updateMapUI();sharePlace(id);setWalking(remain&&before);
    return true
@@ -424,7 +424,7 @@ function tripDesk(){
    try{
      await raf();await raf();
      await viewer.switchTo(i);
-     site=i;length=here().len;
+     site=i;length=here().len;report=null;
      path.max=String(length);$('.readout small').textContent=' / '+Math.round(length)+' m';
      viewer.area.journey.rebase(st);
      st.s=st.side=0;delete r.returnTo;

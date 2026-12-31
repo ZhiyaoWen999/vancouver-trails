@@ -124,7 +124,7 @@ async function visitDowntown({d,gl,U,at,bare,top,scene,decor,animations}){
  return {d,U,scene,at,pos,height,move,camera,layout,transit,
    camp:()=>null,lakeWater:{visible:false},waterY:0,
    animate(st){for(const fn of animations)fn(st.t,st)},
-   streetPass(gl,cam,st){spec.render?.(gl,cam,st)},
+   streetPass(gl,cam,st,clip){return spec.render?.(gl,cam,st,clip)},
    renderMap(gl,st,ratio){
      survey??=downtownSurvey({d,layout,bare,top,pos});
      survey.render(gl,st,ratio)

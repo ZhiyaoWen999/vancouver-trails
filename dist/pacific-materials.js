@@ -246,7 +246,7 @@ function pacificPaint(S){
    color+=glow*exp(-range*(density*.71+.00164*haze));
    gl_FragColor=vec4(color,1.);
  }`;
- S.paint=keep(new T.ShaderMaterial({uniforms:{...U,ink:uniform(signs.map)},side:T.DoubleSide,vertexShader:vertex,fragmentShader:fragment}));
+ S.paint=keep(new T.ShaderMaterial({userData:{localBounds:true},uniforms:{...U,ink:uniform(signs.map)},side:T.DoubleSide,vertexShader:vertex,fragmentShader:fragment}));
  S.batch=()=>new PacificBatch();
  // Place coloured light halos at the actual luminaires. Depth testing
  // keeps a lamp hidden when a walk takes the camera around a corner.

@@ -113,7 +113,7 @@ function bcWoodland(S){
    const vs=worldVert.replace('void main(){','varying vec2 family; void main(){family=normal.xz;');
    const shader=S.canopyMaterial??=S.keep(new T.ShaderMaterial({
      uniforms:{...U,needles:uniform(habitatSheet(U.grain.value)),crowns:uniform(bcCrownSheet(U.grain.value))},
-     side:T.DoubleSide,vertexShader:vs,
+     userData:{localBounds:true},side:T.DoubleSide,vertexShader:vs,
      fragmentShader:GLSL+siteLight+`
        uniform sampler2D needles,crowns;
        varying vec2 coord,family;varying vec3 wp,hue;

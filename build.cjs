@@ -4,19 +4,40 @@ const zlib = require('node:zlib');
 const read = name => fs.readFileSync('dist/'+name, 'utf8');
 const media = (name,mime) => 'data:'+mime+';base64,'+fs.readFileSync('dist/'+name).toString('base64');
 const webp = name => media(name+'.webp','image/webp');
+// Decode directly into the typed array where supported. The fallback also
+// avoids creating a temporary array of individual characters on older Safari.
+function trailBytes(encoded){
+ if(Uint8Array.fromBase64)return Uint8Array.fromBase64(encoded);
+ const text=atob(encoded),out=new Uint8Array(text.length);
+ for(let i=0;i<text.length;i++)out[i]=text.charCodeAt(i);
+ return out
+}
+// The survey and model exporters also run independently of the game. Use
+// the shared decoder in their bundled copies without changing the payloads.
+const binaryAsset=name=>read(name).replace(
+  /Uint8Array\.from\(atob\(([\w.]+)\), c => c\.charCodeAt\(0\)\)/,'trailBytes($1)');
+// The same decoded model can be mounted again after a trip, or in two
+// different scenes. Mark its index buffer as shared even for a lone mesh.
+function modelAsset(name){
+ const source=binaryAsset('models-'+name+'.js').replaceAll('_cached','_cached_'+name);
+ const assign='out[name] = geo;';
+ if(!source.includes(assign))throw Error('Unknown model format: '+name);
+ return source.replace(assign,'geo.userData.sharedAsset=true; '+assign)
+}
 const models = ['market','marine','overlook','alpine','panorama','gorge','sea2sky','camps','urban'];
 const layers = [
  'city-scan','city','indian-arm','inlet','alouette','canoe','paddler','golden','outcrops','lake-peaks','range',
  'upgrade-marine','skyride','upgrade-overlook','upgrade-alpine','upgrade-gorge','boxcars','upgrade-sea2sky','upgrade-urban',
  'fireworks','camp','waterfront-life','harbour-heads','harbour-people','market-visitors','hiker','wildlife-models','camp-wildlife',
  'harbour-shrimp','harbour-gulls','wharf-gelato','harbour-seal','dungeness','whiterock','steveston-map','village','village-windows','streets','shop-materials','shop-art','stationery','shop-wares','shop-pen','shop-dog','nikaido','steveston',
- 'visit','forest','coastal','tidal','watershed','habitat','surfaces','landmarks','narrows'
+ 'visit','forest','coastal','tidal','watershed','habitat','surfaces','landmarks','narrows','visibility'
 ];
 const engine = [
+ trailBytes.toString(),
  read('places.js'),
- ...models.map(name => read('models-'+name+'.js').replaceAll('_cached','_cached_'+name)),
- read('geo-panorama.js').replaceAll('_cached','_cached_geoPano'),
- read('geo-new.js').replaceAll('_cache','_cache_geoNew'),
+ ...models.map(modelAsset),
+ binaryAsset('geo-panorama.js').replaceAll('_cached','_cached_geoPano'),
+ binaryAsset('geo-new.js').replaceAll('_cache','_cache_geoNew'),
  ...layers.map(name => read(name+'.js')),
  read('scene.js').replace("import survey from './survey.js';",()=>read('survey.js').replace('export default ','const survey=')),
  // StreetBatch and the downtown shader library extend the scene primitives.
@@ -41,23 +62,24 @@ const pack = (id,source) => '<script type="application/octet-stream" id="'+id+'"
   zlib.deflateSync(source,{level:9}).toString('base64')+'</script>';
 async function loadTrailEngine(){
  const urls=[];
- async function openModule(id,dependency,url){
+ async function inflate(id){
    const tag=document.getElementById(id);
-   const bytes=atob(tag.textContent);
+   const data=trailBytes(tag.textContent);
    tag.remove();
-   const data=new Uint8Array(bytes.length);
-   for(let i=0;i<bytes.length;i++)data[i]=bytes.charCodeAt(i);
    const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate'));
-   const source=await new Response(stream).text();
+   return new Response(stream).text()
+ }
+ function openModule(source,dependency,url){
    const code=dependency?source.replaceAll(dependency,url):source;
    const link=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
    urls.push(link);
    return link;
  }
  try{
-   const core=await openModule('trail-core');
-   const lib=await openModule('trail-three','./three.core.min.js',core);
-   const main=await openModule('trail-engine','./vendor/three.module.min.js',lib);
+   const sources=await Promise.all(['trail-core','trail-three','trail-engine'].map(inflate));
+   const core=openModule(sources[0]);
+   const lib=openModule(sources[1],'./three.core.min.js',core);
+   const main=openModule(sources[2],'./vendor/three.module.min.js',lib);
    return await import(main);
  }catch(error){
    document.querySelector('#loading span').textContent='Unable to start Vancouver Trails. Open in a recent version of Chrome or Edge.';
@@ -68,6 +90,7 @@ async function loadTrailEngine(){
 }
 
 const logic=[
+ trailBytes.toString(),
  loadTrailEngine.toString(),
  'const {makeViewer,places,clamp,surveyAt,roadStops}=await loadTrailEngine();',
  'const localAssets='+JSON.stringify(assets)+';',
@@ -75,6 +98,7 @@ const logic=[
  read('village-guide.js'),
  read('field-guide.js'),
  read('trip-guide.js'),
+ read('display.js'),
  read('main.js')
    .replace("import {createSoundscape} from './soundscape.js';",'')
    .replace("import {wildlifeGuide} from './field-guide.js';",'')

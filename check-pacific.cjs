@@ -1,11 +1,14 @@
 // End-to-end input and rendering checks for the eight Pacific stops.
 // node check-pacific.cjs index.html [optional-screenshot-directory]
 // TRAIL_CHROME=/usr/bin/chromium TRAIL_SOFTWARE=1 for Linux Mesa.
+// TRAIL_GRAPHICS=balanced or smooth exercises lower-cost rendering on trips.
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright');
 const gallery=process.argv[3];
 const SW=process.env.TRAIL_SOFTWARE==='1';
+const preset=process.env.TRAIL_GRAPHICS;
+if(preset)assert(['auto','detail','balanced','smooth'].includes(preset),'Unknown graphics setting');
 const input=fs.readFileSync(process.argv[2]||'index.html','utf8');
 const marker='requestAnimationFrame(tick);\n\n}';
 assert(input.includes(marker));
@@ -14,6 +17,7 @@ const qa=`
  // simulation and renderer and drive the clock from the browser test.
  const heldArea=viewer.area;
  window.pacific={
+  graphics(){return graphics.mode},
   locate(){return viewer.area?.journey?.locate(st)},
   state(n=0,draw=false){
     const ticks=Math.ceil(n*24);
@@ -52,6 +56,7 @@ async function run(){
  try{
    const p=await browser.newPage({viewport:{width:994,height:568},deviceScaleFactor:1,acceptDownloads:true,hasTouch:true,offline:true});
    p.setDefaultTimeout(SW?360000:180000);
+   if(preset)await p.addInitScript(mode=>localStorage.setItem('vancouver-trails.graphics',mode),preset);
    p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,500))});
    p.on('pageerror',e=>errors.push(e.message.slice(0,500)));
    p.on('request',r=>{if(/^https?:/.test(r.url())&&r.url()!==url)errors.push('External request '+r.url().slice(0,130))});
@@ -83,6 +88,7 @@ async function run(){
      await p.waitForFunction(([id,ride])=>{
        const s=window.pacific?.state();return s?.ready&&s.place===id&&(s.ride?.id||'')===ride
      },[id,ride]);
+     if(preset)assert.equal(await p.evaluate(()=>window.pacific.graphics()),preset);
      assert.deepEqual(errors,[])
    };
    const goto=async (id,ride='')=>{

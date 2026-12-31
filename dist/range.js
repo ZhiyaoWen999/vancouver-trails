@@ -99,7 +99,7 @@ function rangeMaterial(U,id){
  const direction=mountainSun(id);
  return new T.ShaderMaterial({side:T.DoubleSide,uniforms:{...U,slopeLight:uniform(v(...direction).normalize()),bounds:uniform(v(...rangeTile[id]))},
     defines:{...(summit?{RIDGE:1}:{}),...(lake?{ALPINE_LAKE:1}:{}),...(moraine?{MORAINE:1}:{}),...(coast?{SOUND:1}:{}),...(id==='porteau'?{PORTEAU:1}:{}),...(id==='chief'?{TERMINAL:1}:{})},
-    vertexShader:worldVert.replace('void main(){','attribute vec2 relief;varying vec2 zone;void main(){zone=relief;'),
+    userData:{localBounds:true},vertexShader:worldVert.replace('void main(){','attribute vec2 relief;varying vec2 zone;void main(){zone=relief;'),
     fragmentShader:GLSL+siteLight+rangeStone+`
     varying vec3 wp,hue,vNormal;
     varying vec2 zone;

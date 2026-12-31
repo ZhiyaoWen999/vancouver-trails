@@ -686,7 +686,7 @@ function plantHabitat({d,decor,heather=[],U,ground,at,top,village,roadDistance,t
     const vertexShader=kind==='HABITAT_SPRAY'?worldVert.replace('void main()', 'uniform float timeWind; void main()')
       .replace('hue=tint;', 'float tip=fract(uv.y*4.); wp.xz+=vec2(.032,.017)*tip*tip*sin(1.72*timeWind+wp.x*.74+wp.z*.52+wp.y*.28);hue=tint;'):worldVert;
     return new T.ShaderMaterial({
-      side:T.DoubleSide,alphaToCoverage:kind==='HABITAT_SPRAY',uniforms:{...U,forestAtlas:{value:atlas}},defines:{[kind]:1,...(has('cove')?{ARM:1}:{}),...(has('brandywine')?{FALLS_RIM:1}:{}),...(one('lake','joffre')?{LAKESIDE:1}:{})},vertexShader,
+      userData:{localBounds:true},side:T.DoubleSide,alphaToCoverage:kind==='HABITAT_SPRAY',uniforms:{...U,forestAtlas:{value:atlas}},defines:{[kind]:1,...(has('cove')?{ARM:1}:{}),...(has('brandywine')?{FALLS_RIM:1}:{}),...(one('lake','joffre')?{LAKESIDE:1}:{})},vertexShader,
       fragmentShader:GLSL+siteLight+`
         varying vec3 wp,hue;
         varying vec2 coord;
