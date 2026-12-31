@@ -11,7 +11,7 @@ const lakes=read(['alouette'],'alouetteRings');
 const {wharf,cafe,tea}=map;
 const site=id=>places.find(p=>p.id===id);
 const steve=site('steveston'),park=site('golden');
-assert.equal(places.length,20);
+assert.equal(places.length,28);
 assert.equal(steve.sz,625);
 assert.equal(Object.keys(map.map.shops).length,18);
 assert.equal(map.stops.length,19);

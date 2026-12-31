@@ -34,7 +34,7 @@ function marketHair(m,role,id){
 // coat, hands and limb proportions without sharing animation state.
 function visitorOutfit(id,role,style,coat,act,pack,bag,trail=false){
    const {Shape,canvas,knit,metal,matte,skin,rubber,spline}=Life,slim=role===1;
-   const fabric=style%3===1?knit:canvas;
+   const fabric=style%3===1?knit:canvas,active=act==='sport';
    const complexion=[0xbb866a,0xd89b7a,0xc39179,0x90533a][role];
    const jeans=[0x283848,0x202525,0x384856,0x55473b,0x31323a,0x655c45][id%6];
    const trim=shade(coat,.54);
@@ -91,7 +91,11 @@ function visitorOutfit(id,role,style,coat,act,pack,bag,trail=false){
      m.tube([cut(s*.91,.15,.004),cut(s*.88,.252,.009),cut(s*.72,.338,.006)],.006,trim,canvas,5,8);
      const thigh=m.bone(),shin=m.bone(),boot=m.bone(),upper=m.bone(),lower=m.bone(),hand=m.bone();
      section(thigh,.398,[[-.121,.068],[.034,.093],[.37,.091],[.787,.073],[1.03,.072],[1.11,.041]],jeans);
-     section(shin,.379,[[-.114,.035],[-.03,.071],[.29,.069],[.76,.057],[.939,.058],[1,.051]],jeans);
+     if(active){
+       section(shin,.379,[[-.131,.04],[0,.071],[.19,.064],[.55,.056],[.94,.048],[1,.047]],complexion,skin);
+       m.use(thigh);m.ell([0,0,.364],[.076,.077,.093],complexion,skin,13,8);
+       m.tube([[0,0,.249],[0,0,.283]],.094,shade(jeans,1.46),canvas,12,3);
+     }else section(shin,.379,[[-.114,.035],[-.03,.071],[.29,.069],[.76,.057],[.939,.058],[1,.051]],jeans);
      m.use(boot);
      if(trail)trailBoot(m);
      else{
@@ -101,9 +105,14 @@ function visitorOutfit(id,role,style,coat,act,pack,bag,trail=false){
      }
      section(upper,.302,[[-.185,.021],[-.068,.068],[.23,.077],[.67,.068],[.99,.061],[1.11,.039]],coat,fabric);
      m.ell([0,0,.291],[.063,.061,.069],shade(coat,.89),fabric,12,7);
+     if(active){
+       section(lower,.26,[[-.1,.039],[.11,.056],[.51,.052],[1.04,.032]],complexion,skin);
+       m.use(lower);m.tube([[0,0,.211],[0,0,.246]],.04,0xe8e2d5,knit,13,3)
+     }else{
      section(lower,.26,[[-.13,.024],[.01,.062],[.31,.069],[.77,.053],[.91,.051],[1.019,.045]],coat,fabric);
      m.use(lower);m.tube([[0,0,.221],[0,0,.258]],.049,trim,knit,12,3);
      m.ell([0,0,.245],[.048,.048,.029],trim,knit,12,6);
+     }
      m.use(hand);
      m.ell([0,-.032,.013],[.029,.065,.043],complexion,skin,13,9);
      m.tube([[0,.019,.01],[0,-.051,.017]],.028,complexion,skin,9,4);

@@ -1,13 +1,22 @@
 // Film the playable build. Usage after node build.cjs index.html
 // node film-all.cjs path/to/work [--stills | --encode-only | --resume]
+// --pacific records stops 21–28 at 24 fps. --stop=coal or --stop=coal,canada selects a subset.
+// The default tour keeps the original 20 chapters. --all records all 28
+// to the work directory without replacing the published 20-stop video.
+// --record-only stores independent frames. --encode-only assembles the movie.
+// Add --web for a separate, rate-limited copy from the same original frames.
+// --cuts-only can encode completed stops before the last one has been captured.
 // Requires Playwright, sharp, FFmpeg and a CJK font for the captions.
 // TRAIL_CHROME selects a Chromium executable. TRAIL_SOFTWARE=1 uses Mesa EGL.
-const fs=require('node:fs'),path=require('node:path'),{spawn}=require('node:child_process');
+const fs=require('node:fs'),path=require('node:path'),{spawn,execFileSync}=require('node:child_process');
 const {chromium}=require('playwright'),sharp=require('sharp');
 const args=process.argv.slice(2);
 const work=args.find(x=>!x.startsWith('--'));
 if(!work)throw Error('Supply a work directory for frames, sound and intermediate clips.');
-const dir=path.resolve(work).replaceAll('\\','/')+'/',fps=20;
+const extension=require('./film-pacific.cjs'),pacific=args.includes('--pacific'),complete=args.includes('--all');
+const stopOnly=args.find(a=>a.startsWith('--stop='))?.split('=')[1];
+const dir=path.resolve(work).replaceAll('\\','/')+'/',fps=pacific?24:20;
+const web=args.includes('--web'),output=web?dir+'web/':dir;
 const stills=args.includes('--stills'),resume=args.includes('--resume'),downtown=args.includes('--downtown');
 const executablePath=process.env.TRAIL_CHROME||undefined;
 const software=process.env.TRAIL_SOFTWARE==='1';
@@ -19,7 +28,7 @@ sharp.concurrency(1);
 const names=JSON.parse(fs.readFileSync('places.json','utf8')).map(p=>[p[2],p[1]]);
 names[0]=['Lions Gate Bridge','狮门大桥'];names[16]=['Steveston Fisherman’s Wharf','史蒂夫斯顿渔人码头'];
 const pad=n=>String(n).padStart(2,'0');
-const label=i=>Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#051618" stop-opacity="0"/><stop offset="100%" stop-color="#041716" stop-opacity=".84"/></linearGradient></defs><rect y="534" width="1280" height="186" fill="url(#g)"/><rect x="48" y="625" height="57" width="4" fill="#f4c274" /><text x="68" y="635" fill="#ffda9f" font-family="DejaVu Sans" font-size="15" letter-spacing="2.6" font-weight="bold">VANCOUVER TRAILS　·　${pad(i+1)} / ${names.length}</text><text x="66" y="678" fill="#fff7e8" font-size="38" font-family="Liberation Serif" font-weight="bold">${names[i][0]}</text><text x="1232" y="677" text-anchor="end" fill="#fff7e8" font-size="25" font-family="Noto Sans CJK SC">${names[i][1]}</text></svg>`);
+const label=i=>Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#051618" stop-opacity="0"/><stop offset="100%" stop-color="#041716" stop-opacity=".84"/></linearGradient></defs><rect y="534" width="1280" height="186" fill="url(#g)"/><rect x="48" y="625" height="57" width="4" fill="#f4c274" /><text x="68" y="635" fill="#ffda9f" font-family="DejaVu Sans" font-size="15" letter-spacing="2.6" font-weight="bold">VANCOUVER TRAILS　·　${pad(i+1)} / ${pacific||complete||i>=20?names.length:20}</text><text x="66" y="678" fill="#fff7e8" font-size="38" font-family="Liberation Serif" font-weight="bold">${names[i][0]}</text><text x="1232" y="677" text-anchor="end" fill="#fff7e8" font-size="25" font-family="Noto Sans CJK SC">${names[i][1]}</text></svg>`);
 
 const ff=(args)=>new Promise((done,fail)=>{
  const p=spawn('ffmpeg',['-nostdin','-loglevel','error','-y',...args],{stdio:'inherit'});
@@ -27,14 +36,16 @@ const ff=(args)=>new Promise((done,fail)=>{
  p.once('exit',code=>code===0?done():fail(Error("encoder "+code)));
 });
 const sum=xs=>xs.reduce((a,b)=>a+b,0);
-const seconds=names.map((_,i)=>({4:3.5,6:4.5,14:5,16:24,17:7,18:13,19:15}[i]||3));
+const seconds=names.map((_,i)=>extension.duration[i-20]||({4:3.5,6:4.5,14:5,16:24,17:7,18:13,19:15}[i]||3));
 const allClips=names.map((name,i)=>{
  const key='tour'+pad(i)+(seconds[i]===3?'':seconds[i]);
- const root=dir+'frames/';
- return {key,root,i,name,frames:seconds[i]*fps,at:sum(seconds.slice(0,i)),clip:dir+'share/cut'+pad(i)+'.mp4',overlay:dir+'share/label'+pad(i)+'.png'}
+ const root=dir+(fps===24?'frames24/':'frames/');
+ return {key,root,i,name,frames:seconds[i]*fps,at:sum(seconds.slice(0,i)),clip:output+'share/cut'+pad(i)+'-'+fps+'.mp4',overlay:output+'share/label'+pad(i)+'.png'}
 });
-const clips=downtown?allClips.filter(c=>c.i===19):allClips;
-fs.mkdirSync(dir+'share',{recursive:true});
+const placeNames=JSON.parse(fs.readFileSync('places.json','utf8')).map(d=>d[0]);
+const clips=allClips.filter(c=>stopOnly?stopOnly.split(',').includes(placeNames[c.i]):downtown?c.i===19:complete||(pacific?c.i>=20:c.i<20));
+if(!clips.length)throw Error('No clips selected');
+fs.mkdirSync(output+'share',{recursive:true});
 
 // Inject only into the in-memory capture copy. Its timeline runs in fixed steps,
 // independent of the computer's display speed or rendering performance.
@@ -181,11 +192,12 @@ async function direct(key,elapsed,width){
    }
  }
 
+ if(site>=20)pacificFrame(site,elapsed);
  timeStep(0);
  if(canvas.width!==width)viewer.resize(width,Math.round(width*9/16),1);
  const faces=viewer.render(st),mem=viewer.gl.info.memory,gl=viewer.gl.getContext();
  const report=[key,elapsed,site,st.s,faces,mem.textures,mem.geometries,gl.getError(),viewer.gl.info.render.calls,{site,s:st.s,length,night:st.night,season:st.season,weather:st.weather,hr:st.hr,pace:st.bike?3.3:1,special:st.special,bike:st.bike,yaw:st.yaw,t:st.t,eventTime:st.eventTime,
-   free:st.free,indoors:villageUI.indoor(),canoe:st.canoe||undefined,trolley:viewer.area?.transit?.(st)}];
+   free:st.free,ride:st.ride?{id:st.ride.id,power:st.ride.power,speed:st.ride.speed,air:st.ride.air,view:st.ride.view,lounge:st.ride.lounge,walking:st.ride.walking}:undefined,indoors:villageUI.indoor(),canoe:st.canoe||undefined,trolley:viewer.area?.transit?.(st)}];
  return [canvas.toDataURL('image/jpeg',.963).split(',')[1],report];
 }
 async function capture(){
@@ -193,9 +205,9 @@ async function capture(){
  fs.mkdirSync(root,{recursive:true});
  const log=root+'sounddata.ndjson';
  const marker='requestAnimationFrame(tick);\n\n}';
- const source=fs.readFileSync('index.html','utf8');
+ const source=fs.readFileSync(process.env.TRAIL_BUILD||'index.html','utf8');
  if(!source.includes(marker))throw Error('Capture entry point missing. Rebuild index.html.');
- const html=source.replace(marker,()=> 'window.frameForFilm='+direct.toString()+';\n}');
+ const html=source.replace(marker,()=> extension.direct.toString()+'\nwindow.frameForFilm='+direct.toString()+';\n}');
  const b=await chromium.launch(launch);
  try{
   const page=await b.newPage({viewport:{width:640,height:360}});
@@ -203,21 +215,21 @@ async function capture(){
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
   await page.route('http://localhost/',route=>route.fulfill({contentType:'text/html',body:html}));
-  await page.goto('http://localhost/'+(downtown?'#downtown':''),{timeout:120000});
+  await page.goto('http://localhost/'+('#'+placeNames[clips[0].i]),{timeout:120000});
   await page.waitForFunction(()=>Boolean(window.frameForFilm),null,{timeout:210000});
   const done=new Set();
   if(!stills){
-   if(resume&&fs.existsSync(log)){
+   if((resume||stopOnly)&&fs.existsSync(log)){
     for(const row of fs.readFileSync(log,'utf8').trim().split('\n').filter(Boolean)){
      const r=JSON.parse(row);
-     if(!r[7])done.add(r[0]+'-'+Math.round(r[1]*fps));
+     if(resume&&!r[7])done.add(r[0]+'-'+Math.round(r[1]*fps));
     }
    }else fs.writeFileSync(log,'');
   }
   for(const c of clips){
    const folder=root+c.key+'/';
    if(!stills)fs.mkdirSync(folder,{recursive:true});
-   const cover=[1.35,1.1,2,1.44,3,1.25,1.65,1.5,2,1.5,1.7,2.2,1.6,1.8,1.35,1.7,2.7,.9,7.5,13.85];
+   const cover=[1.35,1.1,2,1.44,3,1.25,1.65,1.5,2,1.5,1.7,2.2,1.6,1.8,1.35,1.7,2.7,.9,7.5,13.85,...extension.cover];
    for(let k=0;k<(stills?1:c.frames);k++){
     const file=stills?root+pad(c.i+1)+'.jpg':folder+String(k).padStart(4,'0')+'.jpg';
     if(!stills&&done.has(c.key+'-'+k)&&fs.existsSync(file))continue;
@@ -234,13 +246,21 @@ async function capture(){
 async function encode(c,force=false){
  const folder=c.root+c.key,images=Array.from({length:c.frames},(_,i)=>folder+'/'+String(i).padStart(4,'0')+'.jpg');
  if(!images.every(file=>fs.existsSync(file)))return false;
- if(!force&&fs.existsSync(c.clip)&&Math.max(...images.map(f=>+fs.statSync(f).mtime))<+fs.statSync(c.clip).mtime)return true;
+ // Cuts at the same destination share a filename even if the tour has
+ // changed length. Check the actual stream before reusing it on --resume.
+ if(!force&&fs.existsSync(c.clip)&&Math.max(...images.map(f=>fs.statSync(f).mtimeMs))<fs.statSync(c.clip).mtimeMs){
+   try{
+     const info=JSON.parse(execFileSync('ffprobe',['-v','error','-select_streams','v:0',
+       '-show_entries','stream=nb_frames,duration','-of','json',c.clip],{encoding:'utf8'})).streams[0];
+     if(+info.nb_frames===c.frames&&Math.abs(+info.duration-c.frames/fps)<.001)return true
+   }catch{/* No readable metadata. Rebuild the cut from the saved frames. */}
+ }
  console.log('Encode',c.key,'at',c.at,'length',c.frames);
  await sharp(label(c.i)).png().toFile(c.overlay);
  const tmp=c.clip+'.new.mp4';
- await ff(['-filter_complex_threads','2','-framerate','20','-threads','1','-i',folder+'/%04d.jpg','-i',c.overlay,
+ await ff(['-filter_complex_threads','2','-framerate',String(fps),'-threads','1','-i',folder+'/%04d.jpg','-i',c.overlay,
   '-filter_complex','[0:v]scale=1280:720:in_range=full:out_range=full,format=rgba[bg];[bg][1:v]overlay=format=rgb,scale=out_range=tv:out_color_matrix=bt709,format=yuv420p[v]',
-  '-map','[v]','-frames:v',String(c.frames),'-an','-c:v','libx264','-threads','2','-preset','medium','-crf',c.i===16?'20':'19','-maxrate',c.i===16?'6900k':'7300k','-bufsize','5800k','-g','60','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-movflags','+faststart',tmp]);
+  '-map','[v]','-frames:v',String(c.frames),'-an','-c:v','libx264','-threads','2','-preset','medium','-crf',c.i>=20?'17':c.i===16?'20':'19','-maxrate',web?'5800k':c.i>=20?'11200k':c.i===16?'6900k':'7300k','-bufsize',web?'9200k':'10400k','-g','60','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-movflags','+faststart',tmp]);
  fs.renameSync(tmp,c.clip);
  return true;
 }
@@ -256,17 +276,17 @@ async function audio(selected){
  const states=selected.flatMap(c=>Array.from({length:c.frames},(_,i)=>{
   const s=data.get(c.key+'-'+i);
   if(!s||s.site!==c.i)throw Error('missing state '+c.key+' '+i);
-  return {...s,motion:!s.special&&!s.canoe&&([0,1,2,5,7,8,9,11,14,18,19].includes(c.i)||c.i===17&&i<25||c.i===16&&i<72)};
+  return {...s,motion:!s.special&&!s.canoe&&(c.i>=20||[0,1,2,5,7,8,9,11,14,18,19].includes(c.i)||c.i===17&&i<25||c.i===16&&i<72)};
  }));
  const b=await chromium.launch({executablePath,args:['--disable-gpu','--disable-dev-shm-usage']});
  try{
  const pg=await b.newPage();
  await pg.addScriptTag({content:fs.readFileSync('dist/soundscape.js','utf8').replace('export function ','function ')});
  await pg.addScriptTag({content:require('./render-sound.cjs').toString()});
- const sound=await pg.evaluate(async(states)=>{
-    const sr=48000,sec=states.length/20;
+ const sound=await pg.evaluate(async([states,fps])=>{
+    const sr=48000,sec=states.length/fps;
     const ac=new OfflineAudioContext(2,sr*sec,sr),sound=createSoundscape(ac,ac.destination);
-    const buf=await renderSound(ac,states.length,20,(n,now)=>{
+    const buf=await renderSound(ac,states.length,fps,(n,now)=>{
       sound.update({...states[n],active:true,volume:.81*Math.min(1,now*6,(sec-now)*2.4)},now);
     });
     const left=buf.getChannelData(0),right=buf.getChannelData(1);
@@ -281,27 +301,28 @@ async function audio(selected){
     let u8=new Uint8Array(pcm.buffer),s=[];
     for(let p=0;p<u8.length;p+=16384)s.push(String.fromCharCode(...u8.subarray(p,p+16384)));
     return {peak,stats:sound.stats,data:btoa(s.join(''))};
- },states);
+ },[states,fps]);
  console.log('audio',states.length,'frames',sound.peak,sound.stats);
  if(!Number.isFinite(sound.peak)||sound.peak<.001||sound.peak>1)throw Error('invalid audio peak');
- fs.writeFileSync(dir+'share/native.pcm',Buffer.from(sound.data,'base64'));
+ fs.writeFileSync(output+'share/native.pcm',Buffer.from(sound.data,'base64'));
  }finally{await b.close()}
 }
 
 (async()=>{
  if(!args.includes('--encode-only'))await capture();
- if(stills)return;
+ if(stills||args.includes('--record-only'))return;
  const selected=clips;
  for(const c of clips)if(!await encode(c,!resume))throw Error('Missing game frames for '+c.name[0]);
+  if(args.includes('--cuts-only'))return;
   await audio(selected);
-  const project=dir+'share/';
+  const project=output+'share/';
   let at=0;
   fs.writeFileSync(project+'join.txt',selected.map(c=>"file '"+path.basename(c.clip)+"'").join('\n')+'\n');
   fs.writeFileSync(project+'chapters.ff',';FFMETADATA1\ntitle=Vancouver Trails   /   British Columbia\nartist=Vancouver Trails\n'+selected.map(c=>{
-    const start=at; at+=1000*c.frames/20;
+    const start=at; at+=1000*c.frames/fps;
     return `[CHAPTER]\nTIMEBASE=1/1000\nSTART=${start}\nEND=${at}\ntitle=${c.name.join("   ·   ")}\n`
   }).join(''));
   await ff(['-f','concat','-safe','0','-i',project+'join.txt','-f','s16le','-ar','48000','-ac','2','-i',project+'native.pcm','-i',project+'chapters.ff',
     '-map','0:v:0','-map','1:a:0','-map_metadata','2','-map_chapters','2','-c:v','copy','-af','volume=4dB,alimiter=limit=0.87:level=false:latency=1','-c:a','aac','-b:a','160k','-movflags','+faststart',
-    downtown?dir+'Downtown.mp4':'Vancouver-Trails.mp4']);
+    stopOnly?output+stopOnly+'.mp4':downtown?output+'Downtown.mp4':complete?output+'Vancouver-Trails-28.mp4':pacific?output+'Pacific.mp4':web?output+'Vancouver-Trails.mp4':'Vancouver-Trails.mp4']);
 })().catch(e=>{console.error(e);process.exitCode=1});

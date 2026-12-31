@@ -1,0 +1,166 @@
+
+/* Waterfront trips and hands-on activities */
+#tripRead[hidden],#tripDash[hidden],#tripDash [hidden],#trips[hidden]{display:none}
+#fieldTools #tripShot{width:40px;min-height:39px;padding:0}
+.travelling :is(#ground,#info,footer,#steer,#legend){display:none!important}
+.travelling #veil{background:linear-gradient(180deg,rgba(6,24,39,.52),transparent 27%,transparent 68%,rgba(5,24,28,.72))}
+#tripRead{position:absolute;pointer-events:none;top:max(94px,calc(65px + env(safe-area-inset-top)));left:var(--edge);border-radius:16px;padding:12px 16px;display:grid;gap:3px;max-width:calc(100vw - 220px)}
+#tripRead strong{font:600 22px/1.12 Georgia,serif}
+#tripRead small,.tripPlan>small,.tripPlan h3{color:var(--gold);letter-spacing:1.55px;text-transform:uppercase;font-weight:700;font-size:11px}
+#tripData{font-size:13px;font-variant-numeric:tabular-nums}
+#tripDash{position:absolute;bottom:max(25px,env(safe-area-inset-bottom));left:var(--edge);right:var(--edge);display:flex;align-items:center;flex-direction:column;gap:10px;text-align:center;pointer-events:none}
+#tripDash button,.tripStrip{pointer-events:auto;touch-action:none}
+#tripHint{max-width:94%;text-wrap:balance;text-shadow:0 1px 4px #102327,0 2px 16px #070808;font-weight:600;font-size:14px;line-height:1.4}
+.tripStrip,#tripButtons{display:flex;align-items:stretch;gap:4px}
+.tripStrip{padding:6px;border-radius:28px;background:#081e22d4;max-width:100%}
+.tripStrip button{border-radius:21px;padding:0 13px;font-size:13px;min-height:41px}
+.tripStrip i{color:var(--gold)}
+#tripButtons button{background:#edffff14;gap:6px}
+#tripDash .tripStrip button:hover{background:#ffffff24}
+#tripDash .tripStrip #tripButtons button.pushed,#tripDash .tripStrip button:active,#tripNext{background:var(--gold);color:var(--ink)}
+#tripButtons kbd{color:var(--gold);font:inherit;font-weight:700}
+#tripButtons .pushed kbd{color:inherit}
+#tripNext{border-radius:25px;font-size:14px;padding:11px 23px}
+#panel:has(.tripPlan){width:min(826px,95vw);padding:18px 25px 25px;max-height:92dvh}
+.tripPlan .tripHeader,.tripPlan .tripCount{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tripPlan .tripHeader{background:#133d3b;color:#f5f4e9;border-radius:15px;padding:15px 20px;margin:11px 0 19px}
+.tripPlan .tripHeader small{color:#f9d58f;font-size:11px;font-weight:700;letter-spacing:1.8px;margin:0}
+.tripPlan .tripCount{font-size:13px;font-weight:600;color:#fbeacb;white-space:nowrap}
+.tripPlan h2{font:600 clamp(24px,3.7vw,37px)/1.12 Georgia,serif;margin:2px 0 0}
+.tripCols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.tripPlan h3{margin:22px 3px 7px;color:#226254;letter-spacing:1.41px}
+.tripPlan h3:first-child{margin-top:0}
+.tripPlan p{line-height:1.46;color:#495f56;margin:7px 3px 10px;font-size:13px}
+.tripItem{border-bottom:1px solid #dce3da;width:100%;text-align:left;gap:10px;min-height:44px;padding:8px 5px;line-height:1.25;font-size:14px}
+#panel .tripItem:hover,#panel .tripItem:focus-visible{background:#dfebdf;border-radius:9px}
+.tripItem i{color:#287464;flex-shrink:0}
+.tripItem i:last-child svg{width:17px;height:17px}
+.tripItem span{flex:1;white-space:normal;overflow-wrap:anywhere}
+.tripItem small{font-variant-numeric:tabular-nums;font-size:12px;font-weight:500;color:#53685e;line-height:1.3;margin:0}
+.tripItem span small{margin-top:3px}
+.tripItem img{width:52px;height:36px;object-fit:cover;border-radius:6px}
+.tripPlan small.tripCredit{display:block;font-size:11px;text-transform:none;letter-spacing:.02em;font-weight:400;color:#52685b;margin:17px 3px 0}
+@media(max-width:740px){
+ #panel:has(.tripPlan){width:min(495px,95vw);padding:14px 16px 20px;max-height:92dvh}
+ .tripPlan .tripHeader{padding:13px 14px}
+ .tripPlan .tripCount{font-size:11px;gap:4px}
+ .tripPlan .tripCount i{display:none}
+ .tripCols{grid-template-columns:minmax(0,1fr);gap:20px}
+}
+@media(max-width:1060px){
+ .tripStrip button{padding:0 10px;font-size:12px}
+ .tripStrip>button span{display:none}
+ .tripStrip>button{width:40px;padding:0}
+}
+@media(max-width:860px){
+ #tripRead{top:82px}
+ #tripButtons button{flex-direction:column;gap:0;min-width:52px;line-height:1.4}
+}
+@media(max-width:740px){
+ #tripDash{left:10px;right:10px;bottom:max(17px,env(safe-area-inset-bottom))}
+ #tripHint{font-size:12px}
+ #tripRead{padding:9px 13px;border-radius:12px;max-width:65vw}
+ #tripRead strong{font-size:18px}
+ #tripRead small{font-size:10px;letter-spacing:1px}
+ #tripData{font-size:12px}
+ .tripStrip{padding:4px}
+ #tripButtons button{padding:0 5px;min-width:45px}
+}
+@media(max-width:740px) and (min-height:551px){
+ .travelling #fieldTools,#tripRead{top:max(128px,calc(112px + env(safe-area-inset-top)))}
+}
+@media(max-width:575px){
+ #fieldTools #tripShot{width:38px;height:38px}
+ #fieldTools #trips{font-size:12px;padding:0 9px;gap:4px}
+ .travelling #fieldTools{flex-direction:column;align-items:flex-end;gap:6px}
+ .tripStrip{flex-wrap:wrap;justify-content:center;background:none;backdrop-filter:none;box-shadow:none;border:0;padding:0;gap:7px}
+ #tripDash .tripStrip button{background:#0a2226ec;border:1px solid #ffffff4a}
+ #tripDash .tripStrip>button{width:auto;min-height:34px;font-size:12px;gap:5px;padding:0 12px}
+ .tripStrip>button span{display:inline}
+ .tripStrip>button i svg{width:16px;height:16px}
+ #tripButtons{width:100%;order:-1;justify-content:center;gap:5px}
+ #tripButtons button{height:53px;min-width:0;flex:1;max-width:99px;font-size:12px;border-radius:15px;padding:0 2px}
+ #tripButtons button span{white-space:normal}
+ #tripButtons kbd{display:none}
+ #tripHint{max-width:100%}
+}
+@media(max-width:365px){
+ #tripRead{max-width:68vw;padding:7px 9px}
+ #tripData{font-size:11px}
+ #tripButtons button{font-size:11px}
+ #tripDash .tripStrip>button{padding:0 9px}
+}
+@media(max-height:550px){
+ #tripDash{bottom:max(7px,env(safe-area-inset-bottom));gap:5px}
+ #tripRead{top:68px;padding:6px 11px;gap:2px}
+ #tripRead small{display:none}
+ #tripRead strong{font:inherit;font-weight:600;font-size:14px}
+ #tripData,#tripHint{font-size:11px}
+ .tripStrip button{min-height:36px}
+ #tripNext{padding:5px 12px}
+}
+@media(max-height:550px) and (max-width:590px){#tripRead{top:99px}}
+
+
+#tripCourse[hidden],#tripFly[hidden],#tripConnections:has(>#tripNext[hidden]+#tripFly[hidden]){display:none}
+#tripConnections,#tripFly{display:flex;gap:7px;align-items:center;justify-content:center;flex-wrap:wrap}
+#tripFly{border-radius:28px;padding:3px;background:#08222be3}
+#tripFly button{border-radius:25px;min-height:32px;padding:0 13px;font-size:13px;line-height:1.23}
+#tripFly button[aria-pressed=true]{color:#0a2022;background:#ffda90}
+#tripRate{font-variant-numeric:tabular-nums}
+#tripCourse{display:grid;gap:6px;margin:3px 0;font-size:12px;font-weight:600;color:#ffe5b2}
+#tripCourse>div{height:4px;width:100%;background:#f9faf840;border-radius:3px;overflow:hidden}
+#tripCourse b{height:100%;background:#ffda90;display:block;width:0}
+@media(max-width:740px),(max-height:550px){
+ #tripCourse{font-size:11px}
+ #tripConnections{gap:4px}
+ #tripFly button{font-size:12px;padding:0 10px}
+ #tripConnections #tripNext{font-size:12px;padding:9px 14px}
+}
+@media(max-height:418px){
+ #tripCourse{margin:0}
+ #tripRead:has(#tripCourse:not([hidden])){max-width:72vw}
+ #tripDash:has(#tripFly:not([hidden])) #tripHint{display:none}
+ #tripConnections #tripNext{padding:6px 8px}
+ #tripFly button{min-height:32px}
+}
+
+/* Secondary controls sit by Trips so the player can see the aircraft,
+   bonnet and instruments. Keep a single row of touch controls on short
+   landscape screens and leave the lower middle for the road. */
+@media(min-width:660px){
+ #tripConnections{position:fixed;right:var(--edge);top:max(143px,calc(115px + env(safe-area-inset-top)));align-items:flex-end;flex-direction:column-reverse}
+ #tripNext{max-width:42vw}
+}
+@media(max-width:860px) and (min-width:660px){#tripConnections{top:129px}}
+@media(max-width:740px) and (min-width:660px) and (min-height:551px){
+ #tripConnections{top:max(175px,calc(159px + env(safe-area-inset-top)))}
+}
+@media(max-height:550px) and (min-width:660px){#tripConnections{top:112px}}
+@media(min-width:456px) and (max-width:659px) and (max-height:460px){
+ #tripDash{left:5px;right:5px}
+ #tripDash .tripStrip{background:#0c2125ce;width:max-content;max-width:100%;flex-wrap:nowrap;gap:3px;padding:3px}
+ #tripDash .tripStrip>button{width:34px;height:40px;min-width:34px;padding:0 2px}
+ #tripDash .tripStrip>button span,#tripDash #tripButtons kbd{display:none}
+ #tripDash #tripButtons{width:auto;gap:3px;flex:1}
+ #tripDash #tripButtons button{min-height:38px;height:auto;min-width:43px;flex:1 1 auto;line-height:1.18;padding:0 6px;font-size:11px}
+ #tripConnections{position:fixed;left:var(--edge);top:174px;max-width:46vw;flex-direction:column-reverse;align-items:flex-start}
+ #tripConnections #tripFly{max-width:100%;flex-wrap:nowrap;gap:0;padding:2px}
+ #tripConnections #tripFly button{padding:0 6px;font-size:11px}
+ #tripConnections #tripNext{font-size:11px;min-height:31px;padding:4px 9px}
+ #tripDash #tripHint{display:none}
+}
+@media(max-width:659px) and (min-height:461px){
+ #tripDash.inCab #tripHint{display:none}
+ #tripRead{max-width:calc(100vw - 114px)}
+ #tripDash{gap:6px}
+}
+@media(max-height:615px){#tripDash.inCab #tripHint{display:none}}
+@media(max-width:575px) and (max-height:640px) and (min-height:461px){
+ #tripDash #tripHint{display:none}
+ #tripFly button{padding:0 8px}
+ #tripButtons button{height:49px}
+ #tripDash{bottom:10px}
+ #tripRead strong{font-size:16px}
+}
+

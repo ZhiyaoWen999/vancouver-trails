@@ -5,7 +5,7 @@ const path = require('node:path');
 const sharp = require('sharp');
 const locations = require('./places.json');
 const folder = process.argv[2] || 'frames';
-const w = 480, h = 270, cols = 5, gap = 3;
+const w = 480, h = 270, cols = locations.length === 28 ? 4 : 5, gap = 3;
 const label = n => String(n).padStart(2,'0');
 const svg = content => Buffer.from(`<svg width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg">${content}</svg>`);
 const caption = (i, title) => svg(`

@@ -187,6 +187,7 @@ async function visit(d,U,gl){
   }
   return w>.025?d.offset+sum/(d.quant*w):NaN
  }
+ if(isPacific(id))return visitPacific({d,gl,U,at,bare,top,scene,decor,animations});
  if(id==='downtown')return visitDowntown({d,gl,U,at,bare,top,scene,decor,animations});
  // Grade the two lanes on a common longitudinal profile. Only the display
  // mesh changes here. Raw survey samples remain available via at().

@@ -65,9 +65,13 @@ export function createSoundscape(ctx,destination){
  function step(t,kind,wet){
    const h=range(.88,1.13),p=(foot=-foot)*range(.105,.22);
    const solid=kind==='rock'||kind==='paving',board=kind==='wood',snow=kind==='snow',sand=kind==='sand';
-   let weight=range(.81,1.04)*(snow?.68:sand?.76:1);
+   let weight=range(.81,1.04)*(snow?.68:sand?.76:kind==='carpet'?.46:1);
    burst(t,.153,161*h,1.28,.049*weight,p,.007,91*h);
    burst(t+range(.038,.061),.106,297*h,.86,.026*weight,p,.012,161*h);
+   if(kind==='carpet'){
+     burst(t+.012,.126,411*h,.71,.006,p,.015,169*h);
+     return
+   }
    if(board){
      burst(t+.002,.13,328*h,7,.043*weight,p,.003,286*h);
      burst(t+.022,.194,146*h,10,.032*weight,p,.002,119*h);
@@ -140,7 +144,11 @@ export function createSoundscape(ctx,destination){
   [.5,.08,.19,.86,0,.46,.38],
   [.6,.04,.13,.95,0,.55,.19],
   [.41,.97,0,.58,.21,0,.48],
-  [.274,.078,0,0,0,1.124,-.37]
+  [.274,.078,0,0,0,1.124,-.37],
+  [.62,.06,.13,.77,0,.56,-.25], [.58,.058,.19,.67,0,.62,.33],
+  [.5,.09,.1,.49,0,.94,-.36], [.64,.19,.81,.52,0,.31,.46],
+  [.49,.84,0,.11,.27,.18,-.21], [.69,.1,.24,.88,0,.47,.32],
+  [.68,.65,.22,.21,.26,.56,.28], [.67,.57,.01,.05,.1,.32,-.31]
  ];
  let at=-1,prevAction=false,inside=false,drawer=false,last=-1,nextStep=0,nextCall=0,nextDrop=0,nextLick=0,
   nextClick=0,nextBoom=0,blade=-1,lastPaddle=-1,lastContact=null,lastVolume=-1,trolleyOpen=false,wasMoving=false,kind='paving',steps=0,strokes=0;
@@ -148,7 +156,7 @@ export function createSoundscape(ctx,destination){
    const loc=s.site||0,action=!!s.special,u=cl((s.s||0)/(s.length||1)),yaw=s.yaw||0,
      active=s.active!==false,vol=active?cl(s.volume??.7):0,night=s.night||0,windy=s.weather===2,
      cold=s.weather===3||s.season===3&&!windy,raining=s.weather===2,
-     clock=s.eventTime??t,move=!!(s.motion&&!action&&!s.canoe&&active),newScene=loc!==at||action!==prevAction;
+     clock=s.eventTime??t,move=!!(active&&(s.motion&&!action&&!s.canoe||s.ride?.walking)),newScene=loc!==at||action!==prevAction;
    if(vol!==lastVolume){
      master.gain.setTargetAtTime(vol*1.62,t,vol===0?.019:.045);
      lastVolume=vol
@@ -189,6 +197,8 @@ export function createSoundscape(ctx,destination){
    if(!newScene&&move===wasMoving&&t-last<.039)return;
    last=t;
    let [air,woods,surf,lake,run,city,direction]=mix[loc];
+   const lounge=s.ride?.lounge;
+   if(lounge){air*=.094;lake*=.112;surf*=.059;city*=.19;woods=0}
    if(loc===16){
      const west=s.free?s.free[0]<-78:false;
      const shore=inside?.035:action?1:s.free?cl((s.free[2]+(west?37:12))/32):cl((u-.402)*3.75);
@@ -215,7 +225,7 @@ export function createSoundscape(ctx,destination){
        rustle=(.66+.141*sin(t*2.16)+.18*cos(t*1.35-.12)+.24*breeze)*woods*(cold?.66:1)*(1-.23*night),
        p=.58*sin(direction-yaw),rise=.49+.31*sin(1.438*t+.67*sin(.47*t))+.18*sin(2.41*t+.91),
        crest=.54*rise+.72*rise**3,swash=surf*(.34+.87*crest)*storm,lap=lake*(.7+.23*sin(t*2.7)+.13*cos(t*3.9)),
-       rush=run*(.955+.05*sin(2.8*t)),rainfall=(raining?(inside?.138:1):0)*(.981+.088*cos(t*.77));
+       rush=run*(.955+.05*sin(2.8*t)),rainfall=(raining?(inside||lounge?.138:1):0)*(.981+.088*cos(t*.77));
    rumble(.023*breeze+.0035,.27*sin(.47*t-yaw),t,.29);
    gust(.0185*breeze,.41*sin(.64*t-yaw),t,.22);
    tree(.0094*rustle,-.48*sin(1.35+yaw),t,.17);
@@ -226,7 +236,7 @@ export function createSoundscape(ctx,destination){
    brook(.029*rush+.006*lap,p*.82,t,.196);
    mist(.0102*rush,p*.66,t,.166);
    traffic(.018*city*(.83+.238*cos(.843*t))*(1-.6*night),-.29*sin(.46+yaw),t,.39);
-   rain(.0178*rainfall+.0021*(s.weather===3&&!inside?1:0),0,t,.22);
+   rain(.0178*rainfall+.0021*(s.weather===3&&!inside&&!lounge?1:0),0,t,.22);
    drizzle(.009*rainfall*(.91+.09*sin(t*3.31)),.1,t,.18);
    // Tug, gondola drive, ferry and seaplane: different engine spectra and pass-by speeds.
    const fly=(clock+(action?0:7))%24,pass=exp(-((fly-10)**2)/35);
@@ -247,11 +257,21 @@ export function createSoundscape(ctx,destination){
      }
      trolleyOpen=open
    }else trolleyOpen=false;
+   if(s.ride){
+     const r=s.ride,speed=cl((r.speed||0)/32);motorPan=0;
+     if(r.id==='flight'){
+       engineLevel=.34+.78*r.power;pitch=.74+1.39*r.power+.02*sin(t*1.4);motorType=1.37
+     }else if(r.id==='ship'){
+       engineLevel=lounge?.037:.101;pitch=.591;motorType=.25
+     }else if(['taxi','whales','drive','rv'].includes(r.id)){
+       engineLevel=.21+.57*speed;pitch=.67+.84*speed;motorType=.71
+     }else if((r.id==='gondola'||r.id==='crossing')){engineLevel=.12+.17*speed;pitch=1.51}
+   }
    motor(.022*engineLevel,motorPan,t,.26,pitch);
    gear(.0112*engineLevel*motorType*(1+.137*sin(t*7.1)),motorPan,t,.16,.84*pitch);
    engine(.0087*engineLevel*motorType,motorPan,t,.17,pitch);
    if(move&&(!wasMoving||t>=nextStep)){
-     const biking=!!(s.bike&&[0,6,7].includes(loc));
+     const biking=!!(s.bike&&[0,6,7,22,23].includes(loc));
      if(biking){
        const pBike=range(-.08,.08);
        burst(t+.002,.042,range(3100,3800),9,.014,pBike,.001,2650);
@@ -264,8 +284,11 @@ export function createSoundscape(ctx,destination){
      }else{
        kind=inside?'wood':cold?'snow':loc===16&&((s.free&&s.free[2]<-18)||(!s.free&&u<.604))?'paving':loc===1||loc===7||loc===16||loc===17?'wood':loc===6&&(s.free||u>.89)?'sand':loc===0||loc===6||loc===4?'paving':
          (loc===2&&u>.42)||loc===5||((loc===8||loc===9)&&u>.81)?'rock':'dirt';
-       if(loc===19&&!cold)kind='paving';
+       if((loc===19||loc===21||loc===22||loc===26||loc===27)&&!cold)kind='paving';
        if(loc===0&&s.inland>4.6&&!cold)kind='dirt';
+       if(!cold&&loc===23)kind='sand';
+       if(!cold&&loc===20)kind='wood';
+       if(s.ride?.id==='ship')kind=lounge?'carpet':'wood';
        step(t+.003,kind,raining&&!inside);steps++;
        nextStep=t+.524/max(.9,min(1.73,(s.pace||1)**.23))+range(-.019,.021)
      }

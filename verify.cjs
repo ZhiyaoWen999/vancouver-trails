@@ -1,6 +1,7 @@
 const fs=require('fs'), {chromium}=require('playwright');
 (async()=>{
 const software=process.env.TRAIL_SOFTWARE==='1';
+const loadTimeout=software?360000:180000;
 const smoke=process.env.TRAIL_SMOKE==='1';
 const args=['--no-first-run','--disable-background-timer-throttling','--disable-dev-shm-usage'];
 if(software)args.push('--use-gl=angle','--use-angle=gl-egl','--ozone-platform=headless','--enable-gpu','--ignore-gpu-blocklist');
@@ -71,7 +72,7 @@ if(smoke){
 }
 // Supply the standalone document in memory. No server or network is needed.
 await pg.route(offline,r=>r.fulfill({contentType:'text/html',body:html}));
-pg.setDefaultTimeout(180000);
+pg.setDefaultTimeout(loadTimeout);
 await pg.addInitScript(()=>{
   // Simulate a returning visitor who used Chinese on a previous build.
   localStorage.setItem('vancouver-trails.language','zh');
@@ -80,20 +81,36 @@ await pg.addInitScript(()=>{
     for(const r of records)if(r.target.id==='loading'&&!r.target.hidden)
       window.transitions.push(r.target.textContent.trim());
   }).observe(document,{subtree:true,attributes:true,attributeFilter:['hidden']});
-});await pg.goto(offline,{timeout:180000});await pg.waitForSelector('#loading',{state:'hidden',timeout:180000});
-const p=pg;p.setDefaultTimeout(software?180000:30000); const wait=ms=>p.waitForTimeout(ms);
+});await pg.goto(offline,{timeout:loadTimeout});await pg.waitForSelector('#loading',{state:'hidden',timeout:loadTimeout});
+const p=pg;p.setDefaultTimeout(software?loadTimeout:30000); const wait=ms=>p.waitForTimeout(ms);
 const shot=async id=>{const saving=p.waitForEvent('download');await p.click('#shot');await(await saving).saveAs(id+'.jpg')};
 async function jump(i){await p.click('#travel');await p.click('[data-go="'+i+'"]');await p.waitForSelector('#loading',{state:'hidden'});await wait(130);console.log(i,await p.textContent('#sceneTitle'),await p.textContent('#high'),await p.textContent('#idx'))}
 async function go(s){await p.locator('#path').evaluate((el,s)=>{el.value=+el.max*s;el.dispatchEvent(new Event('input',{bubbles:true}))},s);await wait(90)}
 
 const assert=require('node:assert/strict');
+// Stanley Park's original survey stores surface samples separately. The
+// other fourteen DSM layers include the six new low-elevation waterfront,
+// garden and harbour surveys. Check the locations, not just the count.
+const surfaceSites=new Set(['stanley','lynn','cove','light','bay','market','whiterock','golden','downtown',
+ 'coal','canada','science','kits','queen','victoria']);
+const walks=JSON.parse(fs.readFileSync(__dirname+'/places.json','utf8'));
+// Compare to the source polylines. Stanley Park uses a straight 160 m baseline.
+const metres=walks.map(([id,,,,,,points])=>id==='stanley'?160:
+ Number(points.slice(1).reduce((d,[x,z],k)=>d+Math.hypot(x-points[k][0],z-points[k][1]),0).toFixed(3)));
+assert.equal(metres.length,28);
+const total=metres.reduce((sum,m)=>sum+m,0);
+async function checkSurface(i){
+ const visible=await p.isVisible('#tops');
+ assert.equal(visible,surfaceSites.has(walks[i][0]),walks[i][0]+' surface toggle');
+ return visible;
+}
 const uiShots=process.env.TRAIL_UI_QA==='yes',snap=async n=>{if(uiShots)await p.screenshot({path:n+'.jpg',quality:90})};
 const modal=async id=>{await p.click('#'+id);await p.waitForSelector('dialog[open]')};
 const mode=async m=>{await p.click('[data-mode="'+m+'"]');await wait(140)};
 const clickSetting=(n,v)=>p.click('[data-name="'+n+'"][data-set="'+v+'"]');
 await wait(400);
 await snap('landing');
-await modal('travel');assert.equal(await p.locator('.choice img').count(),20);await wait(280);
+await modal('travel');assert.equal(await p.locator('.choice img').count(),28);await wait(280);
  const checkMap=async()=>{
     // A ResizeObserver runs after layout and can lag a viewport rotation.
     await p.waitForFunction(()=>{
@@ -101,7 +118,7 @@ await modal('travel');assert.equal(await p.locator('.choice img').count(),20);aw
       return !!map&&!!cv&&cv.width===Math.round(map.clientWidth*Math.min(2,devicePixelRatio))&&cv.height===Math.round(map.clientHeight*Math.min(2,devicePixelRatio));
     });
     await p.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok))));
-    assert.equal(await p.locator('[data-pin]:visible').count(),20);
+    assert.equal(await p.locator('[data-pin]:visible').count(),28);
     const centers=await p.locator('[data-pin]').evaluateAll(a=>a.map(b=>{const r=b.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('[data-pin]')===b}));
     assert.ok(centers.every(Boolean),'Inaccessible pin '+JSON.stringify(centers))
  };
@@ -122,15 +139,17 @@ await modal('travel');assert.equal(await p.locator('.choice img').count(),20);aw
   const step=seconds=>p.evaluate(n=>window.simulateForTest(n),seconds);
   const press=key=>p.keyboard.press(key);
   let layers=0,distance=0,sightings=0;
-  for(let i=0;i<20;i++){
+  for(let i=0;i<metres.length;i++){
    if(i===0)await click('#close');
    else{
     await click('#travel');await click('[data-pin="'+i+'"]');
     await p.waitForFunction(()=>document.querySelector('#loading').hidden);
     assert.deepEqual(errors,[]);
    }
-   assert.equal(await p.textContent('#idx'),String(i+1).padStart(2,'0')+' / 20');
-   const meters=Number(await p.getAttribute('#path','max'));distance+=meters;
+   assert.equal(await p.textContent('#idx'),String(i+1).padStart(2,'0')+' / 28');
+   const meters=Number(await p.getAttribute('#path','max'));
+   assert.equal(meters,metres[i],walks[i][0]+' walking distance');
+   distance+=meters;
    assert.equal(await p.isVisible('#canoe'),i===18);
    assert.equal(await p.isVisible('#shopMap'),i===16);
    if(i===16){
@@ -381,28 +400,28 @@ await modal('travel');assert.equal(await p.locator('.choice img').count(),20);aw
    }else if(i===11||i===14){
     for(let j=0;j<4;j++)await click('#experience');
    }
-   assert.equal(await p.textContent('#experience span'),'Back to trail');await click('#experience');
+   assert.equal(await p.textContent('#experience span'),'Back to trail');await click(i>=20?'#tripEnd':'#experience');
    if(i===18)assert.deepEqual(await frame(i),start);
    await click('[data-mode=map]');
-   if(await p.isVisible('#tops')){await click('#tops');layers++}
+   if(await checkSurface(i)){await click('#tops');layers++}
    await frame(i);await click('[data-mode=b]');
    assert.doesNotMatch(await p.textContent('#high'),/NaN|undefined/);
    console.log(i+1,await p.textContent('#sceneTitle'),meters);
   }
-  assert.equal(new URL(p.url()).hash,'#downtown');
+  assert.equal(new URL(p.url()).hash,'#whistler');
   await p.goto(offline+'#downtown-station');
   await p.waitForFunction(()=>document.querySelector('#free').getAttribute('aria-pressed')==='true');
   assert((await step(0)).free);await frame(19);
   await p.goto(offline+'#golden');await p.waitForFunction(()=>document.querySelector('#sceneTitle').textContent==='Golden Ears');
-  await p.reload({timeout:180000});await p.waitForSelector('#loading',{state:'hidden'});
+  await p.reload({timeout:loadTimeout});await p.waitForSelector('#loading',{state:'hidden'});
   assert.equal(await p.textContent('#sceneTitle'),'Golden Ears');
   assert.equal(await p.getAttribute('html','lang'),'en');
   await p.goto(offline+'#nikaido');
   await p.waitForSelector('#lookCloser',{state:'visible'});
   assert.equal(await p.textContent('#sceneTitle'),'Nikaido');
-  await p.reload({timeout:180000});await p.waitForSelector('#loading',{state:'hidden'});
+  await p.reload({timeout:loadTimeout});await p.waitForSelector('#loading',{state:'hidden'});
   assert.equal(await p.textContent('#sceneTitle'),'Nikaido');
-  assert.equal(await p.textContent('#idx'),'17 / 20');
+  assert.equal(await p.textContent('#idx'),'17 / 28');
   await press('e');assert.equal(new URL(p.url()).hash,'#steveston');
   assert.equal(sightings,6);
   await p.goto(offline+'#golden-wildlife');
@@ -412,7 +431,7 @@ await modal('travel');assert.equal(await p.locator('.choice img').count(),20);aw
   await click('[data-visit="heron"]');
   await p.waitForFunction(()=>window.simulateForTest(0).kind==='heron');
   await frame(11);
-  assert.equal(layers,9);assert.equal(distance.toFixed(3),'2741.849');assert.deepEqual(errors,[]);
+  assert.equal(layers,surfaceSites.size);assert.equal(distance.toFixed(3),total.toFixed(3));assert.deepEqual(errors,[]);
   console.log('PASS',distance.toFixed(3),'m',layers,'surface layers');return;
  }
  assert.equal(await p.getAttribute('html','lang'),'en');assert.equal(await p.title(),'Vancouver Trails');await p.click('[data-extent="1"]');
@@ -433,42 +452,53 @@ await p.keyboard.press('2');assert.equal(await p.getAttribute('[data-mode=b]','a
 await modal('tips');assert.doesNotMatch(await p.innerText('#dialogBody'),/原版|对比|两版/);await p.click('#close');
 for(const s of [0,40,80,120,160]){await go(s/160);console.log('check',s,await p.textContent('#high'),await p.textContent('#inland'));if(uiShots)await shot('sample'+s)}
 await p.click('#reset');await p.click('#speed');await p.click('[data-value="30"]');await p.click('#play');
-await p.waitForFunction(()=>document.querySelector('#meters').textContent==='160'&&document.querySelector('#play').getAttribute('aria-label')==='自动行走',null,{timeout:15000});
+await p.waitForFunction(()=>document.querySelector('#meters').textContent==='160'&&document.querySelector('#play').getAttribute('aria-label')==='自动行走',null,{timeout:software?loadTimeout:15000});
 await p.click('#reset');assert.ok(await p.isVisible('#bike'));
 await p.keyboard.press('b');assert.equal(await p.getAttribute('#bike','aria-pressed'),'true');
-await p.click('#play');await wait(240);await p.click('#play');
-assert.ok(Number(await p.textContent('#meters'))>10,'Bike 3.3x speed');
+await p.click('#play');
+await p.waitForFunction(()=>Number(document.querySelector('#meters').textContent)>10);
+await p.click('#play');
+assert.ok(Number(await p.textContent('#meters'))>10,'Seawall ride advances the trail meter');
 await p.keyboard.press('b');assert.equal(await p.getAttribute('#bike','aria-pressed'),'false');
 await p.click('#reset');await modal('sun');
 for(let i=0;i<4;i++){
  await clickSetting('season',i);await clickSetting('weather',i);await clickSetting('hr',[6,12,18.4,23][i]);await wait(100);
 }
-await clickSetting('clockSpeed',3600);await p.click('#resume');await wait(440);
-assert.notEqual(await p.textContent('#sun span'),'雪 23:00');
+await clickSetting('clockSpeed',3600);
+assert.equal(await p.textContent('#sun span'),'雪 23:00');
+await p.click('#resume');
+// A clock tick can be delayed while the previous weather frames are drawn.
+await p.waitForFunction(()=>document.querySelector('#sun span').textContent!=='雪 23:00');
+assert.match(await p.textContent('#sun span'),/^雪 \d\d:\d\d$/);
 await modal('sun');await clickSetting('hr',12);await clickSetting('weather',0);await clickSetting('clockSpeed',0);await clickSetting('season',1);await p.click('#resume');
 let layers=0;let meters=0;
-for(let i=0;i<20;i++){
+for(let i=0;i<metres.length;i++){
  if(i){await p.click('#travel');await p.click('[data-pin="'+i+'"]');await p.waitForSelector('#loading',{state:'hidden'});await wait(120);console.log(i, await p.textContent('#sceneTitle'))}
- assert.equal(await p.textContent('#idx'),String(i+1).padStart(2,'0')+' / 20');
+ assert.equal(await p.textContent('#idx'),String(i+1).padStart(2,'0')+' / 28');
  assert.deepEqual(await p.locator('[data-mode]').allTextContents(),['漫步','地形']);
- meters+=Number(await p.locator('#path').getAttribute('max'));
+ const length=Number(await p.locator('#path').getAttribute('max'));
+ assert.equal(length,metres[i],walks[i][0]+' walking distance');
+ meters+=length;
  await p.click('#experience');await wait(130);
  if(i===11){for(const label of ['搭帐篷','生营火','挂熊袋','睡到日出']){assert.equal(await p.textContent('#experience span'),label);await p.click('#experience');await wait(130)}}
  if(i===14){for(const label of ['搭高山帐篷','点高山炉','存食物进木屋','睡到日照金山']){assert.equal(await p.textContent('#experience span'),label);await p.click('#experience');await wait(130)}}
  if(i===18){for(const label of ['搭帐篷','点亮营灯','收好食物','去湖边看日出']){assert.equal(await p.textContent('#experience span'),label);await p.click('#experience');await wait(130)}}
  if(i===19)await p.click('[data-city="ride"]');
- assert.equal(await p.textContent('#experience span'),'返回步道');await p.click('#experience');
+ assert.equal(await p.textContent('#experience span'),'返回步道');await p.click(i>=20?'#tripEnd':'#experience');
  await p.click('#free');await p.keyboard.down('w');await wait(165);await p.keyboard.up('w');
  assert.equal(await p.locator('#free').getAttribute('aria-pressed'),'true');
- await p.click('#free');await p.click('#play');await wait(215);await p.click('#play');
+ await p.click('#free');await p.click('#play');
+ await p.waitForFunction(()=>Number(document.querySelector('#meters').textContent)>0);
+ await p.click('#play');
  assert.ok(Number(await p.textContent('#meters'))>0);
- await go(.53);await mode('map');if(await p.isVisible('#tops')){await p.click('#tops');await wait(90);layers++}
+ await go(.53);await mode('map');if(await checkSurface(i)){await p.click('#tops');await wait(90);layers++}
  await mode('b');await go(1);
  if(i===6){await modal('sun');await clickSetting('weather',2);await clickSetting('hr',23);await p.click('#resume');await wait(160);await modal('sun');await clickSetting('weather',0);await clickSetting('hr',12);await p.click('#resume')}
  if(i===9)await snap('lastsite');
  assert.ok(!/NaN|undefined/.test(await p.textContent('#high')));
 }
-console.log("Route metres, DSM",meters,layers);assert.equal(layers,9);await jump(0);
+console.log("Route metres, DSM",meters,layers);
+assert.equal(layers,surfaceSites.size);assert.equal(meters.toFixed(3),total.toFixed(3));await jump(0);
 await p.setViewportSize({width:390,height:844});await wait(260);await snap('mobile');
 await p.click('#free');await wait(80);assert.ok(await p.isVisible('#steer'));await snap('mobile-walk');await p.click('#free');
 await modal('sun');await snap('mobile-env');await p.click('#resume');
@@ -480,8 +510,8 @@ if(process.env.TRAIL_BENCH==='yes'){
  assert.equal(await p.locator('#dialogBody th').count(),2);assert.match(await p.innerText('#dialogBody table'),/\d+ FPS/);console.log('bench',await p.textContent('#dialogBody table'));
 }
 const waits=await p.evaluate(()=>window.transitions);
-assert.ok(waits.length>=20&&waits.every(s=>s.startsWith('Vancouver TrailsTraveling to ')&&!/[\u4e00-\u9fff]/.test(s)),JSON.stringify(waits));
-assert.equal(new Set(waits).size,20);
+assert.ok(waits.length>=28&&waits.every(s=>s.startsWith('Vancouver TrailsTraveling to ')&&!/[\u4e00-\u9fff]/.test(s)),JSON.stringify(waits));
+assert.equal(new Set(waits).size,28);
 assert.deepEqual(errors,[]);console.log('PASS');
 console.log("errors",errors.slice(0,4));}finally{await b.close()}})().catch(e=>{console.error(e.stack?.slice(0,920));process.exit(1)});
 

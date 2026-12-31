@@ -1,0 +1,518 @@
+{
+  "bc_092b043_xli1m_utm10_20231117_20231126.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092b/2023/dem/bc_092b043_xli1m_utm10_20231117_20231126.tif",
+    "sha256": "e427b4f445b0cf61db630cbe712ec130bc4ca9550ae3cb6436331ace86ab302b",
+    "bytes": 404063968
+  },
+  "bc_092b044_1_1_1_xli1m_utm10_20231117_20231117.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092b/2023/dem/bc_092b044_1_1_1_xli1m_utm10_20231117_20231117.tif",
+    "sha256": "2e0fd0ec6e44064b0d91d15aeac0fcece733bcc4a5d5d040149ebcb87840b69c",
+    "bytes": 1605475
+  },
+  "bc_092b044_1_1_2_xli1m_utm10_20231117_20231117.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092b/2023/dem/bc_092b044_1_1_2_xli1m_utm10_20231117_20231117.tif",
+    "sha256": "de79db7585f304ce9f3752a1c2bb36e2575e7bce1ceb88f8be19bc459ae038b9",
+    "bytes": 3668538
+  },
+  "bc_092b044_1_1_3_xli1m_utm10_20231117_20250425.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092b/2023/dem/bc_092b044_1_1_3_xli1m_utm10_20231117_20250425.tif",
+    "sha256": "711cc82b0f0748219ee34e8ad1c93bdca5e8fc3141746b7dda34c4b0f0dca66a",
+    "bytes": 4557307
+  },
+  "bc_092b044_1_1_4_xli1m_utm10_20231117_20231117.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092b/2023/dem/bc_092b044_1_1_4_xli1m_utm10_20231117_20231117.tif",
+    "sha256": "abb231ca288fd14928f2d7f760d3c2e2424ddb96284835d7e7aba16cf31a3687",
+    "bytes": 6326651
+  },
+  "bc_092b044_1_1_4_xli1m_utm10_20231117_20231117_dsm.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092b/2023/dsm/bc_092b044_1_1_4_xli1m_utm10_20231117_20231117_dsm.tif",
+    "sha256": "5ffe6487158d391f866bed6281c59b13044cfbaa952347f9b1eb4965b3c95050",
+    "bytes": 6882507
+  },
+  "bc_092b044_1_3_1_xli1m_utm10_20231117_20250425.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092b/2023/dem/bc_092b044_1_3_1_xli1m_utm10_20231117_20250425.tif",
+    "sha256": "329d833d757159035aace1c7efa03e2782bfc2f9ed24b6ebc29ffbfbcb65cfd6",
+    "bytes": 5748400
+  },
+  "bc_092b044_1_3_2_xli1m_utm10_20231117_20231117.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092b/2023/dem/bc_092b044_1_3_2_xli1m_utm10_20231117_20231117.tif",
+    "sha256": "5897fc21a15cc988cdb8a4d5ab1f7c5fcfd8a955f8fe848e9911d5672c69d650",
+    "bytes": 5872546
+  },
+  "bc_092b044_1_3_3_xli1m_utm10_20231117_20250425.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092b/2023/dem/bc_092b044_1_3_3_xli1m_utm10_20231117_20250425.tif",
+    "sha256": "e0c7c37344877c5bb39b490c14b59d32d08c43ac2598c58c74e6f6b1a2ea7f2b",
+    "bytes": 6171236
+  },
+  "bc_092b044_1_3_4_xli1m_utm10_20231117_20231117.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092b/2023/dem/bc_092b044_1_3_4_xli1m_utm10_20231117_20231117.tif",
+    "sha256": "b29d61f77f8d04d9f72aee1800c09a06e7fe68113c9077091ec49213d6124374",
+    "bytes": 6791619
+  },
+  "bc_092g025_1_4_4_xli1m_utm10_20250425_20250826.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2025/dem/bc_092g025_1_4_4_xli1m_utm10_20250425_20250826.tif",
+    "sha256": "72dd6d0628c28f81f611e43f8f2596ca6bd30bbd4510e2e14faeba0f71e0e1de",
+    "bytes": 6402946
+  },
+  "bc_092g025_1_4_4_xli1m_utm10_20250425_20250826_dsm.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2025/dsm/bc_092g025_1_4_4_xli1m_utm10_20250425_20250826_dsm.tif",
+    "sha256": "d0218691e0490d310154d46bd4da3c48f60aedb1489193b51595bf7d30db248e",
+    "bytes": 6832184
+  },
+  "bc_092g025_3_1_4_xli1m_utm10_20250826_20250826.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2025/dem/bc_092g025_3_1_4_xli1m_utm10_20250826_20250826.tif",
+    "sha256": "3a82bf5a5215a05839063e5bd4c1118f10bae5759b9ba4db46753fe0d7b40bb7",
+    "bytes": 5951286
+  },
+  "bc_092g025_3_1_4_xli1m_utm10_20250826_20250826_dsm.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2025/dsm/bc_092g025_3_1_4_xli1m_utm10_20250826_20250826_dsm.tif",
+    "sha256": "6c3e8ebb3b0402980595cff7eaf04e08761e0aad10e013b77f5f38c07c65d012",
+    "bytes": 6284921
+  },
+  "bc_092g025_3_2_4_xli1m_utm10_20250826_20250826.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2025/dem/bc_092g025_3_2_4_xli1m_utm10_20250826_20250826.tif",
+    "sha256": "d4c67a4dfc62fc58f222d8d8a109d3a76c5124dad4903165b8c05109172a4c6c",
+    "bytes": 4784376
+  },
+  "bc_092g025_3_2_4_xli1m_utm10_20250826_20250826_dsm.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2025/dsm/bc_092g025_3_2_4_xli1m_utm10_20250826_20250826_dsm.tif",
+    "sha256": "179eda72df32e84790ed15e7eb89f5972a95832ac747506369c45bda9da8fbfe",
+    "bytes": 5885157
+  },
+  "bc_092g025_3_4_1_xli1m_utm10_20250826_20250826.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2025/dem/bc_092g025_3_4_1_xli1m_utm10_20250826_20250826.tif",
+    "sha256": "bebf29aae46bbb269675ed23b1f47f5e3c387baed5cc05278ce46d475b742846",
+    "bytes": 5286748
+  },
+  "bc_092g025_3_4_2_xli1m_utm10_20250826_20250826.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2025/dem/bc_092g025_3_4_2_xli1m_utm10_20250826_20250826.tif",
+    "sha256": "855f5202e7f961054f4ba09d4b5dc34624cc507e315baa7c549ad80f1bf39c87",
+    "bytes": 4916800
+  },
+  "bc_092g025_3_4_2_xli1m_utm10_20250826_20250826_dsm.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2025/dsm/bc_092g025_3_4_2_xli1m_utm10_20250826_20250826_dsm.tif",
+    "sha256": "1e10610fa234b1de255c963ad889ecb318ce1c77452aa47be9d7d5beeb8e78da",
+    "bytes": 6776883
+  },
+  "bc_092g025_3_4_3_xli1m_utm10_20250826_20250826.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2025/dem/bc_092g025_3_4_3_xli1m_utm10_20250826_20250826.tif",
+    "sha256": "7099975e7a79a6dd617f01fa1762f3a7901b724ba8f3a5beaa75180192b87577",
+    "bytes": 5261748
+  },
+  "bc_092g025_3_4_4_xli1m_utm10_20250826_20250826.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2025/dem/bc_092g025_3_4_4_xli1m_utm10_20250826_20250826.tif",
+    "sha256": "ed1608d2bfa2a08f02d066f741481f4c80000ad47dad65fa7d073236c193ce65",
+    "bytes": 1736680
+  },
+  "bc_092g025_3_4_4_xli1m_utm10_20250826_20250826_dsm.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2025/dsm/bc_092g025_3_4_4_xli1m_utm10_20250826_20250826_dsm.tif",
+    "sha256": "6492efadf6887738e1fbd10ab80233a91660df44b47b6d4af5a18e7bb49dbf6a",
+    "bytes": 2204987
+  },
+  "bc_092g025_xl1m_utm10_170713.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2016/dem/bc_092g025_xl1m_utm10_170713.tif",
+    "sha256": "141d86a479a94efe1845d5b0fe29cdf7405e3d54f22dad58fb63afe348f832a4",
+    "bytes": 323888202
+  },
+  "bc_092g034_xl1m_utm10_170713.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2016/dem/bc_092g034_xl1m_utm10_170713.tif",
+    "sha256": "2cf06aa748d172eccf98d970b70aebdf2d93bb63e9b0d23550853e9281761975",
+    "bytes": 54413321
+  },
+  "bc_092g034_xl1m_utm10_2019.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2019/dem/bc_092g034_xl1m_utm10_2019.tif",
+    "sha256": "648b9ddf1e8fa7c6d8bd5bd676a68e4ccd059a9943c4ebd8e9a05ae65fb7789e",
+    "bytes": 140035371
+  },
+  "bc_092g035_xl1m_utm10_170713.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2016/dem/bc_092g035_xl1m_utm10_170713.tif",
+    "sha256": "13de5a18c969f4493e3a7c4033db1698b943f240345a658bd998e5235aa47d5e",
+    "bytes": 236443027
+  },
+  "bc_092g044_xl1m_utm10_2019.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2019/dem/bc_092g044_xl1m_utm10_2019.tif",
+    "sha256": "d2fdcf1b1a3593ce659afee37efb23820b442f75ffc23cb7a2dc8f82084d7505",
+    "bytes": 93640245
+  },
+  "bc_092g054_xl1m_utm10_2019.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2019/dem/bc_092g054_xl1m_utm10_2019.tif",
+    "sha256": "4a463f55f583eb9930d2279b071693fad01bf1d0b6fe4a94836ebd5b0075cf9c",
+    "bytes": 68428121
+  },
+  "bc_092g064_xl1m_utm10_170601.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2016/dem/bc_092g064_xl1m_utm10_170601.tif",
+    "sha256": "202ec446db7627fe80449ee1a306daeb7b62e8103dc8eba326a16b53cfaff46d",
+    "bytes": 23347550
+  },
+  "bc_092g064_xl1m_utm10_2019.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2019/dem/bc_092g064_xl1m_utm10_2019.tif",
+    "sha256": "0ecf54a623c9783c42860e601ddcdb7d28f7b934c86661015672ccff596d403f",
+    "bytes": 25573688
+  },
+  "bc_092g064_xli1m_utm10_2018.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2018/dem/bc_092g064_xli1m_utm10_2018.tif",
+    "sha256": "9f155930887c7585628b47c1d41f2c5ed4346c4449008eef3510143a7f5f0b96",
+    "bytes": 20764581
+  },
+  "bc_092g064_xli1m_utm10_2020.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2020/dem/bc_092g064_xli1m_utm10_2020.tif",
+    "sha256": "5c8e18cc2e89920e7967dc2a49c707262ff0b514d53d079b78269a87713cd759",
+    "bytes": 93203440
+  },
+  "bc_092g065_xl1m_utm10_170601.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2016/dem/bc_092g065_xl1m_utm10_170601.tif",
+    "sha256": "7e3d12fdea98b43a5f8cca0db1207e648f47b8ce32a56aa5bf40ae5c88d20ab0",
+    "bytes": 26487165
+  },
+  "bc_092g065_xl1m_utm10_2019.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2019/dem/bc_092g065_xl1m_utm10_2019.tif",
+    "sha256": "ddb4d5d8676b6528210e9935e7e5329ade8a33458f83727f6e5ae139fdb11cf8",
+    "bytes": 60039868
+  },
+  "bc_092g065_xli1m_utm10_2018.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2018/dem/bc_092g065_xli1m_utm10_2018.tif",
+    "sha256": "94982ec3f7a9bda947e2b03381af300e3deef80682696e4a0e2b761cb58ee15b",
+    "bytes": 218129909
+  },
+  "bc_092g075_xl1m_utm10_170601.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2016/dem/bc_092g075_xl1m_utm10_170601.tif",
+    "sha256": "35722a2e87cad44f71a4599fcce036555c08bef842a4b39559c84b388a2f4eee",
+    "bytes": 81646732
+  },
+  "bc_092g075_xli1m_utm10_2018.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2018/dem/bc_092g075_xli1m_utm10_2018.tif",
+    "sha256": "1998a846287002c6df51b26848e70b15165ee58f854cb28c6a1479db71963e67",
+    "bytes": 49786426
+  },
+  "bc_092g085_xl1m_utm10_170601.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2016/dem/bc_092g085_xl1m_utm10_170601.tif",
+    "sha256": "9af2f45730a695553e6d5e3283860d8561edd6dbab63df4d4b9866b2f67bf2b8",
+    "bytes": 35038138
+  },
+  "bc_092g085_xli1m_utm10_2018.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2018/dem/bc_092g085_xli1m_utm10_2018.tif",
+    "sha256": "1c3f8664ffb225cfcdaee0a1fde4b6c487593b92512383ad70c653781dd1247b",
+    "bytes": 388985657
+  },
+  "bc_092g095_xl1m_utm10_170601.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2016/dem/bc_092g095_xl1m_utm10_170601.tif",
+    "sha256": "e3b67b20796a4a7776b7f6daea7005284126e015c48443e312d08c86b1a558df",
+    "bytes": 52411726
+  },
+  "bc_092g095_xli1m_utm10_2018.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092g/2018/dem/bc_092g095_xli1m_utm10_2018.tif",
+    "sha256": "7ab057c83e12d0ccc56a11b83eae24836cbee6f35e2330e4025df33876e9ed3b",
+    "bytes": 134668058
+  },
+  "bc_092j005_xl1m_utm10_170601.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092j/2016/dem/bc_092j005_xl1m_utm10_170601.tif",
+    "sha256": "af6e02afb63232670b039a3838e75c4523012e76f58ef46f1125b99199679569",
+    "bytes": 65025836
+  },
+  "bc_092j006_xl1m_utm10_170601.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092j/2016/dem/bc_092j006_xl1m_utm10_170601.tif",
+    "sha256": "43509195ff1475c9b9830f5efd9c4a4832e21eab99249ef5ee1348e3f75be379",
+    "bytes": 6011274
+  },
+  "bc_092j016_xl1m_utm10_170601.tif": {
+    "dataset": "LidarBC",
+    "url": "https://nrs.objectstore.gov.bc.ca/gdwuts/092/092j/2016/dem/bc_092j016_xl1m_utm10_170601.tif",
+    "sha256": "d81b1721791d108e1323c7f8ee6e9dbcb46f4f0900a0782ed8c0738fa94167c1",
+    "bytes": 72293189
+  },
+  "Copernicus_DSM_COG_10_N48_00_W122_00_DEM.tif": {
+    "dataset": "Copernicus DEM GLO-30",
+    "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N48_00_W122_00_DEM/Copernicus_DSM_COG_10_N48_00_W122_00_DEM.tif",
+    "sha256": "f6dd0c9f661ae843c300683909ccbe9fbdcc8282acb378ce4f9e65c94d040b10",
+    "bytes": 43864779
+  },
+  "Copernicus_DSM_COG_10_N48_00_W123_00_DEM.tif": {
+    "dataset": "Copernicus DEM GLO-30",
+    "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N48_00_W123_00_DEM/Copernicus_DSM_COG_10_N48_00_W123_00_DEM.tif",
+    "sha256": "23a7509523262e14f2e7b691d0b470bd614b8ce464146f658366779d45ee8d2c",
+    "bytes": 32132761
+  },
+  "Copernicus_DSM_COG_10_N48_00_W124_00_DEM.tif": {
+    "dataset": "Copernicus DEM GLO-30",
+    "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N48_00_W124_00_DEM/Copernicus_DSM_COG_10_N48_00_W124_00_DEM.tif",
+    "sha256": "337d2ab656beb030e39784677c483eae1225ae3104616ec6f52121290fb57734",
+    "bytes": 24982895
+  },
+  "Copernicus_DSM_COG_10_N48_00_W125_00_DEM.tif": {
+    "dataset": "Copernicus DEM GLO-30",
+    "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N48_00_W125_00_DEM/Copernicus_DSM_COG_10_N48_00_W125_00_DEM.tif",
+    "sha256": "ca57cee44c2a9ac659f8ac0a86f3f701282f1a1f2ba4eae20a6bc4c0ad4114d7",
+    "bytes": 30258799
+  },
+  "Copernicus_DSM_COG_10_N49_00_W122_00_DEM.tif": {
+    "dataset": "Copernicus DEM GLO-30",
+    "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N49_00_W122_00_DEM/Copernicus_DSM_COG_10_N49_00_W122_00_DEM.tif",
+    "sha256": "b3db7418945ec29aa790c6acf1758f5b9a781b1f3647af3307221fd2df8a4f06",
+    "bytes": 42933214
+  },
+  "Copernicus_DSM_COG_10_N49_00_W123_00_DEM.tif": {
+    "dataset": "Copernicus DEM GLO-30",
+    "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N49_00_W123_00_DEM/Copernicus_DSM_COG_10_N49_00_W123_00_DEM.tif",
+    "sha256": "bf958587e4ea18408e64e4b5eab00c55557666d6a6d3842d61c0dc4d9752b410",
+    "bytes": 44222170
+  },
+  "Copernicus_DSM_COG_10_N49_00_W124_00_DEM.tif": {
+    "dataset": "Copernicus DEM GLO-30",
+    "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N49_00_W124_00_DEM/Copernicus_DSM_COG_10_N49_00_W124_00_DEM.tif",
+    "sha256": "792d723aa1af11eab8d8738b2e73ed0285de4d8c62bbc7d462e0cf112811d83c",
+    "bytes": 30487702
+  },
+  "Copernicus_DSM_COG_10_N49_00_W125_00_DEM.tif": {
+    "dataset": "Copernicus DEM GLO-30",
+    "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N49_00_W125_00_DEM/Copernicus_DSM_COG_10_N49_00_W125_00_DEM.tif",
+    "sha256": "a8bf470c4212b277838d01d441a002764fe5dce15279828a53c1bbc77efd1552",
+    "bytes": 28866043
+  },
+  "Copernicus_DSM_COG_10_N50_00_W122_00_DEM.tif": {
+    "dataset": "Copernicus DEM GLO-30",
+    "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N50_00_W122_00_DEM/Copernicus_DSM_COG_10_N50_00_W122_00_DEM.tif",
+    "sha256": "f8c5f64f251a6321bbf86ce32d4cc69f44cddaeb1cebd5bc7a7181d1dced2427",
+    "bytes": 29090339
+  },
+  "Copernicus_DSM_COG_10_N50_00_W123_00_DEM.tif": {
+    "dataset": "Copernicus DEM GLO-30",
+    "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N50_00_W123_00_DEM/Copernicus_DSM_COG_10_N50_00_W123_00_DEM.tif",
+    "sha256": "c1dd704926f9a2074b3da51ffb0f3212859ea0376b920d0349f5efde1a23d1a2",
+    "bytes": 29017213
+  },
+  "Copernicus_DSM_COG_10_N50_00_W124_00_DEM.tif": {
+    "dataset": "Copernicus DEM GLO-30",
+    "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N50_00_W124_00_DEM/Copernicus_DSM_COG_10_N50_00_W124_00_DEM.tif",
+    "sha256": "25c80961b44f112302d11667892257642b5b3b75daa08d34c0d3c4e8a6ff7545",
+    "bytes": 28906950
+  },
+  "Copernicus_DSM_COG_10_N50_00_W125_00_DEM.tif": {
+    "dataset": "Copernicus DEM GLO-30",
+    "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N50_00_W125_00_DEM/Copernicus_DSM_COG_10_N50_00_W125_00_DEM.tif",
+    "sha256": "9dce6cbc77e730a93a57576386970d5e6bf65000014532b34cbad11d1cdd2094",
+    "bytes": 28236604
+  },
+  "DVb.tif": {
+    "dataset": "Sentinel-2 L2A TCI",
+    "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/10/U/DV/2024/9/S2A_10UDV_20240906_0_L2A/TCI.tif",
+    "sha256": "8282b489c0ef93ac2195d425d51f9bfb6e6b4d985e1691e56e7ffa8b96bccb23",
+    "bytes": 260528950
+  },
+  "EVb.tif": {
+    "dataset": "Sentinel-2 L2A TCI",
+    "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/10/U/EV/2024/9/S2A_10UEV_20240906_0_L2A/TCI.tif",
+    "sha256": "3bbab382b9251a4c0648b61acaae02684fb3a25d20cece38a002fa90a5eee5eb",
+    "bytes": 297294836
+  },
+  "DUb.tif": {
+    "dataset": "Sentinel-2 L2A TCI",
+    "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/10/U/DU/2024/9/S2A_10UDU_20240906_0_L2A/TCI.tif",
+    "sha256": "e82d310f8b625a4c807891b2067faee98e58d68d978177c63fb067e34d6c8dfe",
+    "bytes": 261040259
+  },
+  "EUb.tif": {
+    "dataset": "Sentinel-2 L2A TCI",
+    "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/10/U/EU/2024/9/S2A_10UEU_20240906_0_L2A/TCI.tif",
+    "sha256": "c8f2fe14c2aab75baf6822bed08d1cd337270b14eed5ea6d50f4d3327054d05e",
+    "bytes": 281724793
+  },
+  "DA.tif": {
+    "dataset": "Sentinel-2 L2A TCI",
+    "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/10/U/DA/2024/7/S2B_10UDA_20240716_0_L2A/TCI.tif",
+    "sha256": "c8521872374d6a493489049c9213f81be1ba01b3c2dd8690c4ee23ba328f7f87",
+    "bytes": 298189253
+  },
+  "EA.tif": {
+    "dataset": "Sentinel-2 L2A TCI",
+    "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/10/U/EA/2024/9/S2A_10UEA_20240906_0_L2A/TCI.tif",
+    "sha256": "e7180ce4f52571394fa407f96e51d9a103a83a4fb4c59cb084b5e390f8041f05",
+    "bytes": 327446779
+  },
+  "DV.tif": {
+    "dataset": "Sentinel-2 L2A TCI",
+    "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/10/U/DV/2024/7/S2B_10UDV_20240716_0_L2A/TCI.tif",
+    "sha256": "108d9a856710e6d412cf05292d9e28c2fe27caa138223b4425622d4814f60667",
+    "bytes": 219453434
+  },
+  "centre.osm": {
+    "dataset": "OSM contributors / ODbL 1.0",
+    "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-123.1424000,49.2736000,-123.1160000,49.2860000",
+    "sha256": "a6b6bf5e6964c621405f57dd67e1671da3e5b1fa0324bf9e2e132c06a746ec5a",
+    "bytes": 13549723
+  },
+  "core.osm": {
+    "dataset": "OSM contributors / ODbL 1.0",
+    "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-123.1180000,49.2760000,-123.1010000,49.2900000",
+    "sha256": "a85f8f6c850bed38ca49acc9f9147b8f6b671e854a3a37e2ee9b5badda5c35f2",
+    "bytes": 9188868
+  },
+  "esquimalt.osm": {
+    "dataset": "OSM contributors / ODbL 1.0",
+    "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-123.4390000,48.4270000,-123.4090000,48.4487000",
+    "sha256": "e96734a1ba6958afe22da3b06eb582e89a522171018b64d64662071fefb91ac3",
+    "bytes": 7413092
+  },
+  "falserail.osm": {
+    "dataset": "OSM contributors / ODbL 1.0",
+    "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-123.1391000,49.2630000,-123.1157000,49.2751000",
+    "sha256": "3b7d805a4fb9b3040c526baea8389f501fb5f7a38c829719da71e4f9d724a8f1",
+    "bytes": 9880643
+  },
+  "gorge.osm": {
+    "dataset": "OSM contributors / ODbL 1.0",
+    "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-123.4130000,48.4470000,-123.3860000,48.4671000",
+    "sha256": "e32555ff3b0dcc5574bd3d538639c578516607783ffd6da02f542cde1c2605b7",
+    "bytes": 10263126
+  },
+  "highway.osm": {
+    "dataset": "OSM contributors / ODbL 1.0",
+    "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-123.2650000,49.4290000,-123.2150000,49.4980000",
+    "sha256": "847eaa88a474a0e69ad0157b1052155d9d5e7c14da365df5baaf54c8282aec78",
+    "bytes": 5383272
+  },
+  "james.osm": {
+    "dataset": "OSM contributors / ODbL 1.0",
+    "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-123.3865000,48.3960000,-123.3558000,48.4190000",
+    "sha256": "7f7693e5199857fa0096fc85c6949fabec5e4477d083b53be64e4316f8332051",
+    "bytes": 7312704
+  },
+  "kits.osm": {
+    "dataset": "OSM contributors / ODbL 1.0",
+    "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-123.1720000,49.2654000,-123.1390000,49.2838000",
+    "sha256": "012cca02af3adda5df6b3ed2b43de1768133ab7f546fca0fca2f3c5bf3d2a8c2",
+    "bytes": 10858853
+  },
+  "marina.osm": {
+    "dataset": "OSM contributors / ODbL 1.0",
+    "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-123.1650000,49.2810000,-123.1380000,49.2860000",
+    "sha256": "28bc07549c0e44ce094e3aabd75839612e466d08fa488c731a1868f9335c43b6",
+    "bytes": 1216215
+  },
+  "narrows.osm": {
+    "dataset": "OSM contributors / ODbL 1.0",
+    "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-123.1800000,49.2940000,-123.1070000,49.3250000",
+    "sha256": "1477f0d4ab03961867968bf01cef1b125a08458200c0f1cfc5bc8c0293a06644",
+    "bytes": 10129745
+  },
+  "ogden.osm": {
+    "dataset": "OSM contributors / ODbL 1.0",
+    "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-123.4185000,48.3950000,-123.3793000,48.4284000",
+    "sha256": "9571eba3b7e62aa9b1f7ca4b4472ce1ef6cec45019a41786006adf127446057a",
+    "bytes": 6934547
+  },
+  "peak.osm": {
+    "dataset": "OSM contributors / ODbL 1.0",
+    "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-122.9830000,50.0520000,-122.8770000,50.1030000",
+    "sha256": "40b3eae0b6e52b959010a91c4ba7f45c0c0fda168f952c34bc92ae69dfff15a8",
+    "bytes": 11726396
+  },
+  "port.osm": {
+    "dataset": "OSM contributors / ODbL 1.0",
+    "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-123.1415000,49.2822000,-123.1042000,49.3003000",
+    "sha256": "3cbc459832a6c55aed4bcdc4ea7cca5ff996e2253deab21fad18961bc51923a9",
+    "bytes": 15848227
+  },
+  "queen.osm": {
+    "dataset": "OSM contributors / ODbL 1.0",
+    "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-123.1240000,49.2340000,-123.1010000,49.2463000",
+    "sha256": "fb3de294f0989b1835ecc553db6f827c61c714f3a37bb12de4daf0f6d3c41321",
+    "bytes": 7118950
+  },
+  "rail.osm": {
+    "dataset": "OSM contributors / ODbL 1.0",
+    "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-123.1043000,49.2810000,-123.0690000,49.3000000",
+    "sha256": "270c27983596f1f9448b9a24d39bcfca92d90556d277652febbf4c17bc79e3ba",
+    "bytes": 5166575
+  },
+  "rockbay.osm": {
+    "dataset": "OSM contributors / ODbL 1.0",
+    "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-123.3860000,48.4300000,-123.3660000,48.4465000",
+    "sha256": "30752d5bd380feb4064f2ef8b8b04210cf14b4e5d2b16aa70c28212e71c17e8e",
+    "bytes": 7462321
+  },
+  "science.osm": {
+    "dataset": "OSM contributors / ODbL 1.0",
+    "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-123.1180000,49.2658000,-123.0940000,49.2799000",
+    "sha256": "6b9f8bfeae072d3b685b18f2ac896120f65453392c766ca3b20a0cf86efcdf28",
+    "bytes": 11857153
+  },
+  "victoria.osm": {
+    "dataset": "OSM contributors / ODbL 1.0",
+    "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-123.3855000,48.4140000,-123.3605000,48.4310000",
+    "sha256": "b6ceeda9353a6359c9cbdddcbde75c84e754c68b60bb649e064250d9530d78ad",
+    "bytes": 12711275
+  },
+  "vicwest.osm": {
+    "dataset": "OSM contributors / ODbL 1.0",
+    "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-123.4095000,48.4270000,-123.3840000,48.4479000",
+    "sha256": "1bd86275e37d7f3afce7236c3a4aeb5fde6195f507e5668536203b7d85653722",
+    "bytes": 12096984
+  },
+  "waterst.osm": {
+    "dataset": "OSM contributors / ODbL 1.0",
+    "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-123.1030000,49.2660000,-123.0810000,49.2820000",
+    "sha256": "a1f7f2fd6e4aec52120dac6c64851f79a81617f95a8133bb690b7f4949be5acd",
+    "bytes": 10513134
+  },
+  "west.osm": {
+    "dataset": "OSM contributors / ODbL 1.0",
+    "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-123.1600000,49.2840000,-123.1280000,49.3010000",
+    "sha256": "4a152b37576c1dcd9198ba60d3f01fb46a5c8fcc41d03042ff9fcc7f1ecb29e3",
+    "bytes": 9361158
+  },
+  "whistler.osm": {
+    "dataset": "OSM contributors / ODbL 1.0",
+    "url": "https://api.openstreetmap.org/api/0.6/map?bbox=-122.9740000,50.0940000,-122.9360000,50.1260000",
+    "sha256": "213031431e771a951a9785b39e5e6aec6016be937eff74311e53ce81370f2c2f",
+    "bytes": 11236505
+  },
+  "to-whistler.json": {
+    "dataset": "OSRM / OSM contributors / ODbL 1.0",
+    "url": "https://router.project-osrm.org/route/v1/driving/-123.116417,49.287148;-123.237009,49.447734;-123.247944,49.484775;-122.957900,50.114060?overview=full&geometries=geojson&steps=false&annotations=nodes,distance",
+    "sha256": "3f5b02fa5a3a6a1c7a9d5feac5b510edea19fc793faf08f145117f33ba3b2b10",
+    "bytes": 139364
+  }
+}

@@ -45,6 +45,9 @@ function createSiteWater(U,waterY,{d,ground}){
   // Deep tint, shallow tint, swell height, wind ripples, whitewater strength.
   const rawBase=typeof location!=='undefined'&&location.search.includes('base=1');
   const styles={
+    coal:[0x0d4059,0x287472,.45,.71,.5],canada:[0x0d4059,0x287472,.45,.71,.5],
+    science:[0x0f3d50,0x33726b,.31,.58,.44],kits:[0x144465,0x458c8a,.78,.88,.83],
+    victoria:[0x0a3751,0x327767,.51,.83,.6],highway:[0x15405b,0x3c7371,.42,.89,.41],
     golden: [0x0a3046,0x39615b,.18,.412,.11],
     cove:   [0x0d374c,0x337b76,.49,.71,.37],
     light:  [0x124662,0x2b9591,1.14,1.04,1.05],
@@ -65,11 +68,11 @@ function createSiteWater(U,waterY,{d,ground}){
   };
   const [deep,shoal,waves,windScale,wash]=styles[id];
   const lake=id==='golden'||id==='joffre'||id==='lake'||id==='panorama'||id==='wedge',distant=id==='grouse'||id==='cypress'||id==='chief';
-  const {geometry,wind}=id==='golden'||id==='panorama'||id==='chief'||id==='porteau'||id==='wedge'?swellSurface(180,120,id==='chief'?18000:12500):distant?swellSurface(80,46,6750):swellSurface(200,145,6750);
-  const extent=id==='golden'?478:id==='panorama'||id==='chief'?3800:id==='wedge'?2200:lake?912:408;
+  const {geometry,wind}=isPacific(id)?swellSurface(178,136,20100):id==='golden'||id==='panorama'||id==='chief'||id==='porteau'||id==='wedge'?swellSurface(180,120,id==='chief'?18000:12500):distant?swellSurface(80,46,6750):swellSurface(200,145,6750);
+  const extent=isPacific(id)?996:id==='golden'?478:id==='panorama'||id==='chief'?3800:id==='wedge'?2200:lake?912:408;
   const bank=shoreDistance(ground,waterY,extent,distant?8:448);
   const transit=new T.Vector4(0,0,1,0),plume=new T.Vector4(1,1,0,0);
-  const wildlife=id==='steveston'||id==='whiterock';
+  const wildlife=id==='steveston'||id==='whiterock'||['coal','canada','victoria'].includes(id);
   if(id==='porteau')U.billWake=uniform(new T.Vector4(0,0,-40,0));
   if(id==='golden'){
     U.paddler=uniform(new T.Vector4(157.68,63.39,.928,-.372));
@@ -105,7 +108,7 @@ function createSiteWater(U,waterY,{d,ground}){
       paddleTime:uniform(0),windSea:uniform(wind),deepSea:uniform(v(...rgb(deep))),clearSea:uniform(v(...rgb(shoal))),
       seaSunHeight:uniform(id==='cypress'?.10:.255),transit:uniform(transit),plume:uniform(plume)},
     defines:{...(id==='porteau'?{HERON:1}:{}),...(clearLake?{CLEAR_LAKE:1}:{}),...(wildlife?{SEAL_WAKE:1}:{}),...(id==='golden'?{ALOUETTE:1}:lake?{GLACIAL:1}:{}),...(id==='panorama'?{PANORAMA_BASIN:1}:{}),...(id==='chief'||id==='porteau'?{HOWE:1}:{}),...(id==='chief'&&!rawBase?{SQUAMISH:1}:{}),...(id==='wedge'?{WEDGE_BASIN:1}:{}),...((id==='panorama'||id==='wedge')&&!rawBase?{PANORAMA_LAKE:1}:{}),...(id==='bay'?{BEACH:1}:{}),...(id==='whiterock'?{PIER:1}:{}),...(id==='cypress'?{INLET:1}:{}),...(id==='grouse'?{PASSAGE:1}:{}),...(id==='cove'?{KAYAK:1}:{}),
-      ...(['bay','market','cove','golden'].includes(id)?{VESSEL:1}:{}),...(id==='market'?{MARINA:1}:{})},
+      ...(['bay','market','cove','golden',...pacificStops].includes(id)?{VESSEL:1}:{}),...(id==='market'?{MARINA:1}:{})},
     vertexShader:shared+`
     void displacement(inout vec3 offset,inout vec2 tilt,vec2 pos,vec2 D,float k,float h,float range){
       float theta=dot(pos,D)*k-phase*sqrt(9.81*k);
@@ -566,6 +569,12 @@ function createSiteWater(U,waterY,{d,ground}){
   water.position.y=waterY;
   water.frustumCulled=false;
   water.userData.animate=(st,moving)=>{
+    if(isPacific(id)){
+      if(!moving){plume.z=0;return}
+      transit.set(moving.x,moving.z,sin(moving.a),-cos(moving.a));
+      plume.set(moving.length??3.1,moving.width??1.18,moving.wake||0,0);
+      return
+    }
     if(!moving)return;
     const {x,y,z}=moving.position;
     if(id==='market'){

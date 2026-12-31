@@ -13,7 +13,11 @@ try{
  const log=[];
  const a=await renderSound(ac,total*24,24,(i,t)=>{
    let site=t<end?Math.floor(t/secs):3,dt=t%secs,active=t<end+6;
-   scene.update({site,s:dt*20,length:100,yaw:Math.sin(.5*t),special:dt>=2.5&&t<end,season:t>=end+3?3:1,weather:t>=end+3?3:t>=end?2:0,
+   const ride=t>=end||dt<2.5?undefined:[
+     {id:'flight',power:(dt-2.5)/2.5}, {id:'ship',walking:true,lounge:dt>=3.7},
+     {id:'taxi',speed:6.2},null,null,{id:'whales',speed:7.6},{id:'drive',speed:22.8},{id:'crossing',speed:7.5}
+   ][site-20];
+   scene.update({site,ride,s:dt*20,length:100,yaw:Math.sin(.5*t),special:dt>=2.5&&t<end,season:t>=end+3?3:1,weather:t>=end+3?3:t>=end?2:0,
     trolley:site===19?{speed:dt<3?6:0,door:dt>3.4?1:0,near:.73,pan:Math.sin(t)}:null,
     hr:14,night:0,motion:dt<2.5||t>end,active,pace:1,volume:1,eventTime:dt-2.5},t);
    if((i+1)%120===0||[(end+2)*24,(end+5)*24].includes(i))log.push(scene.stats)
@@ -34,6 +38,7 @@ try{
  return [{log,bars,peak,diff:diff/a.length},btoa(str)]
  },count);
  console.log(JSON.stringify(data));fs.writeFileSync('levels.json',JSON.stringify(data));fs.writeFileSync('listening-test.pcm',Buffer.from(bytes,'base64'));
+ if(count>=28 && (data.log[21].kind!=='carpet'||data.log[21].steps-data.log[20].steps<6))throw Error('Missing deck or lounge footsteps');
  if(data.peak>=.99||data.diff<.0005||data.log[2].strokes===0||data.bars.slice(0,5*count+5).some(v=>v==null||v< -58)||data.bars.at(-1)>-80)throw Error('Unexpected audio level or no paddle');
 }finally{await b.close()}
 })().catch(e=>{console.error(e.message);process.exitCode=1})

@@ -1,6 +1,15 @@
 from extract import *
 import base64
+from bake_pacific import sites as pacific
 def fetch(name):
+ if name in pacific:
+  with np.load('data/'+name+'_lidar.npz') as tile:
+   def field(k):
+    z=np.full((850,850),np.nan,dtype=np.float32)
+    crop=tile[k]; m=len(crop)//2
+    z[425-m:426+m,425-m:426+m]=crop
+    return dict(z=z,e=tile['e'],n=tile['n'])
+   return field('z'),field('top') if 'top' in tile else None,False
  if name in ('panorama','porteau','brandywine','chief','wedge','wreck'):
   # Preserve the six 4-tile mosaics from the original release. The
   # published grids were cropped and quantized before being packed.
@@ -60,11 +69,12 @@ def bake(output='dist/places.js'):
   else:
    # Include Moncton Street, First Avenue and No. 1 Road in the
    # Steveston crop. Its central 401 samples and cell spacing are unchanged.
-   half=380 if name=='downtown' else 312 if name=='steveston' else 200
+   half=pacific[name][3] if name in pacific else 380 if name=='downtown' else 312 if name=='steveston' else 200
    z=r['z'][425-half:426+half,425-half:426+half].copy()
    sx=sy=1;ux=uy=half
-   fil=next(Path("data").glob(name+"_dem*"+("170713" if name in ('cypress','golden') else "20231124" if name=="whiterock" else "20240217" if name=="steveston" else "20250826")+".npz")).stem.split('_dem_')[1]+'.tif'
+   fil=pacific[name][2]+'.tif' if name in pacific else next(Path("data").glob(name+"_dem*"+("170713" if name in ('cypress','golden') else "20231124" if name=="whiterock" else "20240217" if name=="steveston" else "20250826")+".npz")).stem.split('_dem_')[1]+'.tif'
    info={'src':'LidarBC '+('2016' if name in ('cypress','golden') else '2025'),'res':'1 m','date':'2016' if name in ('cypress','golden') else '2025-08-26','file':fil,'E':float(r['e']),'N':float(r['n'])}
+  if name in pacific:info.update(src='LidarBC '+pacific[name][4][:4],date=pacific[name][4])
   if name=="whiterock": info.update(src="LidarBC 2023",date="2023-11-24")
   if name=="steveston": info.update(src="LidarBC 2024",date="2024-02-17")
   offset=int(r['offset']) if coarse and 'offset' in r else round(float(np.nanmedian(z)))

@@ -9,7 +9,7 @@ function siteSetup(U,d,waterY,knots,y){
  U.siteId=uniform(d.id);
  U.siteMid=uniform(v(cx,y,cz));
  U.siteSize=uniform(new T.Vector2(sizeX,sizeZ));
- U.siteBeam=uniform(new T.Vector2(...slopes[d.id]));
+ U.siteBeam=uniform(new T.Vector2(...(slopes[d.id]||[-.63,-.455])));
  U.siteDirect=uniform(null);U.siteContact=uniform(null);U.siteLevel=uniform(waterY);
  if(d.id==='cypress')U.deepNight=uniform(0);
  if(d.id==='golden')U.campLight=uniform(new T.Vector4());

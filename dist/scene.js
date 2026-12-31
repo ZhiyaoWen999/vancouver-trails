@@ -319,7 +319,7 @@ function bough(c,width){
 function sky(uniforms,real){
  return new T.Mesh(new T.SphereGeometry(31000,48,24),new T.ShaderMaterial({uniforms,depthWrite:false,side:T.BackSide,
  vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}`,
- defines: {...(['panorama','chief','brandywine','wedge','porteau','cypress','joffre','lake','cove','golden','downtown','steveston','whiterock','lynn'].includes(uniforms.siteId?.value)?{PACIFIC:1}:{}),...(uniforms.siteId?.value==='downtown'?{DOWNTOWN:1}:{}),...(['panorama','chief','wedge','joffre','lake','porteau'].includes(uniforms.siteId?.value)?{PEAK_SKY:1}:{}),...(['lynn','cove','whiterock','steveston'].includes(uniforms.siteId?.value)?{COASTAL_SKY:1}:{}),...(uniforms.siteId?.value==='cypress'?{LOOKOUT:1}:{}),...(uniforms.siteId?.value==='bay'?{ENGLISH_BAY:1}:{}),...(uniforms.siteId?.value==='whiterock'?{PIER:1}:{}),...(real?{DETAIL:1}:{}),...(uniforms.coastSun?{NARROWS:1}:uniforms.siteId?{HIGHLANDS:1}:{})},fragmentShader:GLSL+`
+ defines: {...(['panorama','chief','brandywine','wedge','porteau','cypress','joffre','lake','cove','golden','downtown','steveston','whiterock','lynn',...pacificStops].includes(uniforms.siteId?.value)?{PACIFIC:1}:{}),...(uniforms.siteId?.value==='downtown'?{DOWNTOWN:1}:{}),...(['panorama','chief','wedge','joffre','lake','porteau'].includes(uniforms.siteId?.value)?{PEAK_SKY:1}:{}),...(['lynn','cove','whiterock','steveston'].includes(uniforms.siteId?.value)?{COASTAL_SKY:1}:{}),...(uniforms.siteId?.value==='cypress'?{LOOKOUT:1}:{}),...(uniforms.siteId?.value==='bay'?{ENGLISH_BAY:1}:{}),...(uniforms.siteId?.value==='whiterock'?{PIER:1}:{}),...(real?{DETAIL:1}:{}),...(uniforms.coastSun?{NARROWS:1}:uniforms.siteId?{HIGHLANDS:1}:{})},fragmentShader:GLSL+`
  uniform sampler2D horizon,cloudDeck;uniform float sunAlt;
  #ifdef LOOKOUT
    uniform float deepNight;
@@ -1198,8 +1198,9 @@ export function makeViewer(canvas){
    const mirrorScale=Math.min(.88,Math.sqrt(2400000/(ww*hh)));
    target.setSize(Math.max(1,Math.round(ww*mirrorScale)),Math.max(1,Math.round(hh*mirrorScale)));
  };
- let terrainScene,landcover;
+ let terrainScene,landcover,pacificColors,pacificReliefMaps,passage;
  const create=async(urls={})=>{
+   pacificColors=urls.pacific||{};pacificReliefMaps=urls.relief||{};passage=urls.chart;
    landcover=urls.landcover||{};
    const outside=await Promise.all([loadImage(urls.bg||'./bg.webp'),loadImage(urls.tiles||'./tiles.webp'),
      loadImage(urls.atmosphere||'./pacific-sky.webp'),loadImage(urls.outcrop||'./coast-range.webp')]);
@@ -1272,7 +1273,18 @@ export function makeViewer(canvas){
      U.highlands=uniform(await loadImage(landcover[tile]||'./terrain-'+tile+'.webp'));
      U.highlands.value.anisotropy=4;
    }
+   if(isPacific(id)){
+     const area=pacificRegion(id);
+     const [colour,normal]=await Promise.all([
+       loadImage(pacificColors[area]||'./pacific-'+area+'.webp'),
+       loadImage(pacificReliefMaps[area]||'./relief-'+area+'.webp')]);
+     U.cover=uniform(colour);U.rangeAtlas=uniform(normal);
+     colour.anisotropy=8;normal.anisotropy=4;
+     if(bcHarbour(id)||id==='victoria')U.chart=uniform(await loadImage(passage||'./strait-flight.webp'));
+     if(id==='highway')U.chart=uniform(await loadImage(pacificColors.roadtrip||'./roadtrip.webp'));
+   }
    const entry=await visit(places[i],U,gl);
+   await entry.initSurvey?.();
    current?.dispose();current=entry;
  }
  function renderNext(st){
@@ -1284,14 +1296,15 @@ export function makeViewer(canvas){
    // distant waterline than inside arm's reach. Reset the near plane as
    // the player descends and for all low-level and in-vehicle cameras.
    const lookout=g.d.id==='chief'||g.d.id==='panorama';
-   cam.near=lookout?mix(.08,.42,ease(68,460,p.y-g.waterY)):.08;
+   cam.near=g.near?.(st,p)??(lookout?mix(.08,.42,ease(68,460,p.y-g.waterY)):.08);
    cam.fov=(ratio<.8?69:60)/st.zoom/k;cam.aspect=ratio;cam.far=34000;cam.updateProjectionMatrix();cam.position.copy(p);
-   cam.rotation.set(pitch,-a,0,'YXZ');cam.updateMatrixWorld();
+   const roll=g.roll?.(st)||0;
+   cam.rotation.set(pitch,-a,roll,'YXZ');cam.updateMatrixWorld();
    gl.setScissorTest(false);
    g.wild?.project(cam,st);
    if(g.streetPass)g.streetPass(gl,cam,st);
    if(g.lakeWater.visible){
-     refl.copy(cam);refl.position.y=g.waterY*2-cam.position.y;refl.rotation.set(-pitch,-a,0,'YXZ');refl.updateMatrixWorld();
+     refl.copy(cam);refl.position.y=g.waterY*2-cam.position.y;refl.rotation.set(-pitch,-a,-roll,'YXZ');refl.updateMatrixWorld();
      clipWater(g.waterY);
      g.lakeWater.visible=false;gl.setRenderTarget(target);gl.render(g.scene,refl);gl.setRenderTarget(null);g.lakeWater.visible=true
    }

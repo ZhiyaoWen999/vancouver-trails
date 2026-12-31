@@ -74,8 +74,9 @@ const here=()=>places[site];
 const thumbs=window.VIEW_THUMBS||[];
 Object.assign(st,{night:0,weather:0,season:1,hr:14,clockSpeed:0,free:null,special:false,eventTime:0,bike:false});
 const selector=$('#travel'),experience=$('#experience'),roam=$('#free'),bikeBtn=$('#bike');
-const bikeChain={0:6,6:7,7:0};
-const isBikeSite=()=>['stanley','bay','market'].includes(here().id);
+// A connected seawall tour. Each transfer keeps the time and weather.
+const bikeChain={stanley:'bay',bay:'kits',kits:'market',market:'science',science:'stanley'};
+const isBikeSite=()=>['stanley','bay','market','science','kits'].includes(here().id);
 const ppt=$('#precip'),ctx=ppt.getContext('2d');
 // Interface language is independent of all simulation and camera state.
 // Each new page starts in English. The language toggle applies to this session.
@@ -156,7 +157,7 @@ soundControl.addEventListener('focusout',e=>{if(!soundControl.contains(e.related
 volumeField.oninput=()=>{volume=Number(volumeField.value)/100;enableSound(true,true);revealVolume(2600)};
 document.addEventListener('pointerdown',e=>{
  if(!soundControl.contains(e.target))hideVolume();
- if(started&&!loading&&!testing&&!panel.open&&e.target.closest('#game,#play,#experience,#steer button,#free,#wildlife,#observe button,#rustle'))enableSound(true)
+ if(started&&!loading&&!testing&&!panel.open&&e.target.closest('#game,#play,#experience,#tripDash,#steer button,#free,#wildlife,#observe button,#rustle'))enableSound(true)
 },true);
 document.addEventListener('keydown',e=>{
  if(!started||loading||testing||e.ctrlKey||e.altKey||e.metaKey||e.repeat)return;
@@ -184,6 +185,14 @@ const englishPlaces={
  chief:['First Peak granite summit','Look over Howe Sound','Squamish'],
  wedge:['Glacier alpine camp','Alpine camp','Garibaldi North'],
  whiterock:['Semiahmoo Bay','Lift crab trap','White Rock'],
+ coal:['Flight Centre · Burrard Inlet','Fly seaplane','Vancouver'],
+ canada:['The Canadian Trail · Five Sails','Board ship','Vancouver'],
+ science:['False Creek · Olympic Village','Water taxi','Vancouver'],
+ kits:['Saltwater pool · Sunset beach','Volleyball','Vancouver'],
+ queen:['Quarry Garden · Bloedel','Conservatory','Vancouver'],
+ victoria:['Inner Harbour · Salish Sea','Whale watch','Victoria'],
+ highway:['Lions Bay · Highway 99','Drive north','Howe Sound'],
+ whistler:['Mountain Square · Village Run','Gondola','Whistler'],
  downtown:['Granville Street · Theatre Row','City guide','Vancouver'],
  golden:['North Beach · Alouette Lake','Lakeside camp','Maple Ridge'],
  steveston:['Village & fish market','Harbour view','Richmond'],
@@ -257,7 +266,7 @@ function timeStep(dt){
 }
 function weather(){
  if(ppt.width!==innerWidth||ppt.height!==innerHeight){ppt.width=innerWidth;ppt.height=innerHeight}
- if(st.weather<2||st.mode==='map'||villageUI.indoor()){
+ if(st.weather<2||st.mode==='map'||villageUI.indoor()||st.ride?.lounge){
    if(ppt.style.display!=='none'){ctx.clearRect(0,0,ppt.width,ppt.height);ppt.style.display='none'}return
  }
  ppt.style.display='block';const w=ppt.width,h=ppt.height;ctx.clearRect(0,0,w,h);
@@ -307,7 +316,8 @@ function releaseControls(){
 function land(){
  releaseControls();st.canoe=null;
  if(boarding)Object.assign(st,boarding);
- boarding=null
+ boarding=null;
+ if(!loading&&here().id==='golden')sharePlace('golden')
 }
 function board(){
  if(loading||testing||!started||launchBtn.hidden)return;
@@ -317,11 +327,16 @@ function board(){
    tell(tr('已回到北滩 · 划行 '+meters+' 米','Back at North Beach · '+meters+' m paddled'));
    return
  }
+ launchCanoe()
+}
+// An address can open after the terrain is ready, before animation starts.
+function launchCanoe(){
+ if(here().id!=='golden'||loading||testing)return;
  setWalking(false);rateList(false);releaseControls();
  boarding=st.special?{yaw:st.yaw,pitch:st.pitch,zoom:st.zoom,clockSpeed:st.clockSpeed}:null;
  Object.assign(st,pose(),{s:length,free:null,canoe:nav().launch(st.t)});
  if(st.special)st.clockSpeed=1;
- updateMapUI();progress();
+ sharePlace('golden-canoe');updateMapUI();progress();
  tell(matchMedia('(pointer:coarse),(max-width:740px)').matches?
    tr('按住划桨前进 · 拖动环视','Hold Paddle to move · Drag to look'):
    tr('W 划桨 · A D 转向 · S 倒划 · 空格自动划','W paddle · A D steer · S reverse · Space for auto'))
@@ -434,7 +449,13 @@ const observer=wildlifeGuide({$,tr,st,keys,canvas,panel,icon,show,tell,clamp,
   sound:()=>soundOn&&audioCtx?.state==='running'?[audioCtx,volume]:null,
   hiker:()=>thirdView.click()
 });
+const trips=tripDesk();
 function leaveExtra(){
+ if(st.trailStop){
+   st.trailStop=null;
+   if(!loading)sharePlace(here().id)
+ }
+ if(st.ride)trips.stop();
  observer.close(true);
  if(st.cityStop){
    st.cityStop=null;
@@ -460,7 +481,8 @@ function fieldTools(){
  thirdView.setAttribute('aria-pressed',String(third));
  thirdView.querySelector('span').textContent=third?tr('第一人称','First person'):tr('第三人称','Third person');
  thirdView.title=thirdView.querySelector('span').textContent+' · X';
- thirdView.setAttribute('aria-label',thirdView.title)
+ thirdView.setAttribute('aria-label',thirdView.title);
+ trips.sync()
 }
 thirdView.onclick=async()=>{
  if(loading||testing||!started||thirdView.disabled)return;
@@ -483,9 +505,12 @@ function syncActions(){
  bikeBtn.querySelector('span').textContent=st.bike?tr('下车步行','Walk'):tr('骑 Mobi','Ride Mobi');
  bikeBtn.title=bikeBtn.querySelector('span').textContent+' · B';
  bikeBtn.setAttribute('aria-label',bikeBtn.title);
+ delete experience.dataset.trip;
+ experience.removeAttribute('title');
  experience.querySelector('i').innerHTML=icon(d.id==='downtown'?(st.special?'turn':'compass'):'peak');
  experience.querySelector('span').textContent=st.special?(campNext()||back):placeAction(d);
  experience.setAttribute('aria-label',experience.querySelector('span').textContent);
+ if(d.id!=='steveston')experience.title=experience.querySelector('span').textContent+' · E';
  roam.setAttribute('aria-pressed',String(!!st.free));
  roam.title=(st.free?back:tr('自由移动','Free walk'))+' · F';
  roam.setAttribute('aria-label',roam.title);
@@ -505,6 +530,8 @@ function syncActions(){
 }
 // Overview is a separate travel selector. Terrain mode stays local to one route.
 const atlasSources = [
+ {img:new Image(),url:localAssets.coast,west:-125,east:-121,south:48.24,north:51},
+ {img:new Image(),url:localAssets.island,west:-124,east:-122,south:48.24,north:49.16},
  {img:new Image(),url:localAssets.region,west:-124,east:-122,south:49,north:51},
  {img:new Image(),url:localAssets.metro,west:-123.52,east:-122.68,south:49.135,north:49.55}
 ];
@@ -516,24 +543,25 @@ let dismissAtlas=null;
 function picker(saved){
  if(loading||testing)return;
  const oldLabel=$('#dialogLabel').textContent;
- const id=i=>String(i+1).padStart(2,'0'),dist=i=>i===site?tr('当前位置','You are here'):kmApart(here(),places[i]).toFixed(1)+' km';
+ const trace=viewer.area?.journey?.locate(st),position=trace||here();
+ const id=i=>String(i+1).padStart(2,'0'),dist=i=>!trace&&i===site?tr('当前位置','You are here'):kmApart(position,places[i]).toFixed(1)+' km';
  const name=i=>placeLabel(places[i]);
- const hints=tr('点击标记前往 · 距离为直线距离','Choose a pin to travel · Straight-line distances');
+ const hints=trace?(trace.length?Math.round(trace.fraction*100)+'% · '+(trace.length*.001).toFixed(1)+' km · ':'')+tr('箭头标出实际位置，◎ 居中','Arrow marks your position · ◎ to centre'):tr('点击标记前往 · 距离为直线距离','Choose a pin to travel · Straight-line distances');
  const btn=(key,label,title)=>'<button type="button" class="atlasKey" id="'+key+'" title="'+title+'" aria-label="'+title+'">'+label+'</button>';
  $('#dialogLabel').textContent=tr('探索地图','Explore the map');
  panel.classList.add('dest');
  const langBtn=document.createElement('button');langBtn.id='atlasLanguage';langBtn.textContent=tr('EN','中文');
  langBtn.setAttribute('aria-label',tr('切换到英文','Switch to Chinese'));
  $('#close').before(langBtn);
- const pinName=i=>places[i].id==='downtown'?tr('市中心','Downtown'):places[i].id==='steveston'?tr('渔人码头','Steveston'):name(i);
- const pin=i=>'<button type="button" data-pin="'+i+'" aria-label="'+tr('前往','Travel to ')+name(i)+'" aria-current="'+(i===site?'location':'false')+'"><b>'+id(i)+'</b><span>'+pinName(i)+'</span></button>';
- const row=(d,i)=>'<button type="button" class="choice" data-go="'+i+'" aria-current="'+(i===site?'location':'false')+'"><span class="spot"><img src="'+thumbs[i]+'" alt=""><b>'+id(i)+'</b></span><span class="desc"><strong>'+name(i)+'</strong><em>'+Math.round(d.len)+' m · '+placeAction(d)+'</em></span><span class="apart">'+dist(i)+'</span></button>';
+ const pinName=i=>({coal:tr('煤港','Coal Harbour'),queen:tr('女王公园','QE Park'),whistler:tr('惠斯勒','Whistler'),kits:tr('基斯兰奴','Kits'),victoria:tr('维多利亚','Victoria'),highway:tr('海天公路','Hwy 99')})[places[i].id]||(places[i].id==='downtown'?tr('市中心','Downtown'):places[i].id==='steveston'?tr('渔人码头','Steveston'):name(i));
+ const pin=i=>'<button type="button" data-pin="'+i+'" aria-label="'+tr('前往','Travel to ')+name(i)+'" aria-current="'+(i===site&&!trace?'location':'false')+'"><b>'+id(i)+'</b><span>'+pinName(i)+'</span></button>';
+ const row=(d,i)=>'<button type="button" class="choice" data-go="'+i+'" aria-current="'+(i===site&&!trace?'location':'false')+'"><span class="spot"><img src="'+thumbs[i]+'" alt=""><b>'+id(i)+'</b></span><span class="desc"><strong>'+name(i)+'</strong><em>'+Math.round(d.len)+' m · '+placeAction(d)+'</em></span><span class="apart">'+dist(i)+'</span></button>';
  show('<div class="atlasShell"><div id="mapCard" aria-label="'+tr('区域地形与地点','Regional relief and locations')+'"><canvas id="travelMap"></canvas><div id="pins">'+places.map((p,i)=>pin(i)).join('')+'</div><nav id="extent">'+[tr('全境','All'),tr('温哥华','Vancouver'),tr('湖区','Lakes')].map((name,i)=>'<button data-extent="'+i+'">'+name+'</button>').join('')+'</nav><div id="mapZoom">'+btn('plus','+',tr('放大','Zoom in'))+btn('minus','−',tr('缩小','Zoom out'))+btn('where','◎',tr('回到当前地点','Center on your location'))+'</div><div id="northRose" aria-hidden="true">N<svg viewBox="0 0 22 24"><path d="M11 0 21 23 11 18 1 23Z" fill="#153e3a"/><path d="M11 0V18L1 23Z" fill="#f1a754"/></svg></div><div id="mapFoot"><span id="mapScale"></span><span>Copernicus DEM · GLO-30</span></div></div><article id="directory"><div class="mapHeading"><b>'+tr('温哥华与周边','Vancouver & beyond')+'</b><small>'+hints+'</small></div><div class="choices">'+places.map(row).join('')+'</div></article></div>');
  const node=$('#mapCard'),cv=$('#travelMap'),g=cv.getContext('2d'),pins=all('[data-pin]'),rows=all('[data-go]'),controls=all('[data-extent]');
  const cosLat=Math.cos(49.78*Math.PI/180),C=111.2, kmLon=C*cosLat;
- const toX=lon=>(lon+124)*kmLon,toY=lat=>(51-lat)*C;
- const sizeX=kmLon*2,sizeY=C*2;
- let w=0,h=0,k=1,cx=0,cy=0,hi=-1,preset=0,fit=1,queued=0,disposed=false;
+ const toX=lon=>(lon+125)*kmLon,toY=lat=>(51-lat)*C;
+ const sizeX=kmLon*4,sizeY=C*2.76;
+ let w=0,h=0,k=1,cx=0,cy=0,hi=-1,preset=trace?(trace.length<8000?3:4):0,fit=1,queued=0,disposed=false;
  const proj=(lon,lat)=>[(toX(lon)-cx)*k+w/2,(toY(lat)-cy)*k+h/2];
  const clampCenter=()=>{
   k=clamp(k,fit,Math.max(fit*14,Math.max(w,h)/6));
@@ -542,10 +570,17 @@ function picker(saved){
  function goPreset(n){
    preset=n;
    const set=(lon,lat,zoom)=>{cx=toX(lon);cy=toY(lat);k=zoom};
-   if(n===0)set(-123.0,49.698,Math.max(fit,Math.min(h/159,w/86)));
+   if(n===0)set(-123.104,49.401,Math.max(fit,Math.min(h/263,w/99)));
    if(n===1)set(-123.04,49.221,Math.min(w/48,h/52));
    if(n===2)set(-122.78,50.154,Math.min(w/68,h/78));
-   if(n===3)set(here().lon,here().lat,Math.max(k,Math.min(w,h)/13));
+   if(n===3)set(position.lon,position.lat,Math.max(k,Math.min(w,h)/(trace&&trace.length<8000?6:13)));
+   if(n===4&&trace?.line.length){
+     const xs=trace.line.map(q=>toX(q.lon)),ys=trace.line.map(q=>toY(q.lat));
+     xs.push(toX(position.lon));ys.push(toY(position.lat));
+     const x=Math.min(...xs),y=Math.min(...ys),X=Math.max(...xs),Y=Math.max(...ys);
+     k=Math.min((w-96)/Math.max(6,X-x),(h-125)/Math.max(6,Y-y));
+     cx=(x+X)/2;cy=(y+Y)/2
+   }
    clampCenter();draw()
  }
  function redraw(){if(!queued&&!disposed)queued=requestAnimationFrame(()=>{queued=0;draw()})}
@@ -575,29 +610,43 @@ function picker(saved){
   if(disposed||!w)return;
   g.fillStyle='#b8d2c1';g.fillRect(0,0,w,h);
   for(const s of atlasSources){
-    if(!s.img.naturalWidth||s===atlasSources[1]&&k<10)continue;
+    if(!s.img.naturalWidth||s===atlasSources[3]&&k<10)continue;
     const [x,y]=proj(s.west,s.north),[X,Y]=proj(s.east,s.south);
     g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(s.img,x,y,X-x,Y-y)
   }
   const points=places.map(d=>proj(d.lon,d.lat)),compact=w<438||h<423;
-  const mark=hi<0?site:hi;
+  const mark=hi<0&&!trace?site:hi;
   const labels=[[-123.122,49.7,'斯阔米什','Squamish'],[-122.96,50.116,'惠斯勒','Whistler'],[-122.807,50.319,'彭伯顿','Pemberton'],[-123.115,49.245,'温哥华','Vancouver'],[-123.315,49.384,'豪湾','Howe Sound'],[-123.023,49.454,'北岸山脉','North Shore Mountains'],[-123.256,49.281,'英吉利湾','English Bay'],[-122.966,49.235,'本拿比','Burnaby'],[-123.45,49.43,'鲍恩岛','Bowen Island']];
   for(let j=0;j<labels.length;j++){
    if(k<11&&j>=3||k>=11&&j===6)continue;
    const [lon,lat,zh,en]=labels[j];label(lon,lat,tr(zh,en),'#2e554a',compact?11:13)
   }
   if(k<8&&!compact)label(-123.536,49.91,tr('海岸山脉','Coast Mountains'),'#4d6860',13);
-  if(hi!==site&&hi>=0){
-   g.save();g.setLineDash([5,6]);line(...points[site],...points[hi],'#9a421a',2,true);g.restore()
+  const vehicle=trace?proj(trace.lon,trace.lat):points[site];
+  if(trace?.line.length){
+    const path=trace.line.map(({lon,lat})=>proj(lon,lat));
+    const split=trace.segment??Math.ceil((path.length-1)*trace.fraction);
+    const stroke=(list,ink,v)=>{
+      if(!list.length)return;
+      g.beginPath();g.moveTo(...list[0]);for(let j=1;j<list.length;j++)g.lineTo(...list[j]);
+      g.strokeStyle=ink;g.lineWidth=v;g.stroke()
+    };
+    g.save();g.lineJoin='round';g.lineCap='round';
+    const done=path.slice(0,split).concat([vehicle]),ahead=[vehicle,...path.slice(split)];
+    for(const list of [done,ahead])stroke(list,'#f8f8eb',6.1);
+    stroke(done,'#146457',3.7);stroke(ahead,'#bf5a26',3.4);g.restore();
+  }
+  if(hi>=0&&(trace||hi!==site)){
+   g.save();g.setLineDash([5,6]);line(...vehicle,...points[hi],'#9a421a',2,true);g.restore()
   }
   // Keep the dense Vancouver cluster in fixed rows. Reserve its labels
   // and the actual toolbar bounds before placing the outlying destinations.
   // Hovering should highlight a pin without moving a target under the pointer.
-  const left=[4,5,0,6,7,16],right=[3,1,2,19,17];
+  const left=[4,5,0,20,6,23,7,16],right=[3,1,2,21,19,22,24,17];
   const stack=k<Math.max(w/32,12),center=proj(-123.105,49.33);
-  const numbered=h<394||w<330;
+  const numbered=h<445||w<330;
   const gap=numbered?31:compact?32:38;
-  const first=clamp(center[1]-gap*2.45,52,h-gap*6-24);
+  const first=clamp(center[1]-gap*3.45,52,Math.max(52,h-gap*8-24));
   const shift=Math.min(w*.29,Math.max(w*.11,10.7*k+6));
   const rect=node.getBoundingClientRect();
   const occupied=['#extent','#northRose','#mapZoom','#mapFoot'].map(selector=>{
@@ -605,6 +654,7 @@ function picker(saved){
    const inset=selector==='#mapFoot'?16:0;
    return [r.left-rect.left,r.top-rect.top+inset,r.width,r.height-inset]
   });
+  if(trace)occupied.push([vehicle[0]-12,vehicle[1]-12,24,24]);
   const anchors=[];
   const cluster=stack?[...left,...right]:[];
   const order=cluster.concat(places.map((_,i)=>i).filter(i=>!cluster.includes(i))
@@ -661,8 +711,14 @@ function picker(saved){
    anchors.push([x,y,i])
   }
   for(let [x,y,i] of anchors.reverse()){
-   if(i===site)dot(x,y,9,'rgba(255,186,47,.45)');
-   dot(x,y,i===mark?5:3.6,i===mark||i===site?'#e49016':'#124e44')
+   if(i===site&&!trace)dot(x,y,9,'rgba(255,186,47,.45)');
+   dot(x,y,i===mark?5:3.6,i===mark||i===site&&!trace?'#e49016':'#124e44')
+  }
+  if(trace){
+    g.save();g.translate(...vehicle);g.rotate(trace.a);
+    g.fillStyle='#ffce63';g.lineJoin='round';
+    g.beginPath();g.moveTo(0,-13);g.lineTo(8.5,9.5);g.lineTo(0,5.6);g.lineTo(-8.5,9.5);g.closePath();
+    g.lineWidth=5;g.strokeStyle='#fffaf1';g.stroke();g.lineWidth=2.4;g.strokeStyle='#123e3a';g.stroke();g.fill();g.restore()
   }
   controls.forEach((el,i)=>el.setAttribute('aria-pressed',String(preset===i)));
   const scale=$('#mapScale'),unit=[.05,.1,.2,.5,1,2,5,10,20,50,100].filter(m=>m*k<Math.min(94,w*.215)).pop()||.05;
@@ -677,7 +733,12 @@ function picker(saved){
  const hover=i=>{if(hi!==i){hi=i;redraw()}};
  for(const [j,e] of [...pins,...rows].entries()){
   const i=j%places.length;
-  e.onclick=()=>travel(i);e.onpointerenter=ev=>{if(ev.pointerType!=='touch')hover(i)};e.onpointerleave=()=>hover(-1);
+  e.onclick=()=>{
+    const id=places[i].id,r=st.ride;
+    if(r?.id==='flight'&&r.air||r?.tour&&r.next===id&&roadStops.some(q=>q[1]===id))return trips.onward(id);
+    return travel(i)
+  };
+  e.onpointerenter=ev=>{if(ev.pointerType!=='touch')hover(i)};e.onpointerleave=()=>hover(-1);
   e.onfocus=()=>hover(i);e.onblur=()=>hover(-1)
  }
  $('#plus').onclick=()=>zoom(1.6);$('#minus').onclick=()=>zoom(.625);$('#where').onclick=()=>goPreset(3);
@@ -770,6 +831,20 @@ function cityGuide(){
 
 async function followAddress(){
  const name=location.hash.slice(1),shop=name==='nikaido';
+ const link=tripAddress(name);
+ if(link){
+   if(loading||testing)return;
+   if(here().id!==link.key)await travel(places.findIndex(p=>p.id===link.key));
+   if(here().id===link.key){
+     if(link.ride)trips.start(link.ride,link.action);
+     else trips.walkTo(link);
+     viewer.render(st)
+   }
+   return
+ }
+ if((st.ride||st.canoe||st.trailStop)&&here().id===name){
+   leaveExtra();updateMapUI();progress();return
+ }
  const wild=/^(golden|porteau|wedge)-wildlife$/.exec(name);
  if(wild){
    if(loading||testing)return;
@@ -796,13 +871,20 @@ async function followAddress(){
  }
 }
 window.addEventListener('hashchange',()=>{if(started)followAddress()});
+let tripClimate;
 async function travel(i,shop=false){
  if(loading||testing)return;
  loading=true;setWalking(false);keys.clear();panel.close();rateList(false);
  const p=places[i];$('#loading span').textContent='Traveling to '+englishName(p)+'…';$('#loading').hidden=false;
  try{
-  await raf();await raf();await viewer.switchTo(i);
-  leaveExtra();site=i;length=p.len;st.bike=false;
+  await raf();await raf();if(st.ride)leaveExtra();
+  await viewer.switchTo(i);
+  leaveExtra();
+  if(tripPlans[p.id]?.rides){
+    tripClimate??={hr:st.hr,season:st.season,weather:st.weather,clockSpeed:st.clockSpeed};
+    Object.assign(st,{hr:({science:19.57,kits:17.6,queen:15.1,whistler:15.1})[p.id]||14,season:p.season,weather:0,clockSpeed:0})
+  }else if(tripClimate){Object.assign(st,tripClimate);tripClimate=null}
+  site=i;length=p.len;st.bike=false;
   Object.assign(st,pose(),terrainPose(),{t:0,eventTime:0,mode:'b'});
   path.step='any';path.max=String(length);$('.readout small').textContent=' / '+Math.round(length)+' m';
   setMode('b');
@@ -843,9 +925,14 @@ roam.onclick=()=>{
 };
 experience.onclick=()=>{
  setWalking(false);
+ if(!st.special&&trips.plan()?.rides){trips.start(trips.primary());return}
  if(here().id==='downtown'&&!st.special){cityGuide();return}
  if(st.special&&campNext()){campStep();updateMapUI();progress();return}
- if(st.special){leaveExtra();updateMapUI();progress();return}
+ if(st.special){
+   const previous=st.ride?.returnTo;
+   leaveExtra();if(previous)Object.assign(st,previous);
+   updateMapUI();progress();return
+ }
  leaveExtra();st.prior={s:st.s,t:st.t,side:st.side,yaw:st.yaw,pitch:st.pitch,zoom:st.zoom,hr:st.hr,clockSpeed:st.clockSpeed,weather:st.weather};
  st.yaw=0;st.pitch=.041;st.zoom=1;st.side=0;st.special=true;st.eventTime=0;st.clockSpeed=0;
  if(site===0){st.s=26;st.yaw=.266;st.zoom=1.28;st.t=1}
@@ -970,18 +1057,25 @@ function updateMapUI(){
 }
 $('#tops').onclick=()=>{st.tops=!st.tops;updateMapUI()};
 function progress(){
- heightUI();
+ heightUI();trips.prompt();
  path.value=st.s;path.style.setProperty('--done',st.s/length*100+'%');$('#meters').textContent=Math.round(st.s)
 }
 function updateTravel(s){
+ if(s>length&&here().id==='coal'&&trips.swap('canada',s-length,true))return;
+ if(s<0&&here().id==='canada'&&trips.swap('coal',places.find(d=>d.id==='coal').len+s,true))return;
  st.s=clamp(s,0,length);
- if(st.s>=length&&walking){
-  if(st.bike&&bikeChain[site]!==undefined){
-   const next=bikeChain[site],keepW=st.weather,keepHr=st.hr;
+ if(s>length&&st.bike&&bikeChain[here().id]&&!loading){
+   const next=places.findIndex(d=>d.id===bikeChain[here().id]),keepW=st.weather,keepHr=st.hr,wasPlaying=walking;
    setWalking(false);
-   travel(next).then(()=>{st.bike=true;st.weather=keepW;st.hr=keepHr;timeStep(0);weather();updateMapUI();tell(tr('已沿水岸骑至下一站','Rode along the waterfront to the next stop'))});
-   return;
-  }
+   travel(next).then(()=>{
+     if(site!==next)return;
+     st.bike=true;st.weather=keepW;st.hr=keepHr;timeStep(0);weather();updateMapUI();
+     setWalking(wasPlaying);
+     tell(placeLabel(here())+' · '+tr('沿水岸继续骑行','Continue along the seawall'))
+   });
+   return
+ }
+ if(st.s>=length&&walking){
   setWalking(false);tell(tr('已到本段终点 · 再次播放可从头出发','End of trail · Play to restart'))
  }
  progress()
@@ -1012,7 +1106,7 @@ function photograph(){
  const factor=Math.max(1,Math.min(2560/Math.max(w,h),Math.sqrt(limit/(w*h)),
    viewer.gl.capabilities.maxTextureSize/Math.max(w,h)));
  const angle=['window','mat','portrait'][st.dogAngle]||'window';
- const view=st.watch?.kind||(st.mode==='map'?'terrain':st.canoe?'canoe':'walk');
+ const view=st.ride?.id||st.watch?.kind||(st.mode==='map'?'terrain':st.canoe?'canoe':'walk');
  const file=portrait?'Billy-Nikaido-'+angle+'.png':
    'Vancouver-'+here().id+'-'+view+'-'+(st.watch?(st.watch.lens?'portrait':'wide')+'-'+clockLabel().replace(':',''):
     Math.round(st.canoe?.distance??st.s)+'m')+'.jpg';
@@ -1029,11 +1123,15 @@ function photograph(){
      c.drawImage(canvas,0,0);c.drawImage(ppt,0,0,snap.width,snap.height)
    }
    const pixels=snap.width+' × '+snap.height;
+   const trip=st.ride;
+   const sight=trip?.id==='whales'&&trip.near&&trip.view===1?trip.nearest:
+     trip?.id==='dome'&&trip.focus>=0?trip.focus:null;
    snap.toBlob(blob=>{
      if(!blob){failed();return}
      const a=document.createElement('a');
      a.download=file;
      a.href=URL.createObjectURL(blob);a.click();
+     if(sight!==null&&!trip.photos.includes(sight)){trip.photos.push(sight);trips.refresh()}
      setTimeout(()=>URL.revokeObjectURL(a.href),45000);
      tell(portrait?'Billy · '+pixels+' PNG':tr('已拍摄当前视角','Photo captured')+' · '+pixels)
    },portrait?'image/png':'image/jpeg',.979);
@@ -1068,7 +1166,8 @@ canvas.onpointermove=e=>{
    st.orbit+=dx*.005;st.tilt=clamp(st.tilt+dy*.004,.24,1.55);return
  }
  if(before>1){st.zoom=clamp(st.zoom*pinch()/before,.83,st.dogView?5:2.6);return}
- st.yaw-=dx*.0036/st.zoom;st.pitch=clamp(st.pitch+dy*.0036/st.zoom,-1.13,1.03)
+ const viewGain=st.ride?.id==='whales'&&st.ride.view===1&&st.ride.near?.000096:.0036;
+ st.yaw-=dx*viewGain/st.zoom;st.pitch=clamp(st.pitch+dy*viewGain/st.zoom,-1.13,1.03)
 };
 canvas.onlostpointercapture=canvas.onpointercancel=e=>pointers.delete(e.pointerId);
 canvas.onpointerup=e=>{
@@ -1086,8 +1185,10 @@ document.addEventListener('keydown',e=>{
  if(e.ctrlKey||e.altKey||e.metaKey)return;
  if(testing){if(e.key==='Escape')stopTest=true;return}
  if(panel.open&&e.code==='KeyM'&&panel.classList.contains('dest')&&!e.repeat){panel.close();return}
+ if(panel.open&&e.code==='KeyN'&&body.querySelector('.tripPlan')&&!e.repeat){panel.close();return}
  if(panel.open||!started||loading)return;
  if(e.target===volumeField||(e.target===path&&e.key.startsWith('Arrow')))return;
+ if(trips.key(e)){e.preventDefault();return}
  if(observer.key(e)){e.preventDefault();return}
  if(here().id==='downtown'&&st.mode==='b'&&e.code==='KeyG'){
    e.preventDefault();if(!e.repeat){setWalking(false);cityGuide()}return
@@ -1128,14 +1229,15 @@ window.addEventListener('blur',releaseControls);
 document.addEventListener('visibilitychange',()=>{last=performance.now();moment=last;frames=0;if(document.hidden)releaseControls();if(document.hidden&&testing)stopTest=true});
 function advanceSimulation(dt){
  let motion=0;
- if(st.watch)motion=observer.move(dt);
+ if(st.ride)trips.steer(dt);
+ else if(st.watch)motion=observer.move(dt);
  else if(st.canoe)steerCanoe(dt);
  else{
   let f=Number(keys.has('KeyW')||keys.has('ArrowUp')||walking)-Number(keys.has('KeyS')||keys.has('ArrowDown'));
   let side=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
   const prev=st.free,oldS=st.s,oldSide=st.side;
   const mul=st.bike&&isBikeSite()?3.3:1;
-  if(st.free){if(f||side){let k=1.4*mul*dt*rate/Math.max(1,Math.hypot(f,side));viewer.movePlayer(st,k*f,k*side);heightUI()}}else if(!st.special){if(f)updateTravel(st.s+1.4*mul*dt*rate*f);st.side=clamp(st.side+side*dt*1.6,-.65,.65)}
+  if(st.free){if(f||side){let k=1.4*mul*dt*rate/Math.max(1,Math.hypot(f,side));viewer.movePlayer(st,k*f,k*side);heightUI();trips.prompt()}}else if(!st.special){if(f)updateTravel(st.s+1.4*mul*dt*rate*f);st.side=clamp(st.side+side*dt*1.6,-.65,.65)}
   st[st.mode==='map'?'orbit':'yaw']+=dt*1.18*(Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')));
   motion=st.free?Number(prev!==st.free):Number(oldS!==st.s||oldSide!==st.side);
   movetime+=dt;st.pace=(motion?Math.sin(movetime*(st.bike?6.8:9.3))*(st.bike?.019:.011):0);

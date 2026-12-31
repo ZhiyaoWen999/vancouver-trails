@@ -369,7 +369,7 @@ async function cityFootTraffic(spec){
     [8,-154.312,-124.656,1.153],[13,-153.394,-124.461,-1.109],
     [9,-169.21,-146.118,.526],[11,-138.46,-143.665,-.503],[10,-134.52,-149.14,-2.039]
  ];
- for(const row of waits)still(...row);
+ if(!spec.people)for(const row of waits)still(...row);
  // Near one end of a walking loop, turn around on a semicircle so there
  // is no teleport, backward slide or abrupt heading change.
  function circuit(i,x,a,z,w,offset,rotate=false){
@@ -388,6 +388,8 @@ async function cityFootTraffic(spec){
      return rotate?[l,x-u,angle+PI*.5]:[x+u,l,angle]
    })
  }
+ if(spec.people)spec.people(add,still,speed);
+ else{
  let n=0;
  for(const [a,z] of [[-321,-203],[-161,-13],[12,152],[180,310]]){
    for(const side of [-1,1]){
@@ -400,14 +402,15 @@ async function cityFootTraffic(spec){
    circuit((j+3)%8,-143,-181,-123,12,22*j);
    circuit((j+4)%8,-26.82,-144,-124,10,11*j,true)
  }
+ }
  const clip=new T.Frustum(),matrix=new T.Matrix4(),bound=new T.Sphere(v(),1.72);
  spec.crowd=(cam,t)=>{
    clip.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
    for(const o of models)o.frame(t);
    for(const {group,mesh,far,pivot,cover,loc,i} of actors){
-     const [x,z,a]=loc(t),distance=(x-cam.position.x)**2+(z-cam.position.z)**2;
+     const [x,z,a,level]=loc(t),distance=(x-cam.position.x)**2+(z-cam.position.z)**2;
      if(distance>141**2||distance<.49**2){group.visible=false;continue}
-     const y=ground(x,z);
+     const y=level??ground(x,z);
      bound.center.set(x,y+.918,z);
      group.visible=clip.intersectsSphere(bound);
      if(!group.visible)continue;
@@ -421,7 +424,7 @@ async function cityFootTraffic(spec){
      }
      cover.visible=distance<54*54;
      if(cover.visible){
-       const tilt=(ground(x,z+.35)-ground(x,z-.35))/.7;
+       const tilt=level==null?(ground(x,z+.35)-ground(x,z-.35))/.7:0;
        cover.position.y=.019;
        cover.rotation.x=-PI*.5-tilt*cos(a);
        cover.rotation.y=tilt*sin(a)

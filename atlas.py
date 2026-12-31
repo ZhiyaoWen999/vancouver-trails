@@ -1,4 +1,4 @@
-"""Build north-up, shaded relief from four Copernicus GLO-30 elevation arrays.
+"""Build north-up, shaded relief from twelve Copernicus GLO-30 elevation arrays.
 All coordinates refer to cell centres. The 50th parallel changes longitude spacing.
 This performs DEM math only. render-atlas.cjs encodes the resulting color planes.
 """
@@ -8,8 +8,8 @@ import numpy as np
 from PIL import Image
 cache={}
 root=Path(os.getenv('LIDAR_ROOT',Path.home()/'Downloads'))
-for lat in [49,50]:
- for west in [124,123]:
+for lat in [48,49,50]:
+ for west in [125,124,123,122]:
   name=f'Copernicus_DSM_COG_10_N{lat}_00_W{west}_00_DEM.tif'
   with Image.open(root/name) as tif:
    assert tif.tag_v2[33922][3:5]==(-west,lat+1) and tif.tag_v2[34735][11]==2
@@ -34,7 +34,7 @@ def atlas(name,w,h,x0,y0,x1,y1):
  pix=dy*111.2*1000
  raw=sample(x0+(np.arange(w)+.5)*dx,y1-(np.arange(h)+.5)*dy)
  H=raw.copy()
- if name=='region':
+ if name in ('region','coast'):
   H=(H+sample(x0+(np.arange(w)+.16)*dx,y1-(np.arange(h)+.72)*dy)+sample(x0+(np.arange(w)+.84)*dx,y1-(np.arange(h)+.28)*dy))/3
  # Sea mask from flat zeros. Inland lakes on flat, level cells.
  sea=(raw==0)
@@ -63,3 +63,6 @@ def atlas(name,w,h,x0,y0,x1,y1):
  print(name,w,h,pix,water.mean(),flush=True)
 atlas('region',1800,2780,-124,49,-122,51)
 atlas('metro',2060,1560,-123.52,49.135,-122.68,49.55)
+
+atlas('island',1520,970,-124,48.24,-122,49.16)
+atlas('coast',1544,1656,-125,48.24,-121,51)

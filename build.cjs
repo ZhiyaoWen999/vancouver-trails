@@ -20,12 +20,17 @@ const engine = [
  ...layers.map(name => read(name+'.js')),
  read('scene.js').replace("import survey from './survey.js';",()=>read('survey.js').replace('export default ','const survey=')),
  // StreetBatch and the downtown shader library extend the scene primitives.
- ...['downtown-map','downtown-materials','downtown-blocks','downtown-granville','downtown-theatres','downtown-square','downtown-street','downtown-life','downtown'].map(name=>read(name+'.js'))
+ ...['downtown-map','downtown-materials','downtown-blocks','downtown-granville','downtown-theatres','downtown-square','downtown-street','downtown-life','downtown',
+    'sea-highway','pacific-lifts','pacific-runs','pacific-surveys','pacific-streets','pacific-trees','pacific-materials','pacific-world','pacific-life',
+    'pacific-channel','pacific-crossing','pacific-otter','pacific-docks','pacific-rail','pacific-inlet','pacific-banks','pacific-deck','pacific-port','pacific-ogden','pacific-strait','pacific-garden','pacific-beach','pacific-city','roadtrip-grid','roadtrip-grounds','roadtrip-cab','roadtrip-scenery','roadtrip','pacific-alpine','pacific-whistler','pacific'].map(name=>read(name+'.js'))
 ].join('\n');
 const thumbs = fs.existsSync('thumbs.json') ? fs.readFileSync('thumbs.json','utf8') : '[]';
 const assets = {
- region:webp('region'),metro:webp('metro'),bg:webp('bg'),tiles:webp('tiles'),
+ coast:webp('coast'),region:webp('region'),island:webp('island'),metro:webp('metro'),bg:webp('bg'),tiles:webp('tiles'),
  atmosphere:webp('pacific-sky'),outcrop:webp('coast-range'),
+ chart:webp('strait-flight'),
+ relief:Object.fromEntries(['vancouver','highway','whistler','victoria'].map(k=>[k,webp('relief-'+k)])),
+ pacific:{roadtrip:webp('roadtrip'),...Object.fromEntries(['vancouver','highway','whistler','victoria'].map(k=>[k,webp('pacific-'+k)]))},
  landcover:Object.fromEntries(['panorama','chief','wedge','porteau','joffre','cove','golden'].map(k=>[k,webp('terrain-'+k)]))
 };
 
@@ -64,11 +69,12 @@ async function loadTrailEngine(){
 
 const logic=[
  loadTrailEngine.toString(),
- 'const {makeViewer,places,clamp,surveyAt}=await loadTrailEngine();',
+ 'const {makeViewer,places,clamp,surveyAt,roadStops}=await loadTrailEngine();',
  'const localAssets='+JSON.stringify(assets)+';',
  read('soundscape.js'),
  read('village-guide.js'),
  read('field-guide.js'),
+ read('trip-guide.js'),
  read('main.js')
    .replace("import {createSoundscape} from './soundscape.js';",'')
    .replace("import {wildlifeGuide} from './field-guide.js';",'')
@@ -77,6 +83,13 @@ const logic=[
    .replace('window.VIEW_THUMBS||[]',()=>thumbs)
    .replace('./vendor/LICENSE',media('vendor/LICENSE','text/plain'))
 ].join('\n');
+// Scripts are compressed into Blob modules and may be individually valid
+// while exporting conflicting symbols when joined. Catch that before packing.
+for(const [name,source] of [['engine',engine],['interface',logic]]){
+ const check=require('node:child_process').spawnSync(process.execPath,['--input-type=module','--check'],
+   {input:source,encoding:'utf8',maxBuffer:4*1024*1024});
+ if(check.status!==0)throw Error('Invalid '+name+' module. '+(check.stderr||check.error))
+}
 const body=[
  pack('trail-core',read('vendor/three.core.min.js')),
  pack('trail-three',read('vendor/three.module.min.js')),
@@ -85,7 +98,7 @@ const body=[
  '<!--\n'+read('vendor/LICENSE')+'\n-->'
 ].join('\n');
 const html=read('index.html')
- .replace('<link rel="stylesheet" href="./style.css">',()=>'<style>'+read('style.css')+'</style>')
+ .replace('<link rel="stylesheet" href="./style.css">',()=>'<style>'+read('style.css')+read('trip.css')+'</style>')
  .replace('<script type="module" src="./main.js"></script>',()=>body);
 const target=process.argv[2]||'Vancouver-Explorer.html';
 fs.writeFileSync(target,html);

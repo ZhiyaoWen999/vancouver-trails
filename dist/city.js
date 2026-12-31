@@ -1,7 +1,7 @@
 // Survey-derived roof envelopes for the West End and False Creek.
 // Local ground and walking coordinates stay in the original survey. Distant
 // districts have a separate scale at the Cypress and English Bay viewpoints.
-async function harbourCity({id,decor,U,animations}){
+async function harbourCity({id,decor,U,animations,origin,context}){
  const roofs=await unpack(cityRoofSurvey),far=id==='cypress',west=id==='bay';
  const random=habitatRandom(207199),r=(a=0,b=1)=>random(a,b),pick=a=>a[Math.floor(r()*a.length)];
  const blocks=new Batch(),walls=new Batch(),bands=new Batch(),points=new Batch();
@@ -136,7 +136,27 @@ async function harbourCity({id,decor,U,animations}){
    const [east,south,base,W,D,H,angle]=roofs.subarray(i,i+7);
    const seed=hash(east,south);
    const kind=H>103&&seed>.48?0:H<24?5:[0,1,1,2,2,3,4,6][Math.floor(hash(east+49,south)*8)];
-   if(far){
+   if(origin){
+     const x=east+490000-origin[0],z=south+origin[1]-5458000;
+     // Keep UTM metres for flight. The custom hotel and terminal have their own silhouettes.
+     if(east>1650&&east<1960&&south< -1410||east>1260&&east<1670&&south< -1560)continue;
+     if((H<25&&x*x+z*z>2200000)||(H<44&&x*x+z*z>12000000))continue;
+     if(context.clearRoad?.(x,z,W,D))continue;
+     const bed=context.base(x,z);
+     if(bed<.28)continue;
+     const start=min(base,bed),rise=H+max(0,base-start);
+     tower(x,z,start,W,D,rise,angle*.001,kind,seed);
+     if(context.port){
+       const r=.51*Math.hypot(W,D)+3.3;
+       for(let u=Math.floor((x-r)/64);u<=Math.floor((x+r)/64);u++){
+         for(let v=Math.floor((z-r)/64);v<=Math.floor((z+r)/64);v++){
+           const key=u+','+v;
+           if(!context.roofs.has(key))context.roofs.set(key,[]);
+           context.roofs.get(key).push([x,z,r,start+rise+5])
+         }
+       }
+     }
+   }else if(far){
      if(H<23||south>65||east< -475||east>2210)continue;
      const x=(east-870)*.81+(south+1030)*.21-335;
      const z=2925+south*.305-east*.027;
@@ -150,7 +170,7 @@ async function harbourCity({id,decor,U,animations}){
      tower(x,z,max(2.5,base*.79),W*.96,D*.96,H*.988,angle*.001,kind,seed);
    }
  }
- if(!far){
+ if(!origin&&!far){
    // The foreshore is low and wooded. The sea wall sits in front of the
    // nearest tower podiums. Leave a clear berth for the foot ferry.
    if(west){

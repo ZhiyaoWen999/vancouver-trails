@@ -1,23 +1,53 @@
 # Vancouver Trails
 
-**[Play in your browser](https://zhiyaowen999.github.io/vancouver-trails/)** · [GPT Site](https://vancouver-trails-bc.wenzhiyao11.chatgpt.site/) · [Watch the 1:51 tour](https://zhiyaowen999.github.io/vancouver-trails/Vancouver-Trails.mp4) · [Play offline](#play-offline) · [中文指南](NOTES.zh-CN.md)
+**[Play in your browser](https://zhiyaowen999.github.io/vancouver-trails/)** · [GPT Site](https://vancouver-trails-bc.wenzhiyao11.chatgpt.site/) · [Watch the original 20 stops (1:51)](https://zhiyaowen999.github.io/vancouver-trails/Vancouver-Trails.mp4) · [Play offline](#play-offline) · [中文指南](NOTES.zh-CN.md)
 
-Explore 20 places in and around Vancouver, British Columbia. Walk under the theatre signs on Granville Street, follow the Stanley Park Seawall or paddle across Alouette Lake. Three.js renders the landscape from LiDAR and Copernicus elevation data.
+Explore 28 places in coastal British Columbia. Fly a seaplane from Vancouver to Victoria, drive Highway 99 to Whistler or walk the waterfront from the floats at Coal Harbour to the white sails of Canada Place. Three.js renders the landscape from LiDAR and Copernicus elevation data.
+
+> **[Start at Coal Harbour](https://zhiyaowen999.github.io/vancouver-trails/#coal)** and press **E** to board the floatplane. Open **Trips** (**N**) to choose a longer journey or to connect to another activity.
 
 > **[Explore Downtown Vancouver](https://zhiyaowen999.github.io/vancouver-trails/#downtown)** on foot, [ride the trolley](https://zhiyaowen999.github.io/vancouver-trails/#downtown-ride) or [see Theatre Row in the rain](https://zhiyaowen999.github.io/vancouver-trails/#downtown-neon).
 
 > **[Step inside Nikaido](https://vancouver-trails-bc.wenzhiyao11.chatgpt.site/#nikaido)** to try a fountain pen and meet Billy, the shop’s brown dachshund.<br>
 > Already in Steveston? In **Walk** mode, press <kbd>E</kbd> anywhere or open **Shops** and choose **Enter Nikaido**.
 
-[![All 20 locations, from Lions Gate Bridge to Downtown Vancouver](Vancouver-Trails.jpg)](#all-20-places)
+[![All 28 locations, from Lions Gate Bridge to Whistler Village](Vancouver-Trails.jpg)](#all-28-places)
 
-[All 20 places](#all-20-places) · [Downtown](#downtown-vancouver) · [Inside Nikaido](#inside-nikaido) · [Wildlife journal](#wildlife-journal) · [Golden Ears canoe](#paddling-at-golden-ears) · [Controls](#controls) · [Build from source](#build-from-source) · [Terrain and credits](#terrain-and-credits)
+[All 28 places](#all-28-places) · [Connected journeys](#connected-journeys) · [Downtown](#downtown-vancouver) · [Inside Nikaido](#inside-nikaido) · [Wildlife journal](#wildlife-journal) · [Golden Ears canoe](#paddling-at-golden-ears) · [Controls](#controls) · [Build from source](#build-from-source) · [Terrain and credits](#terrain-and-credits)
 
 ## Getting Started
 
 Open **Places** (<kbd>M</kbd>) to pick a destination. In **Walk**, drag to look around and tap the play button to follow the trail. Drag the progress bar to skip ahead. The interface starts in English. Select **中文** at the top right to switch languages.
 
 When you find a place you like, copy the address to share it. [Steveston](https://zhiyaowen999.github.io/vancouver-trails/#steveston) starts on Moncton Street. [Nikaido](https://zhiyaowen999.github.io/vancouver-trails/#nikaido) opens inside the shop. Both are part of stop 17.
+
+### Connected journeys
+
+Open **Trips** (**N**) while walking at any of the 28 stops. Choose a local activity, jump to a nearby stop, or connect directly to another experience. The check-in count lasts for the tab session. Open **Places** (**M**) during a flight, drive, crossing, whale trip or downhill run to see your position and route. Select **◎** to centre the map.
+
+- **Waterfront walk** · Follow the path east from Coal Harbour onto the Canadian Trail at Canada Place. Cross back on foot without changing worlds. Choose **Cruise deck** to go aboard. On deck, **C** changes the view between the harbour, pools, whole ship and bow. **Space** enters the [observation lounge](https://zhiyaowen999.github.io/vancouver-trails/#canada-lounge). Walk along the aisle with **W/S**, use **C** for the Five Sails or the coffee bar and press **Space** to return to the same spot on deck.
+- **Island flight** · [Depart for Victoria](https://zhiyaowen999.github.io/vancouver-trails/#coal-victoria) or [fly north to Vancouver](https://zhiyaowen999.github.io/vancouver-trails/#victoria-coal). Hold **W** to add power. At 42 kt hold **↑** to lift off. **A/D** bank, **S** reduces power, **↓** lowers the nose and **Shift** brakes. Follow the bearing and keep clear of land. Level out near the water. **G** engages the autopilot and **J** cycles cruise rates up to 96×. Manual input takes over. Cruise slows near the water. The aircraft, course and velocity carry across a short loading break over the strait. After touchdown, press **T** for the whale boat or the cruise deck.
+- **Practice flight** · [Fly around Burrard Inlet](https://zhiyaowen999.github.io/vancouver-trails/#coal-flight) in a separate local circuit. Use **C** for the cockpit and two other outside views. **L** sets up a landing approach. Look for **Next** on a flyby to visit a nearby stop. When visiting a place from a flight via **T**, **Trips** or **Places**, choose **Trips** → **Resume flight** to return at the same position, altitude and heading. The cruise multiplier resets to 1×. Starting a new flight or reloading the game clears the paused flight.
+- **False Creek and the seawall** · Take the [water taxi](https://zhiyaowen999.github.io/vancouver-trails/#science-taxi) to Granville Island, press **T** to step ashore, then use **Trips** to make the return trip. **Ride Mobi** links Stanley Park, English Bay, Kitsilano, Granville Island and Science World. The bike continues at the next route after a scene change.
+- **Road trip** · Choose the [car](https://zhiyaowen999.github.io/vancouver-trails/#highway-road) or [camper](https://zhiyaowen999.github.io/vancouver-trails/#highway-camper) for the 121 km route from Coal Harbour. Use **W/S** to accelerate and brake, **A/D** to steer and **C** for the driver's view. **G** toggles cruise control and **J** cycles through speeds up to 20×. **Space** skips ahead to park at the next stop. Press **T** to visit, then **N** → **Resume the Whistler drive** to rejoin at that exit. The separate 4.46 km drive at Lions Bay has its own pullouts.
+- **Whistler** · Ride the village gondola to the upper station. Use **T** to change to Peak 2 Peak. **W/S** fast-forward or reverse, **Space** pauses and **C** changes seats. Switch to skis or a mountain bike, steer through the flags with **A/D**, and use **Space** to jump.
+
+On a ride, **Esc** returns to the walk and **R** starts the activity again. On touchscreens use the labelled controls and drag the view. **P** saves a clean picture. Routes outside the shared waterfront and vehicle corridors use point-to-point transfers. See [survey and modelling notes](docs/pacific-sources.md) for the coverage of each route.
+
+### Start at a particular moment
+
+| Place | Open in the game |
+| --- | --- |
+| Coal Harbour | [Start in the cockpit](https://zhiyaowen999.github.io/vancouver-trails/#coal-cockpit) or [practise a water landing](https://zhiyaowen999.github.io/vancouver-trails/#coal-landing) |
+| Canada Place | [See the sails at night](https://zhiyaowen999.github.io/vancouver-trails/#canada-lights) or [go inside the ship](https://zhiyaowen999.github.io/vancouver-trails/#canada-lounge) |
+| Science World | [Start a night ride](https://zhiyaowen999.github.io/vancouver-trails/#science-cycle) or [take the water taxi](https://zhiyaowen999.github.io/vancouver-trails/#science-taxi) |
+| English Bay and Kitsilano | [Watch the fireworks](https://zhiyaowen999.github.io/vancouver-trails/#bay-fireworks) or [stop for sunset](https://zhiyaowen999.github.io/vancouver-trails/#kits-sunset) |
+| Queen Elizabeth Park | [Look north over the city](https://zhiyaowen999.github.io/vancouver-trails/#queen-overlook) or [enter the conservatory](https://zhiyaowen999.github.io/vancouver-trails/#queen-dome) |
+| Victoria | [Walk the illuminated harbour](https://zhiyaowen999.github.io/vancouver-trails/#victoria-lights) or [go whale watching](https://zhiyaowen999.github.io/vancouver-trails/#victoria-whales) |
+| Sea to Sky and Whistler | [Stop at Howe Sound](https://zhiyaowen999.github.io/vancouver-trails/#highway-lookout) or [explore the village after dark](https://zhiyaowen999.github.io/vancouver-trails/#whistler-lights) |
+| Deep Cove and Golden Ears | [Get in a kayak](https://zhiyaowen999.github.io/vancouver-trails/#cove-visit) or [start in a canoe](https://zhiyaowen999.github.io/vancouver-trails/#golden-canoe) |
+
+Each link starts a particular view or activity. It carries no saved photos, player progress or previous vehicle position.
 
 ### Downtown Vancouver
 
@@ -90,7 +120,7 @@ The animals and viewing distances are simulated. In a real park, stay on the tra
 | Follow a loop | **Space** | **Auto paddle**. Steer to take control |
 | Return to land | **C** or **Esc** | **Back to shore** |
 
-## All 20 places
+## All 28 places
 
 Each link opens the corresponding stop in the game. The numbers match the **Places** map.
 
@@ -116,18 +146,27 @@ Each link opens the corresponding stop in the game. The numbers match the **Plac
 | [18 · White Rock Pier](https://zhiyaowen999.github.io/vancouver-trails/#whiterock) | Choose **Lift crab trap** to see a Dungeness crab up close. |
 | [19 · Golden Ears](https://zhiyaowen999.github.io/vancouver-trails/#golden) | Spot a deer and a Steller’s jay at North Beach, then paddle Alouette Lake at dawn. |
 | [20 · Downtown Vancouver](https://zhiyaowen999.github.io/vancouver-trails/#downtown) | Walk Granville Street, take the trolley and see the neon reflected in the rain. |
+| [21 · Coal Harbour](https://zhiyaowen999.github.io/vancouver-trails/#coal) | Taxi past the docks and bank over the waterfront in a floatplane. |
+| [22 · Canada Place](https://zhiyaowen999.github.io/vancouver-trails/#canada) | Watch the liner berth, walk the upper deck and see the sails light up at night. |
+| [23 · Science World](https://zhiyaowen999.github.io/vancouver-trails/#science) | Cycle beside the lit dome, run a pendulum wave or ride the water taxi. |
+| [24 · Kitsilano Beach](https://zhiyaowen999.github.io/vancouver-trails/#kits) | Serve a volleyball, swim a lap of the saltwater pool or watch the sunset. |
+| [25 · Queen Elizabeth Park](https://zhiyaowen999.github.io/vancouver-trails/#queen) | Photograph blossoms, find four birds in the conservatory and control the fountain. |
+| [26 · Victoria Harbour](https://zhiyaowen999.github.io/vancouver-trails/#victoria) | Find sea lions, orcas and a breaching humpback from the whale boat. |
+| [27 · Sea to Sky Highway](https://zhiyaowen999.github.io/vancouver-trails/#highway) | Pull over at Howe Sound or follow the whole northbound drive. |
+| [28 · Whistler Village](https://zhiyaowen999.github.io/vancouver-trails/#whistler) | Cross the valley by gondola, ski Lower Olympic or ride part of A-Line. |
 
 ## Controls
 
 | Action | How |
 | --- | --- |
 | Choose a place | **Places** or **M** |
+| Find activities and connections | **Trips** or **N**. Take the suggested next leg with **T** when shown |
 | Look around and zoom | Drag to turn, pinch or scroll to zoom, double-click to centre |
 | Walk or pause | Play button or **Space**. Change pace with the speed selector |
-| Change walking camera | **Third person** or **X** on any of the 20 walks. Drag to orbit the hiker. Shops, rides and close-up activities use their own cameras. |
+| Change walking camera | **Third person** or **X** on any of the 28 walks. Drag to orbit the hiker. Shops, rides and close-up activities use their own cameras. |
 | Leave the guided route | **Free walk** or **F**, then **W A S D** or the touch arrows |
 | Explore Downtown | **City guide** or **G** to choose a stop or ride. **Esc** to leave the trolley |
-| Ride a Mobi bike | **Ride Mobi** or **B** at Lions Gate Bridge, English Bay or Granville Island |
+| Ride a Mobi bike | **Ride Mobi** or **B** at Lions Gate Bridge, English Bay, Kitsilano, Granville Island or Science World |
 | See the elevation model | **Terrain** or **4**. Return with **Walk** or **2** |
 | Change time, season or weather | Select the sun button. Try rain for reflections on wet streets |
 | Adjust sound | Select the speaker or press **V**, then drag the volume slider |
@@ -136,22 +175,26 @@ Each link opens the corresponding stop in the game. The numbers match the **Plac
 
 ### Play offline
 
-Open [index.html on GitHub](https://github.com/ZhiyaoWen999/vancouver-trails/blob/master/index.html), choose **Download raw file**, then open the saved file in a recent version of Chrome or Edge with WebGL 2 enabled. The game includes all 20 locations and their assets in that one file. No installation or network connection is required to play.
+Open [index.html on GitHub](https://github.com/ZhiyaoWen999/vancouver-trails/blob/master/index.html), choose **Download raw file**, then open the saved file in a recent version of Chrome or Edge with WebGL 2 enabled. The game includes all 28 locations and their assets in that one file. No installation or network connection is required to play.
 
 ## Build from source
 
-From the repository root, run these commands with Node.js. Neither requires an npm install.
+From the repository root, run these commands with Node.js. These commands use the Node.js standard library.
 
 ```sh
 node build.cjs index.html
 node check-experiences.cjs
+node check-atlas.cjs
+node check-flight.cjs
+node check-roadtrip.cjs
 ```
 
-The first bundles the game. The second checks the shop layout, doorways, Billy’s movement, pier access, canoe controls, Downtown street grades and trolley timing. The source modules, compressed elevations, maps and vendored Three.js files are in [dist](dist).
+The build bundles the game. The experience tests check the shop layout, doorways, Billy’s movement, pier access, canoe controls, Downtown street grades and trolley timing. The flight and drive tests cover the complete corridors, including arrival and manual override. The source modules, compressed elevations, maps and vendored Three.js files are in [dist](dist).
 
 - Run `python validate.py` with NumPy and Pillow to check terrain data.
 - With Playwright and Chromium installed, run `node verify.cjs` to test the interface. Set `TRAIL_SMOKE=1` to exercise all locations on demand, including both walking cameras, the wildlife journal, Nikaido, the Downtown guide and the trolley. Use `TRAIL_CHROME` to select an existing Chromium executable.
-- With Playwright, Sharp and FFmpeg installed, run `node film-all.cjs <work-directory>` for the full tour. Add `--downtown` to render just the final 15 seconds into the work directory. Downtown starts at **1:36** in the full tour.
+- Use `node check-pacific.cjs index.html` with Playwright to exercise the new controls and transfers in an offline browser. Set `TRAIL_LINKS=1` for direct entries from the gallery, `TRAIL_ISLAND=1` for both flight directions, `TRAIL_SHIP=1` for the observation lounge or `TRAIL_ROAD=1` for the long drive. Add a directory after the HTML filename to save screenshots. For Mesa on Linux use `TRAIL_SOFTWARE=1`.
+- With Playwright, Sharp and FFmpeg installed, run `node film-all.cjs <work-directory> --pacific` for stops 21–28 at 24 fps. Add `--encode-only --web --resume` on a second pass to make a smaller file under `web/` from the saved game frames. Use `--all` for all 28 stops in the work directory, `--downtown` for Downtown alone or omit the flag for the original 20 stops. Use separate working folders for different builds.
 - See the [Chinese technical notes](NOTES.zh-CN.md) for the build process and data sources.
 
 ### Tech Stack
@@ -166,7 +209,7 @@ The first bundles the game. The second checks the shop layout, doorways, Billy�
 
 ## Terrain and credits
 
-The 20 scenes contain 2.742 km of separate, illustrative routes. Eleven locations use LidarBC and nine use Copernicus GLO-30. Nine have an optional surface overlay in Terrain mode. Trails, buildings, plants, activity, lighting and water are approximations. Some textures and backdrops use generated imagery. Ambient sounds and footsteps are synthesized in the browser. This is a simulation for exploration. Use official trail information for real trips.
+The 28 walking paths add up to 6.242 km. Vehicle journeys are counted separately. Nineteen stops have local LidarBC coverage, with gaps in some surveys, and nine use Copernicus GLO-30 as their primary elevation source. Fifteen have a surface overlay in Terrain mode. See [Pacific trip sources](docs/pacific-sources.md) for regional terrain, map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and photograph references. Trails, buildings, plants, activity, lighting and water are approximations. Some textures and backdrops use generated imagery. Ambient sounds and footsteps are synthesized in the browser. This is a simulation for exploration. Use official trail information for real trips.
 
 - [Source tile list](sources.txt) · [LidarBC](https://lidar.gov.bc.ca/) · [Copernicus DEM](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM)
 - [Three.js license](dist/vendor/LICENSE)

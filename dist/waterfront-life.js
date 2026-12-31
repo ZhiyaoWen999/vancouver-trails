@@ -127,7 +127,7 @@ const Life = (()=>{
        uniforms:{...U,poseMatrix:uniform(this.joints),wink:uniform(0),smile:uniform(0),complexion:uniform(options.map||null),
          features:uniform(options.features||null),
          occlusion:uniform(options.shade??1),waterline:uniform(options.level??-100),ivory:uniform(options.tint??1)},
-       defines:{BONE_COUNT:this.joints.length,...(U.bayGlow?{FESTIVAL:1}:{}),...(U.siteId?.value==='whiterock'?{PIER:1}:{}),...(U.lightPlan?{GRANVILLE:1}:{}),...(options.cedar?{CEDAR:1}:{}),...(this.delta?{HAS_BLINK:1}:{}),...(options.map?{FACE_UV:1}:{}),
+       defines:{BONE_COUNT:this.joints.length,...(U.deckCentre?{VOYAGER:1}:{}),...(U.bayGlow?{FESTIVAL:1}:{}),...(U.siteId?.value==='whiterock'?{PIER:1}:{}),...(U.lightPlan?{GRANVILLE:1}:{}),...(options.cedar?{CEDAR:1}:{}),...(this.delta?{HAS_BLINK:1}:{}),...(options.map?{FACE_UV:1}:{}),
          ...(options.wild?{TRAIL_FUR:1}:{}),...(options.feathers?{PLUMAGE:1}:{}),...(options.shellfish?{PRAWN:1}:{}),...(options.pelt?{SEAL_FUR:1}:{}),...(options.crab?{CARAPACE:1}:{}),...(options.cloth?{WORKWEAR:1}:{})},
        vertexShader:vertex,fragmentShader:GLSL+fragment
      });
@@ -179,6 +179,9 @@ const Life = (()=>{
    #ifdef FESTIVAL
      uniform vec4 bayGlow[6];
      uniform vec3 bayLamps[4];
+   #endif
+   #ifdef VOYAGER
+     uniform vec3 deckCentre;
    #endif
    #ifdef GRANVILLE
      uniform sampler2D lightPlan;
@@ -398,6 +401,18 @@ const Life = (()=>{
        for(int j=0;j<6;j++)bounceLight+=bayGlow[j].rgb;
        float key=max(.0,dot(n,normalize(vec3(-.82,.48,.17))));
        result+=night*(albedo*spill+min(vec3(.66),bounceLight)*(.36*edge+.27*key)*(.25+albedo));
+     #endif
+     #ifdef VOYAGER
+       // Deck 12 lights travel with the liner. Only passengers in its
+       // observation lounge receive the warm ceiling and pendant light.
+       vec3 p=worldP-deckCentre;
+       vec2 localXZ=vec2(dot(p.xz,vec2(.8819,-.4714)),dot(p.xz,vec2(.4714,.8819)));
+       if(abs(localXZ.x)<10.51&&abs(localXZ.y)<6.66&&p.y>-.1&&p.y<3.35){
+         vec3 key=vec3(-.4714*(localXZ.y-3.61),2.84-p.y,-.8819*(localXZ.y-3.61));
+         float side=.47+.53*max(.0,dot(n,normalize(key)));
+         float warmth=(.52+.29*exp(-.255*(localXZ.y-3.6)*(localXZ.y-3.6)))*side;
+         result+=(.111+.9*night)*vec3(1.,.746,.514)*warmth*(albedo+.094*edge+.035)*occlusion;
+       }
      #endif
      #ifdef GRANVILLE
        // Sidewalk and marquee spill follows the actor past each lamp.
