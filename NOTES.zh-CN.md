@@ -46,7 +46,7 @@
 
 ## 史蒂夫斯顿商店街
 
-**[直接进 Nikaido 文具店](https://vancouver-trails-bc.wenzhiyao11.chatgpt.site/#nikaido)** · [从店门口出发](https://zhiyaowen999.github.io/vancouver-trails/#steveston)
+**[直接进 Nikaido 文具店](https://zhiyaowen999.github.io/vancouver-trails/#nikaido)** · [从店门口出发](https://zhiyaowen999.github.io/vancouver-trails/#steveston)
 
 在第 17 景的「漫步」模式下，按 **E** 就能进店，即使在渔船码头也可以。手机上点「商铺」后，选深绿色的「进 Nikaido 逛逛」。地图上的 **1** 会带你到店门外。进店后点爪印按钮或按 **H** 找到 Billy。在线版的地址会随进出店改变，可以直接分享店内链接。
 

@@ -1,6 +1,6 @@
 # Vancouver Trails
 
-**[Play in your browser](https://zhiyaowen999.github.io/vancouver-trails/)** · [GPT Site](https://vancouver-trails-bc.wenzhiyao11.chatgpt.site/) · [Watch the original 20 stops (1:51)](https://zhiyaowen999.github.io/vancouver-trails/Vancouver-Trails.mp4) · [Play offline](#play-offline) · [中文指南](NOTES.zh-CN.md)
+**[Play in your browser](https://zhiyaowen999.github.io/vancouver-trails/)** · [Watch the original 20 stops (1:51)](https://zhiyaowen999.github.io/vancouver-trails/Vancouver-Trails.mp4) · [Play offline](#play-offline) · [中文指南](NOTES.zh-CN.md)
 
 Explore 28 places in coastal British Columbia. Fly a seaplane from Vancouver to Victoria, drive Highway 99 to Whistler or walk the waterfront from the floats at Coal Harbour to the white sails of Canada Place. Three.js renders the landscape from LiDAR and Copernicus elevation data.
 
@@ -8,7 +8,7 @@ Explore 28 places in coastal British Columbia. Fly a seaplane from Vancouver to 
 
 > **[Explore Downtown Vancouver](https://zhiyaowen999.github.io/vancouver-trails/#downtown)** on foot, [ride the trolley](https://zhiyaowen999.github.io/vancouver-trails/#downtown-ride) or [see Theatre Row in the rain](https://zhiyaowen999.github.io/vancouver-trails/#downtown-neon).
 
-> **[Step inside Nikaido](https://vancouver-trails-bc.wenzhiyao11.chatgpt.site/#nikaido)** to try a fountain pen and meet Billy, the shop’s brown dachshund.<br>
+> **[Step inside Nikaido](https://zhiyaowen999.github.io/vancouver-trails/#nikaido)** to try a fountain pen and meet Billy, the shop’s brown dachshund.<br>
 > Already in Steveston? In **Walk** mode, press <kbd>E</kbd> anywhere or open **Shops** and choose **Enter Nikaido**.
 
 [![All 28 locations, from Lions Gate Bridge to Whistler Village](Vancouver-Trails.jpg)](#all-28-places)
